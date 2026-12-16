@@ -238,6 +238,7 @@ function SessionScreenContent(props: {
     region,
     visible: conversationVisible,
   })
+  const reading = createMemo(() => !!composer.active()?.reading() && timeline.inset() === 0)
 
   props.bindBackground(composer.requests.background.tasks)
   props.bindPrompt({
@@ -338,6 +339,7 @@ function SessionScreenContent(props: {
             }
             onContentResize={timeline.view.contentResized}
             bottomInset={timeline.inset()}
+            reading={reading()}
             setVisibleRef={timeline.view.setVisibleRef}
             anchor={timeline.view.anchor}
             setRevealMessage={timeline.view.setRevealMessage}
@@ -473,6 +475,8 @@ function SessionScreenContent(props: {
             ref={chat}
             class="relative z-10 min-w-0 shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none"
             data-slot="session-chat-panel"
+            data-immersive={composer.active()?.immersive() ? (reading() ? "reading" : "writing") : undefined}
+            data-bottom-tabs={!isDesktop() && bottomMobileTabs() ? "" : undefined}
             data-scrollbar-hidden={store.timelineScrollbarHidden}
             onPointerMove={revealTimelineScrollbar}
             onPointerDown={revealTimelineScrollbar}

@@ -95,6 +95,7 @@ type MessageTimelineProps = {
   reviewToggle?: JSX.Element
   onContentResize: () => void
   bottomInset?: number
+  reading?: boolean
   setVisibleRef?: (el: HTMLDivElement | undefined) => void
   anchor: (id: string) => string
   setRevealMessage?: (fn: (id: string, partID?: string) => void) => void
@@ -234,6 +235,7 @@ function MessageTimelineView(
     setScrollRef: props.setScrollRef,
     onContentResize: props.onContentResize,
     bottomInset: () => props.bottomInset ?? 0,
+    reading: () => props.reading ?? false,
     // The status line's gap above it (--timeline-gap-* in timeline-next.css) past the old lane's 16px.
     tailExtra: () => ({ s: 0, m: 4, l: 16 })[laneSpacing() ?? "s"],
     setVisibleRef: props.setVisibleRef,

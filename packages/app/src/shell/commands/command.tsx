@@ -92,6 +92,8 @@ export interface CommandOption {
   editable?: boolean
   /** The keybind fires only while focus is inside this element, ahead of keybinds without one. */
   target?: () => HTMLElement | undefined
+  /** The owner identity required for out-of-context controls to invoke this command. */
+  scope?: string
   when?: (event: KeyboardEvent) => boolean
   /** The keybind leaves this event to its target, as if the command had no keybind. */
   skip?: (event: KeyboardEvent) => boolean
@@ -526,6 +528,11 @@ export const { use: useCommand, provider: CommandProvider } = createSimpleContex
       register,
       trigger(id: string, source?: CommandSource, input?: string) {
         return run(id, source, input)
+      },
+      scoped(id: string, scope: string) {
+        const option = optionMap().get(id)
+
+        if (option?.scope === scope && !option.disabled) return option.onSelect
       },
       keybind(id: string) {
         const config = keybindConfig(id)

@@ -47,17 +47,17 @@ test.describe("touch submission", () => {
 
   test("tapping Send unfocuses the composer", async ({ page }) => {
     await openSubmitSession(page, 390, "ltr")
-    const editor = page.getByRole("textbox", { name: "Prompt", exact: true })
+    const editor = page.locator('[data-component="composer-editor"]')
     await expect(editor).toBeEditable()
     await editor.tap()
     await editor.fill("Please dismiss the keyboard after sending.")
     await expect(editor).toBeFocused()
 
-    // With the titlebar at the bottom, the touch bar still sits on the bottom edge, where the keyboard opens.
-    const titlebar = (await page.locator('[data-slot="titlebar-v2"]').boundingBox())!
+    // The touch bar stays below the bottom view tabs, where the keyboard opens.
+    const tabs = (await page.getByRole("tablist", { name: "Session view", exact: true }).boundingBox())!
     const bar = (await page.locator('[data-slot="composer-touch-bar"]').boundingBox())!
 
-    expect(bar.y).toBeGreaterThanOrEqual(titlebar.y + titlebar.height)
+    expect(bar.y).toBeGreaterThanOrEqual(tabs.y + tabs.height)
 
     const admitted = page.waitForResponse(
       (response) =>
@@ -67,6 +67,7 @@ test.describe("touch submission", () => {
 
     await page.getByRole("button", { name: "Send", exact: true }).tap()
     expect((await admitted).ok()).toBe(true)
+    await expect(editor).toBeHidden()
     await expect(editor).toBeEmpty()
     await expect(editor).not.toBeFocused()
   })

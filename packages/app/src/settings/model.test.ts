@@ -106,6 +106,7 @@ describe("settings schema", () => {
         wrapCodeBlocks: false,
         sidebarOrganize: "list",
         mobileTitlebarPosition: "top",
+        immersiveReading: true,
         followUpBehavior: "steer",
         questionSubmitKey: "enter",
       },
@@ -133,6 +134,12 @@ describe("settings schema", () => {
         interfaceEnabled: true,
       },
     })
+  })
+
+  test("defaults immersive reading on for existing settings and preserves an explicit choice", () => {
+    expect(decode({ general: { mobileTitlebarPosition: "bottom" } }).general.immersiveReading).toBe(true)
+    const settings = decode({ general: { immersiveReading: false } })
+    expect(decode(encode(settings)).general.immersiveReading).toBe(false)
   })
 
   test.each(["list", "projects", "customize", "recent", "consolidated"])(

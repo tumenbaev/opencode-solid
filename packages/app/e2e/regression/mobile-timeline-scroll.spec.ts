@@ -37,6 +37,39 @@ for (const device of ["Pixel 7"]) {
       viewport: { width: 390, height: 844 },
     })
 
+    test("immersive reading follows content but allows scrolling the last line higher", async ({ page }) => {
+      const viewport = { width: 390, height: 844 }
+      const devtools = await page.context().newCDPSession(page)
+      await devtools.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } })
+      const content = "Earlier paragraph.\n\n".repeat(60)
+      const id = "prt_immersive"
+      const timeline = await setupTimeline(page, {
+        viewport,
+        messages: [userMessage(), assistantMessage([textPart(id, `${content}Last line.`)], { completed: false })],
+      })
+      const scroller = timelineScroller(page)
+      await expect(page.getByText("Last line.", { exact: true })).toBeInViewport()
+      await expect.poll(() => scroller.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(viewport.height)
+      const gap = () =>
+        scroller.evaluate((el) => {
+          const tail = el.querySelector('[data-timeline-row="bottom-spacer"]')!
+          return (el.getBoundingClientRect().bottom - tail.getBoundingClientRect().top) / el.clientHeight
+        })
+      await expect.poll(gap).toBeLessThan(0.2)
+      await timeline.send(partUpdated(textPart(id, `${content}${content}Streamed line.`)))
+      await expect(page.getByText("Streamed line.", { exact: true })).toBeInViewport()
+      await expect.poll(gap).toBeLessThan(0.2)
+
+      // Swiping from the compose zone scrolls the transcript instead of summoning the keyboard.
+      const x = 300
+      const y = viewport.height - 64
+      await devtools.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+      await devtools.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 220 }] })
+      await devtools.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await expect.poll(gap).toBeCloseTo(0.3, 2)
+      await expect(page.locator('[data-component="composer-editor"]')).toBeHidden()
+    })
+
     test("keeps the reading position when returning from Changes", async ({ page }) => {
       const content = Array.from({ length: 60 }, (_, index) => `Reading line ${index}.`).join("\n\n")
       await setupTimeline(page, {
@@ -514,7 +547,8 @@ for (const device of ["Pixel 7"]) {
         await expect(timeline.locator('[data-component="markdown"]:not([data-markdown-ready])')).toHaveCount(0)
         await scroller.evaluate(
           (element, distance) => (element.scrollTop = element.scrollHeight - element.clientHeight - distance),
-          growsBeforeDrag ? 1200 : handoff.key === "latest" ? 800 : 80,
+          // The shell must already be above the first visible row when it grows, even with no composer.
+          growsBeforeDrag ? 1050 : handoff.key === "latest" ? 800 : 80,
         )
         await expect(page.locator(`${thumbSelector}[data-visible="false"]`)).toHaveCount(1)
         const latest = page.getByRole("button", { name: "Jump to latest", exact: true })
@@ -743,9 +777,9 @@ for (const device of ["Pixel 7"]) {
 
           if (detach === "scroll") {
             const bounds = (await scroller.boundingBox())!
-            // The timeline scrolls on under the composer, and rows behind it stay mounted, so the drag must carry the
-            // touched row past the bottom of the screen before virtualization removes it.
-            const touched = page.getByText("Part 68.", { exact: true })
+            // Start far enough down that the drag takes the touched row beyond the mounted overscan
+            // even with the reader's additional scroll range below the last part.
+            const touched = page.getByText("Part 73.", { exact: true })
             await expect(touched).toBeInViewport()
             const box = (await touched.boundingBox())!
             const point = { x: bounds.x + 100, y: box.y + box.height / 2 }
@@ -755,8 +789,8 @@ for (const device of ["Pixel 7"]) {
               timestamp: restingTimestamp(),
             })
 
-            // Far enough that the delayed image above the anchor comes back into the mounted window.
-            for (let step = 1; step <= 25; step++)
+            // Bring the delayed image into the overscan but keep it entirely above the viewport.
+            for (let step = 1; step <= 22; step++)
               await devtools.send("Input.dispatchTouchEvent", {
                 type: "touchMove",
                 touchPoints: [{ x: point.x, y: point.y + step * 30 }],
@@ -794,6 +828,11 @@ for (const device of ["Pixel 7"]) {
           const anchor = page.getByText(detach === "scroll" ? "Part 50." : "Reading 20.", { exact: true })
           await expect(anchor).toBeInViewport()
           const before = await anchor.evaluate((element) => element.getBoundingClientRect().top)
+          if (detach === "scroll") {
+            const earlier = page.getByText("Part 46.", { exact: true })
+            await expect(earlier).toBeAttached()
+            await expect(earlier).not.toBeInViewport()
+          }
           image.resolve()
           const loaded = page.getByAltText("Delayed image", { exact: true })
           await expect(loaded).toHaveJSProperty("naturalHeight", 300)

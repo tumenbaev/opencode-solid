@@ -100,10 +100,9 @@ const CANCELLED = new Error("The send was cancelled before its request left.")
  */
 type Gate = { open: Promise<void>; cancel: () => void }
 
-// The gates each session's sends still wait on, by session ID, until each settles. Module-wide for the same reason as
-// `statuses`: a new session's composer unmounts while its first prompt waits, and a tab switch remounts a session's
-// composer, so the composer the person presses Stop in is not always the one that made the send.
-const waiting = new Map<string, Set<Gate>>()
+// The gates that sends still wait on, by server data and session ID. A new session's composer unmounts while its
+// first prompt waits, and a tab switch remounts a session's composer, so Stop can come from a different composer.
+const waiting = new WeakMap<ComposerSession["data"], Map<string, Set<Gate>>>()
 
 type ComposerSubmitInput = {
   adapter: ComposerAdapter
@@ -146,11 +145,14 @@ type ComposerSubmitInput = {
 export function createComposerSubmit(input: ComposerSubmitInput) {
   const [state, setState] = createSignal(createComposerSubmitState())
 
-  const dispatch = (event: ComposerSubmitEvent) => {
+  const advance = (event: ComposerSubmitEvent) => {
     const result = transitionComposerSubmit(state(), event)
     setState(result.state)
-    result.effects.forEach(run)
+
+    return result.effects
   }
+
+  const dispatch = (event: ComposerSubmitEvent) => advance(event).forEach(run)
 
   // The gate of each send that still waits on it, by attempt.
   const gates = new Map<number, Gate>()
@@ -177,15 +179,18 @@ export function createComposerSubmit(input: ComposerSubmitInput) {
     gates.set(attempt, gate)
 
     if (ready) {
-      const pending = waiting.get(session.id) ?? new Set<Gate>()
+      const sessions = waiting.get(session.data) ?? new Map<string, Set<Gate>>()
+      const pending = sessions.get(session.id) ?? new Set<Gate>()
 
-      waiting.set(session.id, pending.add(gate))
+      waiting.set(session.data, sessions)
+      sessions.set(session.id, pending)
+      pending.add(gate)
       void gate.open
         .catch(() => undefined)
         .then(() => {
           pending.delete(gate)
 
-          if (pending.size === 0 && waiting.get(session.id) === pending) waiting.delete(session.id)
+          if (pending.size === 0) sessions.delete(session.id)
         })
       void ready.then(settled)
     } else settled()
@@ -212,12 +217,11 @@ export function createComposerSubmit(input: ComposerSubmitInput) {
       if (input.adapter.kind !== "active-session") return
       // A send to this session that another composer made still waits on its gate. Nothing of it has reached the
       // server, so Stop cancels it, as this composer's own machine does for its own send, and interrupts nothing.
-      const pending = waiting.get(input.adapter.session().id)
+      const session = input.adapter.session()
+      const pending = waiting.get(session.data)?.get(session.id)
 
       if (pending?.size) return pending.forEach((gate) => gate.cancel())
-      void input.adapter.interrupt()
-
-      return
+      return input.adapter.interrupt()
     }
 
     if (effect.type === "submit.retry")
@@ -426,10 +430,9 @@ export function createComposerSubmit(input: ComposerSubmitInput) {
         }),
       )
     },
-    stop() {
-      dispatch({ type: "stop" })
-
-      return Promise.resolve()
+    async stop() {
+      // Stop stays disabled until the interrupt settles. Cancellation effects run synchronously.
+      await Promise.all(advance({ type: "stop" }).map(run))
     },
   }
 }

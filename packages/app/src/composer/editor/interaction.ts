@@ -71,6 +71,7 @@ export type ComposerEditorView = {
     /** False while a send, client command or quote is underway, so the composer cannot submit it twice. */
     canSubmit?: Accessor<boolean>
     working?: Accessor<boolean>
+    headerStop?: Accessor<boolean>
     queue?: ComposerQueue
     /** The quote comment editor's Mod+Enter send, which takes the composer's Mod+Enter delivery. */
     quote?: ComposerCommentSend
@@ -144,9 +145,8 @@ export function createComposerEditor(input: {
 
     if (!editor) return
 
-    editor.focus()
-
     if (request.composing) setComposing(true)
+    editor.focus({ preventScroll: true })
 
     if (request.selectionEnd !== undefined && request.selectionEnd > request.cursor) {
       setSelectionRange(editor, request.cursor, request.selectionEnd)

@@ -53,6 +53,7 @@ import { useSettingsCommand, useSettingsDialog } from "@/settings/command"
 import { TitlebarItems, useTitlebarItems } from "@/runtime/plugin/titlebar-items"
 import { createRouteTabSync } from "./route-sync"
 import { createAutoTabSections } from "./auto-tab-sections"
+import { MobileSessionStop } from "./mobile-session-stop"
 import {
   INITIAL_MOBILE_TABS_STATE,
   selectMobileTabsOpen,
@@ -97,8 +98,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
   const dialog = useDialog()
   const location = useLocation()
   const mobile = createMobile()
-  const bottom = createMemo(() => mobile() && settings.general.mobileTitlebarPosition() === "bottom")
-  const mobileTop = createMemo(() => platform.platform === "web" && mobile() && !bottom())
+  const mobileTop = createMemo(() => platform.platform === "web" && mobile())
 
   const mac = createMemo(() => platform.platform === "desktop" && platform.os === "macos")
   const windows = createMemo(() => platform.platform === "desktop" && platform.os === "windows")
@@ -128,13 +128,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
 
     if (macVerticalTabs()) {
       void platform.setTrafficLightsPosition?.(macVerticalTrafficLights(scale))
-
-      return
-    }
-
-    // The native buttons stay at the window's top edge when a narrow window moves the titlebar row to the bottom.
-    if (bottom()) {
-      void platform.setTrafficLightsPosition?.({ x: 14, y: 14 })
 
       return
     }
@@ -196,24 +189,19 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
       classList={{
         "shrink-0 flex flex-row h-9 bg-v2-background-bg-deep overflow-visible": true,
         // iOS Home Screen apps can extend an opaque sticky header's color behind the status bar instead of blurring it.
-        "sticky top-0": mobileTop(),
+        // Keep the lower edge of Stop's touch target above the panel's top gutter.
+        "sticky top-0 z-1": mobileTop(),
         relative: !mobileTop(),
-        "order-last": bottom(),
       }}
       style={{
         height:
           platform.platform === "web"
-            ? bottom()
-              ? "calc(28px + max(8px, var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))))"
-              : mobileTop()
-                ? "calc(32px + env(safe-area-inset-top, 0px))"
-                : "calc(28px + max(8px, env(safe-area-inset-top, 0px)))"
+            ? mobileTop()
+              ? "calc(32px + env(safe-area-inset-top, 0px))"
+              : "calc(28px + max(8px, env(safe-area-inset-top, 0px)))"
             : undefined,
-        "padding-top": bottom() ? "0px" : "env(safe-area-inset-top, 0px)",
-        // A docked composer touch bar below takes over the safe area.
-        "padding-bottom": bottom()
-          ? "var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))"
-          : "0px",
+        "padding-top": "env(safe-area-inset-top, 0px)",
+        "padding-bottom": "0px",
         "min-height": minHeight(),
         // Keep native macOS traffic lights clear even when the desktop window is narrow.
         "padding-left": macTrafficLights() ? `${macTrafficLightsBaseWidth / zoom()}px` : 0,
@@ -257,6 +245,14 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
             const session = routeSync.session
             const currentTab = routeSync.currentTab
             createNavigationSwitch(currentTab)
+
+            // A child can share its parent's tab. Only use the composer registered for the actual route.
+            const mobileStop = createMemo(() => {
+              if (!mobile() || !session()) return
+              const route = layout.route()
+
+              if (route.type === "session") return command.scoped("prompt.stop", tabKey(route))
+            })
 
             makeEventListener(window, SESSION_TABS_REMOVED_EVENT, (event) => {
               const detail = readSessionTabsRemovedDetail(event)
@@ -790,12 +786,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                     return (
                       <div
                         ref={titlebarRow}
-                        class="h-full flex-1 overflow-hidden flex flex-row items-center gap-1.5 px-2 md:pe-3"
+                        class="h-full min-w-0 flex-1 flex flex-row items-center gap-1.5 px-2 md:pe-3"
                         classList={{
-                          "pt-[max(0px,calc(8px-env(safe-area-inset-top,0px)))]":
-                            !bottom() && !windows() && !mobileTop(),
-                          "pb-[max(0px,calc(8px-var(--shell-safe-area-bottom,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))))]":
-                            bottom(),
+                          "overflow-hidden": !mobileStop(),
+                          "pt-[max(0px,calc(8px-env(safe-area-inset-top,0px)))]": !windows() && !mobileTop(),
                           "pl-2.5": macTrafficLights(),
                           // The menu glyph sits 2px further into its slot than the sidebar icons sit into their rows.
                           "ps-[calc(var(--sidebar-inset-start)-2px)]": windows() && !!props.verticalTabs,
@@ -872,7 +866,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                 >
                                   {currentTitle()}
                                 </span>
-                                <Show when={preparing() || currentStatus.loading()}>
+                                <Show when={!mobileStop() && (preparing() || currentStatus.loading())}>
                                   <ActivityRing />
                                 </Show>
                               </MobileDrawerTrigger>
@@ -1122,6 +1116,9 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                               </Show>
                             )}
                           </Show>
+                        </Show>
+                        <Show when={mobileStop()} keyed>
+                          {(stop) => <MobileSessionStop stop={() => mobileStop() === stop && stop()} />}
                         </Show>
                         <Show when={!mobile()}>
                           <div class="flex-1" />

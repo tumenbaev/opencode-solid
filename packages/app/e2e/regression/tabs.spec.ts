@@ -2168,10 +2168,10 @@ for (const row of [
   { name: "left tabs", width: 1280, settings: { appearance: { tabLayout: "vertical" } }, position: { x: 20, y: 25 } },
   { name: "top tabs", width: 1280, settings: { appearance: { tabLayout: "horizontal" } }, position: { x: 14, y: 15 } },
   {
-    name: "a bottom titlebar",
+    name: "bottom session view tabs",
     width: 700,
     settings: { general: { mobileTitlebarPosition: "bottom" } },
-    position: { x: 14, y: 14 },
+    position: { x: 14, y: 15 },
   },
 ]) {
   test(`macOS traffic lights center on the header line with ${row.name}`, async ({ page }) => {

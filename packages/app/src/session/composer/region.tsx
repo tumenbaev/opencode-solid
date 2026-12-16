@@ -37,6 +37,7 @@ import { createSessionRevert } from "../revert"
 import { useSessionFork } from "../fork"
 import { SessionComposerRegion } from "./session-composer-region"
 import { createSessionComposerController, type SessionComposerController } from "./controller"
+import { bindReadingTaps, createImmersiveReading } from "./immersive"
 import { SessionQueuePanel } from "./queue-panel"
 import { claimFailure, recentFailure, SessionGoLimitTray } from "./go-limit-tray"
 import { SessionFreeLimitPanel, useFreeLimit } from "./free-limit-panel"
@@ -81,6 +82,7 @@ export function createActiveSessionRegion(input: {
   const prompt = useComposerState()
   const state = createSessionRequestModel()
   const controls = createComposerControls({ sessionID: () => input.session.identity.params.id })
+  const immersive = createImmersiveReading(input.session)
   let promptRef: HTMLDivElement | undefined
 
   createEffect(
@@ -236,8 +238,7 @@ export function createActiveSessionRegion(input: {
     if (event.key.length !== 1 || event.key === "Unidentified" || ((event.ctrlKey || event.metaKey) && !paste)) return
 
     if (state.blocked() || input.session.data.isChild() || !promptRef) return
-    promptRef.focus()
-    setCursorPosition(promptRef, prompt.cursor() ?? promptLength(prompt.current()))
+    focusPrompt()
   }
 
   onMount(() => makeEventListener(document, "keydown", handleKeyDown))
@@ -335,7 +336,7 @@ export function createActiveSessionRegion(input: {
     jumpToMessage: input.timeline.actions.jumpToMessage,
     revert,
     focusInput: () => {
-      if (promptRef && !input.session.data.isChild()) promptRef.focus()
+      if (!input.session.data.isChild()) focusPrompt()
     },
     model: () => {
       const selection = controls().model.selection
@@ -379,6 +380,7 @@ export function createActiveSessionRegion(input: {
           ? createSessionComposerController({
               sessionID,
               sessionKey: input.session.identity.sessionKey,
+              immersive,
               controls,
               dock,
               takeBack: () => revert.takeBack(sessionID),
@@ -388,10 +390,24 @@ export function createActiveSessionRegion(input: {
   )
 
   const focusPrompt = () => {
-    if (!promptRef) return
-    promptRef.focus()
+    if (!promptRef?.isConnected) return
+    const model = active()
+    if (model?.reading()) model.composer.setComposing(true)
+    promptRef.focus({ preventScroll: true })
     setCursorPosition(promptRef, prompt.cursor() ?? promptLength(prompt.current()))
   }
+
+  bindReadingTaps({
+    enabled: () => !!active()?.immersive() && !state.blocked() && !dialog.active,
+    scroller: input.timeline.scroller,
+    reading: () => !!active()?.reading(),
+    compose: focusPrompt,
+    tabs: () => command.trigger("tab.openDrawer"),
+    dismiss: () => {
+      promptRef?.blur()
+      active()?.composer.setComposing(false)
+    },
+  })
 
   return {
     active,
@@ -685,7 +701,11 @@ export function ActiveSessionComposerRegion(props: {
             </Show>
             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
           </SessionComposerLane>
-          <SessionQueuePanel queue={props.model.queue} hidden={props.model.region.state.blocked()} />
+          <SessionQueuePanel
+            queue={props.model.queue}
+            immersive={props.model.immersive()}
+            hidden={props.model.region.state.blocked() || props.model.reading()}
+          />
           <SessionGoLimitTray
             sessionID={props.session.identity.params.id}
             messages={props.session.history.messages}
@@ -700,7 +720,7 @@ export function ActiveSessionComposerRegion(props: {
           fallback={
             // The container for the composer's `cqw` caps: only the composer re-evaluates as a panel beside it
             // animates the chat's width.
-            <div class="@container">
+            <div class="@container" classList={{ hidden: props.model.reading() && !freeLimit.active() }}>
               <Show
                 when={!freeLimit.active()}
                 fallback={

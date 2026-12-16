@@ -285,7 +285,6 @@ function MainShell(props: ParentProps) {
       },
     },
   ])
-  const bottomTitlebar = () => mobile() && preferences.general.mobileTitlebarPosition() === "bottom"
   const dragInset = () => windowDragEnabled(platform) && !mobile()
 
   const mobileSession = () => {
@@ -307,16 +306,9 @@ function MainShell(props: ParentProps) {
         "--sidebar-inset-end": "3px",
         "--sidebar-divider-bleed":
           preferences.appearance.tabLayout() === "inbox" || organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
-        // A bottom mobile titlebar leaves main's top edge to the safe area. Native Windows chrome supplies the gap;
-        // retain outer-outline clearance.
-        "--shell-top-inset": bottomTitlebar()
-          ? "0px"
-          : platform.platform === "desktop" && platform.os === "windows"
-            ? "1px"
-            : "8px",
-        "--shell-bottom-inset": bottomTitlebar()
-          ? "8px"
-          : "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
+        // Native Windows chrome supplies the gap; retain outer-outline clearance.
+        "--shell-top-inset": platform.platform === "desktop" && platform.os === "windows" ? "1px" : "8px",
+        "--shell-bottom-inset": "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
       }}
     >
       <Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />
@@ -397,15 +389,11 @@ function MainShell(props: ParentProps) {
         <main
           class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
           style={{
-            "padding-top": bottomTitlebar() ? "env(safe-area-inset-top, 0px)" : "0px",
             // A docked composer touch bar takes over the safe area.
-            "padding-bottom":
-              bottomTitlebar() || settings.active()
-                ? "0px"
-                : "var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
-            "--settings-bottom-inset": bottomTitlebar()
-              ? "40px"
-              : "var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))",
+            "padding-bottom": settings.active()
+              ? "0px"
+              : "var(--shell-safe-area-bottom, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))",
+            "--settings-bottom-inset": "var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))",
           }}
         >
           <PluginServerCover>
@@ -414,8 +402,7 @@ function MainShell(props: ParentProps) {
         </main>
         <CollapsedSidebarToggle />
       </div>
-      {/* On touch devices the active composer moves its actions here: the bottom edge, or the top of the keyboard.
-          Last in order, so it stays below a bottom titlebar (also order-last, but earlier in the DOM). */}
+      {/* On touch devices the active composer moves its actions here: the bottom edge, or the top of the keyboard. */}
       <div data-slot="composer-touch-bar-mount" class="order-last shrink-0" />
       <PluginSlot at="window.bottom" input={{}} />
       <ToastRegion />

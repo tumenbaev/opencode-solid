@@ -105,9 +105,9 @@ test.describe("mobile draft", () => {
 
     await send.tap()
     await expect(page.locator('[data-component="user-message"]')).toContainText("Start a mobile session")
-    // The pending screen also shows the message. Wait for the session's own composer before checking focus.
-    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeEnabled()
-    await expect(view.editor).toBeEditable()
+    // The pending screen also shows the message. The header Stop belongs to the populated session.
+    await expect(page.getByRole("button", { name: "Stop session", exact: true })).toBeEnabled()
+    await expect(view.editor).toBeHidden()
     await expect(view.editor).not.toBeFocused()
   })
 })

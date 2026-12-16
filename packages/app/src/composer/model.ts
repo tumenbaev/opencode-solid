@@ -26,7 +26,7 @@ import { abort } from "@opencode/util/abort"
 import { parseSessionMention } from "@opencode/util/session-mention"
 import { createKnownServerSessions, createServerSessionEntries } from "@/shell/commands/palette"
 import { rankSessionTitle } from "./session-match"
-import { useTabs } from "@/shell/tabs/tabs"
+import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import type { ComposerAdapter, ComposerControls, ComposerQueue } from "./adapter"
 import { attachmentMentionLabels, isAttachment } from "./prompt-parts"
 import { isCommentItem, type AttachmentMentionPart } from "./state"
@@ -82,13 +82,20 @@ const sendFailedTitle = {
   prompt: "prompt.toast.promptSendFailed.title",
 } as const
 
-export function createComposerModel(adapter: ComposerAdapter, options?: { queue?: ComposerQueue }): ComposerModel {
+export function createComposerModel(
+  adapter: ComposerAdapter,
+  options?: { queue?: ComposerQueue; headerStop?: () => boolean },
+): ComposerModel {
   const sdk = useWorkspaceLocation()
   const data = useData()
   const server = useServer()
 
   const available = () =>
     server.conn.type !== "plugin" || !server.conn.managed || server.ctx.sdk.connection.status() === "connected"
+  const stopScope = createMemo(() => {
+    if (adapter.kind !== "active-session" || !options?.headerStop?.() || !adapter.working() || !available()) return
+    return tabKey({ type: "session", server: server.key, sessionId: adapter.session().id })
+  })
 
   const files = useFile()
   const links = usePluginHost().links
@@ -664,6 +671,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
         busy: () => submitView().busy,
         canSubmit: () => submitView().canSubmit,
         working: adapter.working,
+        headerStop: options?.headerStop,
         queue: options?.queue,
         quote:
           adapter.kind === "active-session"
@@ -752,12 +760,13 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       keybind: "escape,ctrl+g",
       editable: true,
       target: editorElement,
+      scope: stopScope(),
       disabled: !adapter.working() && !submitView().held,
       // An open list, a queued prompt being edited and shell mode each take the key first in the editor.
       skip: (event) =>
         isComposerPopoverOpen(controller.state) ||
         (event.key === "Escape" && (!!options?.queue?.editing() || mode() === "shell")),
-      onSelect: () => void submission.stop(),
+      onSelect: submission.stop,
     },
   ])
 

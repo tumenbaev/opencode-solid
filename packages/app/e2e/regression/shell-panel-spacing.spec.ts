@@ -13,6 +13,7 @@ test.describe("landscape phone", () => {
   test("rotation gives the active session view the full safe area and preserves the draft", async ({ page }) => {
     const { editor, push, session, directory } = await openSession(page, {
       name: "Reader",
+      seed: { settings: { general: { immersiveReading: false } } },
       pageMessages: () => ({ items: [userMessage([userText("Review this file")])] }),
       vcsDiff: [fileDiff("reader.ts")],
       onPermissionReply: () => {},
@@ -104,7 +105,7 @@ test.describe("landscape phone", () => {
 })
 
 for (const direction of ["ltr", "rtl"] as const) {
-  test(`bottom mobile navigation adds no extra top panel gutter in ${direction}`, async ({ page }) => {
+  test(`bottom view tabs leave the Home titlebar and gutter at the top in ${direction}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await mockStressTimeline(page)
     await page.addInitScript(() => {
@@ -112,13 +113,13 @@ for (const direction of ["ltr", "rtl"] as const) {
     })
     await openWithDirection(page, "/", direction)
     const panel = page.locator('[data-slot="home-panel"]')
-    await expect(panel).toHaveCSS("--shell-top-inset", "0px")
+    await expect(panel).toBeVisible()
     await expect
       .poll(async () => {
         const titlebar = await page.locator('[data-slot="titlebar-v2"]').boundingBox()
         const main = await page.getByRole("main").boundingBox()
 
-        return titlebar && main && titlebar.y >= main.y + main.height
+        return titlebar && main && titlebar.y + titlebar.height <= main.y
       })
       .toBe(true)
     await expect
@@ -128,7 +129,7 @@ for (const direction of ["ltr", "rtl"] as const) {
 
         return bounds && main && bounds.y - main.y
       })
-      .toBe(0)
+      .toBe(8)
   })
 
   for (const screen of [

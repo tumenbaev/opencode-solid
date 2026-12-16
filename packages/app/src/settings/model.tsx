@@ -169,6 +169,7 @@ const generalSchema = Persistence.struct({
   // "projects" is retired; `resolveSidebarOrganize` moves it to its replacement.
   sidebarOrganize: Schema.Literals(["projects", "list", "customize", "recent", "consolidated"]),
   mobileTitlebarPosition: Schema.Literals(["top", "bottom"]),
+  immersiveReading: Persistence.optional(Schema.Boolean),
   // Owned by the review plugin, which copies it out once; kept so settings rewrites cannot drop it first.
   mobileDiffWrap: Persistence.optional(Schema.Boolean),
   followUpBehavior: Schema.Literals(["queue", "steer"]),
@@ -386,6 +387,7 @@ export const defaultSettings: Settings = {
     wrapCodeBlocks: false,
     sidebarOrganize: "list",
     mobileTitlebarPosition: "top",
+    immersiveReading: true,
     followUpBehavior: "steer",
     questionSubmitKey: "enter",
   },
@@ -625,6 +627,10 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         ),
         setMobileTitlebarPosition(value: "top" | "bottom") {
           setStore("general", "mobileTitlebarPosition", value)
+        },
+        immersiveReading: withFallback(() => store.general?.immersiveReading, true),
+        setImmersiveReading(value: boolean) {
+          setStore("general", "immersiveReading", value)
         },
         followUpBehavior: withFallback(() => store.general?.followUpBehavior, defaultSettings.general.followUpBehavior),
         setFollowUpBehavior(value: FollowUpBehavior) {

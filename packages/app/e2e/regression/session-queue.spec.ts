@@ -8,7 +8,7 @@ import { Schema } from "effect"
 import { holdRoute, provider, seed, SERVER } from "../utils/app"
 import type { MockServerConfig } from "../utils/mock-server"
 import { installSseTransport } from "../utils/sse-transport"
-import { chooseUserMessageAction, openUserMessageMenu } from "../utils/timeline"
+import { chooseUserMessageAction, openUserMessageMenu, userMessage, userText } from "../utils/timeline"
 import { openSession } from "../utils/workspace"
 
 const sessionID = "ses_session_queue_regression"
@@ -380,6 +380,8 @@ test.describe("touch keyboard", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   test("touch Stop stays available while composing, and the touch bar queues and steers", async ({ page }) => {
+    // This case exercises the traditional composer Stop and repeated touch-bar sends.
+    await seed(page, { settings: { general: { immersiveReading: false } } })
     const mock = createQueueMock([])
     const view = await openQueue(page, mock, "steer")
     const bar = page.locator('[data-slot="composer-touch-bar"]')
@@ -426,6 +428,48 @@ test.describe("touch keyboard", () => {
     await expect(view.input).toBeFocused()
     await expect(bar.locator('[data-action="composer-alternate-delivery"]')).toHaveText("Steer")
     await expect(bar.locator('[data-action="composer-submit"]')).toHaveText("Queue")
+  })
+})
+
+test.describe("immersive touch queue", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test("steering an edited queued prompt hides the composer and preserves the draft", async ({ page }) => {
+    const mock = createQueueMock(["check the logs"], [userMessage([userText("A transcript to read")])])
+    const view = await openQueue(page, mock)
+    const timeline = page.locator('[data-slot="session-timeline-scroll"]')
+    const bar = page.locator('[data-slot="composer-touch-bar"]')
+    const reveal = async () => {
+      await expect(timeline).toBeVisible()
+      const box = await timeline.boundingBox()
+      if (!box) throw new Error("The conversation has no visible bounds")
+      await timeline.tap({ position: { x: box.width * 0.75, y: box.height - 50 } })
+    }
+
+    await expect(page.getByText("A transcript to read", { exact: true })).toBeVisible()
+    await expect(view.input).toBeAttached()
+    await expect(view.input).toBeHidden()
+    await reveal()
+    await expect(view.input).toBeFocused()
+    await view.input.fill("my unsent draft")
+    await expect(view.input).toBeFocused()
+    await expect(view.rows.locator('[data-action="session-queue-edit"]')).toHaveText(["check the logs"])
+    await view.rows.locator('[data-action="session-queue-edit"]').tap()
+    await expect(view.input).toHaveText("check the logs")
+    await expect(view.input).toBeFocused()
+    await view.input.press("End")
+    await view.input.pressSequentially(" and the tests")
+    await expect(view.input).toHaveText("check the logs and the tests")
+    await bar.getByRole("button", { name: "Steer", exact: true }).tap()
+
+    await expect
+      .poll(() => mock.prompts.map((prompt) => [prompt.delivery, prompt.text]))
+      .toEqual([["steer", "check the logs and the tests"]])
+    await expect.poll(() => mock.changes).toEqual([{ inboxID: "inb_seed_1", action: "cancel" }])
+    await expect(view.input).toBeHidden()
+    await reveal()
+    await expect(view.input).toBeFocused()
+    await expect(view.input).toHaveText("my unsent draft")
   })
 })
 

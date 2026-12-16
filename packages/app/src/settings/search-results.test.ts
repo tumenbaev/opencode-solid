@@ -65,6 +65,8 @@ describe("settings search index", () => {
     expect(targets({})).not.toContain("settings-show-project-icon")
     expect(targets({})).not.toContain("settings-mobile-titlebar-bottom")
     expect(targets({ mobile: true })).toContain("settings-mobile-titlebar-bottom")
+    expect(targets({})).not.toContain("settings-immersive-reading")
+    expect(targets({ mobile: true })).toContain("settings-immersive-reading")
     expect(targets({})).not.toContain("settings-question-submit-key")
     expect(targets({ classicQuestions: true })).toContain("settings-question-submit-key")
   })

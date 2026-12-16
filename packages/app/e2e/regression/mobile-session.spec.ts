@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 import { pageMessagesFrom, seed, sessionHref, type SeedInput } from "../utils/app"
 import { browseFiles, openFileLauncher } from "../utils/side-panel"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
-import { fileNode } from "../utils/workspace"
+import { userMessage, userText } from "../utils/timeline"
+import { fileNode, mockWorkspace, type WorkspaceInput } from "../utils/workspace"
 
 // The source and target sessions; the child session is not a home row.
 const rows = 2
@@ -406,7 +407,7 @@ test.describe("touch", () => {
     await expect(settings).toBeInViewport()
     await page.keyboard.press("Escape")
     await expect(drawer).toBeHidden()
-    await page.getByRole("button", { name: "Tabs 2", exact: true }).tap()
+    await tapTimelineBottom(page, "left")
     await home.click()
     await expect(page).toHaveURL("/")
     await expect(drawer).toBeHidden()
@@ -499,6 +500,136 @@ test.describe("touch", () => {
       await expect(rename).toBeHidden()
       await expect(drawer).toBeVisible()
     })
+  })
+})
+
+async function tapTimelineBottom(page: Page, side: "left" | "right") {
+  const timeline = page.locator('[data-slot="session-timeline-scroll"]')
+  await expect(timeline).toBeVisible()
+  const box = await timeline.boundingBox()
+  if (!box) throw new Error("The conversation has no visible bounds")
+  await timeline.tap({ position: { x: box.width * (side === "left" ? 0.25 : 0.75), y: box.height - 50 } })
+}
+
+test.describe("immersive reading", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  const id = "ses_immersive_reading"
+
+  async function openReader(
+    page: Page,
+    options: Pick<WorkspaceInput, "onPermissionReply" | "onPrompt" | "sessionStatus" | "seed"> = {},
+  ) {
+    const text = "A transcript to read"
+    const { push, directory } = await mockWorkspace(page, {
+      name: "ImmersiveReading",
+      sessions: [{ id, title: "Reading session" }],
+      pageMessages: () => ({ items: [userMessage([userText(text)])] }),
+      ...options,
+    })
+    await page.goto(sessionHref(id))
+    const message = page.getByText(text, { exact: true })
+    const editor = page.locator('[data-component="composer-editor"]')
+    await expect(message).toBeVisible()
+    await expect(editor).toBeAttached()
+    await expect(editor).toBeHidden()
+
+    return { push, directory, message, editor }
+  }
+
+  test("bottom taps reveal the composer or tabs, and dismissing preserves the draft", async ({ page }) => {
+    const { push, directory, message, editor } = await openReader(page, { onPermissionReply: () => {} })
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    await expect(page.locator('[data-slot="composer-touch-bar"]')).toBeVisible()
+    await editor.fill("Keep this drat")
+    await editor.press("ArrowLeft")
+    await message.tap()
+    await expect(editor).toBeHidden()
+
+    await push([
+      {
+        id: "evt_immersive_permission",
+        created: 1700000001000,
+        location: { directory },
+        type: "permission.asked",
+        data: { id: "per_immersive", sessionID: id, action: "shell", resources: ["git status"], metadata: {} },
+      },
+    ])
+    const allow = page.getByRole("button", { name: "Allow once" })
+    await allow.tap()
+    await expect(allow).toBeHidden()
+    await expect(page.locator('[data-component="session-composer-dock"]')).toBeHidden()
+
+    await tapTimelineBottom(page, "left")
+    const drawer = page.getByRole("dialog", { name: "Tabs", exact: true })
+    await expect(drawer).toBeVisible()
+    await expect(editor).toBeHidden()
+    await page.keyboard.press("Escape")
+    await expect(drawer).toBeHidden()
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText("Keep this drat")
+    await page.keyboard.insertText("f")
+    await expect(editor).toHaveText("Keep this draft")
+  })
+
+  test("sending while running hides the composer and header Stop interrupts the session", async ({ page }) => {
+    const prompts: unknown[] = []
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: 34 } })
+    const { editor } = await openReader(page, {
+      seed: { settings: { general: { mobileTitlebarPosition: "bottom" } } },
+      sessionStatus: { [id]: { type: "running" } },
+      onPrompt: ({ body }) => void prompts.push(body.text),
+    })
+    const stop = page.getByRole("button", { name: "Stop session", exact: true })
+    const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
+    await expect.poll(() => tabs.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom)).toBe(34)
+    await expect.poll(() => stop.boundingBox()).toMatchObject({ width: 44, height: 44 })
+    const initial = await stop.boundingBox()
+    expect(initial!.y).toBeLessThan(8)
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    await expect(page.locator('[data-action="composer-stop"]')).toBeHidden()
+    await editor.fill("Check the logs")
+    await page.locator('[data-slot="composer-touch-bar"]').getByRole("button", { name: "Steer", exact: true }).tap()
+    await expect.poll(() => prompts).toEqual(["Check the logs"])
+    await expect(editor).toBeHidden()
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    await editor.fill("Keep writing")
+    await expect.poll(() => stop.boundingBox()).toEqual(initial)
+    const interrupted = page.waitForRequest(
+      (request) => request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${id}/interrupt`,
+    )
+    // The lower edge of the touch target must not be clipped by the shorter titlebar row.
+    await stop.tap({ position: { x: 22, y: 42 } })
+    await interrupted
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText("Keep writing")
+  })
+
+  test("switching off immersive reading restores the composer without reloading", async ({ page }) => {
+    const { message, editor } = await openReader(page)
+    await tapTimelineBottom(page, "left")
+    await page.getByRole("dialog", { name: "Tabs", exact: true }).getByRole("button", { name: "Settings" }).tap()
+    const settings = page.getByTestId("settings-screen")
+    const control = settings.locator('[data-action="settings-immersive-reading"]')
+    const toggle = control.getByRole("switch")
+    await expect(toggle).toBeChecked()
+    await control.locator('[data-slot="switch-control"]').tap()
+    await expect(toggle).not.toBeChecked()
+    await settings.getByRole("button", { name: "Back to app", exact: true }).tap()
+    await expect(message).toBeVisible()
+    await expect(editor).toBeVisible()
+  })
+
+  test("phone landscape keeps immersive reading above the narrow breakpoint", async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 })
+    const { editor } = await openReader(page)
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
   })
 })
 

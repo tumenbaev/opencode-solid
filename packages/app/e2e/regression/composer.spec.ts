@@ -1580,6 +1580,8 @@ test.describe("touch keyboard", () => {
       commands: [{ name: "hmm", description: "Think it over" }],
       findFiles: () => ["notes.md"],
       onPrompt: (input) => void prompts.push(input.body),
+      // This case exercises repeated sends with the traditional touch keyboard layout.
+      seed: { settings: { general: { immersiveReading: false } } },
     })
 
     const bar = page.locator('[data-slot="composer-touch-bar"]')

@@ -118,6 +118,7 @@ type Input = {
   onContentResize: () => void
   /** Height of the composer region floating over the timeline's bottom edge, where the timeline fades out. */
   bottomInset?: Accessor<number>
+  reading?: Accessor<boolean>
   /** Room the status line needs past the 36px lane, so it keeps its gap to the activity pill. */
   tailExtra?: Accessor<number>
   setVisibleRef?: (element: HTMLDivElement | undefined) => void
@@ -193,7 +194,13 @@ export function createTimelineVirtualizer(input: Input) {
     ),
   )
 
-  const [rendering, setRendering] = createStore({ scrollAdjustment: 0 })
+  const [rendering, setRendering] = createStore({ scrollAdjustment: 0, height: 0 })
+  // The live status lane already leaves room below the transcript. Only the remainder of the
+  // reader's 30% is manual scroll range, outside the virtual rows and their end anchor.
+  const extension = createMemo(() =>
+    input.reading?.() ? Math.max(0, Math.round(rendering.height * 0.3) - tailSize()) : 0,
+  )
+  const contentEnd = (root: HTMLElement) => Math.max(0, root.scrollHeight - root.clientHeight - extension())
 
   const rows = input.projection.rows
   const rowByKey = input.projection.rowByKey
@@ -304,6 +311,7 @@ export function createTimelineVirtualizer(input: Input) {
       reportRect = (rect) => {
         const root = listRoot()
         batch(() => {
+          setRendering("height", rect.height)
           // The container-responsive header can be 48px or 80px.
           setHeaderHeight(
             root ? parseFloat(getComputedStyle(root).getPropertyValue("--session-header-height")) || 48 : 48,
@@ -405,7 +413,9 @@ export function createTimelineVirtualizer(input: Input) {
     get followOnAppend() {
       return input.follow.following()
     },
-    scrollEndThreshold: 80,
+    get scrollEndThreshold() {
+      return 80 + extension()
+    },
     get scrollMargin() {
       // Empty projections still need the bottom spacer for running status.
       return rows().length > 0 ? topOffset() : 0
@@ -421,6 +431,17 @@ export function createTimelineVirtualizer(input: Input) {
       return rangeExtractor()
     },
   })
+
+  // TanStack aligns the last row to the *native* maximum, including any non-virtual space.
+  // Use the same content end for explicit jumps, follow-on-append and their reconciliation.
+  const getOffsetForIndex = virtualizer.getOffsetForIndex
+  virtualizer.getOffsetForIndex = (index, align) => {
+    const offset = getOffsetForIndex(index, align)
+    if (offset?.[1] === "end" && index === virtualizer.options.count - 1 && extension())
+      return [Math.max(0, offset[0] - extension()), "end"]
+
+    return offset
+  }
 
   const resizeItem = virtualizer.resizeItem
   const pendingSizes = new Map<number, { key: string; size: number }>()
@@ -764,9 +785,10 @@ export function createTimelineVirtualizer(input: Input) {
   // already there, and one that does is undone before anything paints.
   function atReachableEnd(root: HTMLDivElement) {
     const top = root.scrollTop
-    const distance = root.scrollHeight - root.clientHeight - top
+    const distance = contentEnd(root) - top
 
     if (distance <= END_EPSILON) return true
+    if (extension()) return distance <= 1
 
     if (distance > ZOOM_SLACK) return false
     root.scrollTop = root.scrollHeight
@@ -786,7 +808,7 @@ export function createTimelineVirtualizer(input: Input) {
     // scrollToEnd computes its target from the DOM, not the new size cache.
     virtualContent.style.height = `${virtualizer.getTotalSize()}px`
 
-    if (!atReachableEnd(root)) virtualizer.scrollToEnd()
+    if (!atReachableEnd(root) || (extension() && root.scrollTop > contentEnd(root) + 1)) virtualizer.scrollToEnd()
 
     // Report after core size adjustments finish so they cannot apply a delta
     // twice. This avoids waiting a frame for the native scroll event.
@@ -938,7 +960,7 @@ export function createTimelineVirtualizer(input: Input) {
     root.style.overflowAnchor = "none"
     setListRoot(root)
     scrollTop = root.scrollTop
-    maxScroll = root.scrollHeight - root.clientHeight
+    maxScroll = contentEnd(root)
 
     if (active()) input.setScrollRef(root)
     viewportObserver?.observe(root)
@@ -1089,7 +1111,7 @@ export function createTimelineVirtualizer(input: Input) {
     scrollEvent.previousTop = scrollTop
     scrollEvent.previousMaxScroll = maxScroll
     scrollTop = root.scrollTop
-    maxScroll = root.scrollHeight - root.clientHeight
+    maxScroll = contentEnd(root)
     scrollEvent.scrollTop = scrollTop
     scrollEvent.maxScroll = maxScroll
     input.follow.dispatch(scrollEvent)
@@ -1274,7 +1296,12 @@ export function createTimelineVirtualizer(input: Input) {
               {props.bottomSpacer}
             </div>
           </div>
-          <div aria-hidden="true" data-timeline-inset class="shrink-0" style={{ height: `${bottomInset()}px` }} />
+          <div
+            aria-hidden="true"
+            data-timeline-inset
+            class="shrink-0"
+            style={{ height: `${bottomInset() + extension()}px` }}
+          />
         </ScrollView>
         <div
           ref={setVisibleArea}

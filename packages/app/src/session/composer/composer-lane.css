@@ -1,3 +1,7 @@
+[data-immersive="reading"] [data-component="session-composer-lane"] {
+  display: none;
+}
+
 /* Every pill in the composer lane shares one capsule: its surface, overlays, focus ring and touch size. */
 [data-composer-pill] {
   pointer-events: auto;

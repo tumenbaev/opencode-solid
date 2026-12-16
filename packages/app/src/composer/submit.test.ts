@@ -518,6 +518,39 @@ describe("Composer submission", () => {
     expect(calls.filter((call) => call === "interrupt")).toEqual(["interrupt"])
   })
 
+  test("Stop awaits the interrupt without cancelling a same-id send on another server", async () => {
+    const calls: string[] = []
+    const events: string[] = []
+    const sendingSession = session({ calls })
+    const interruptedSession = { ...session({ calls: [] }), id: sendingSession.id }
+    const gate = Promise.withResolvers<void>()
+    const interrupt = Promise.withResolvers<void>()
+    const sender = gated(sendingSession, () => gate.promise, { prompt: "Keep sending" })
+    const sending = sender.submission.submit(new Event("submit"))
+    await flush()
+    expect(calls).not.toContain("send")
+
+    const stopping = submitInput({
+      ...active(createMemoryComposerState().capture(), interruptedSession),
+      interrupt: () => {
+        events.push("interrupt")
+
+        return interrupt.promise
+      },
+    })
+      .stop()
+      .then(() => events.push("settled"))
+    await flush()
+    expect(events).toEqual(["interrupt"])
+
+    interrupt.resolve()
+    gate.resolve()
+    await Promise.all([stopping, sending])
+    await flush()
+    expect(events).toEqual(["interrupt", "settled"])
+    expect(calls).toContain("send")
+  })
+
   // A session's draft composer and its own composer are two of these. Each press of Enter is one send, and the server
   // must receive them in that order, whatever each waited for: here the prompt waits on the gate, the server command
   // on the gate and on the prompt, and the shell command, which has no gate, on both.

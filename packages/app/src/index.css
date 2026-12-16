@@ -269,6 +269,18 @@
   box-shadow: none;
 }
 
+/* Stop's 44px target extends below the 32px titlebar. Keep the first tab clear even when
+   the session starts or stops working, without moving the header or changing the icon. */
+[data-mobile-session] main:has([data-immersive]) {
+  --shell-top-inset: 12px;
+}
+
+/* Only a transcript at the physical bottom can use the home indicator's area. */
+[data-mobile-session] main:has([data-immersive="reading"]:not([data-bottom-tabs])) {
+  --shell-safe-area-bottom: 0px;
+  --reading-safe-area: env(safe-area-inset-bottom, 0px);
+}
+
 /* Landscape phone reader: keep the current view and draft mounted. Requests still need an answer. */
 @media (orientation: landscape) and (height < 500px) and (hover: none) and (pointer: coarse) {
   #root.p-px > [data-mobile-session="session"] {
@@ -280,18 +292,31 @@
     padding-left: max(0px, env(safe-area-inset-left, 0px) - 8px);
     padding-right: max(0px, env(safe-area-inset-right, 0px) - 8px);
 
-    main {
+    main:not(:has([data-immersive])) {
       --shell-top-inset: 0px;
-      /* Take over both safe areas from the top or bottom titlebar and the keyboard toolbar. */
+      /* Without the titlebar or toolbar, main takes over both safe areas. */
       padding-block: env(safe-area-inset-top, 0px) var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) !important;
     }
 
-    [data-slot="titlebar-v2"],
     [data-slot="session-mobile-view-navigation"],
-    [data-slot="session-review-header"],
+    [data-slot="session-review-header"] {
+      display: none;
+    }
+
+    &:has([data-immersive]) {
+      --landscape-session-controls: flex;
+    }
+
+    main:has([data-immersive="reading"]) {
+      /* View tabs are hidden in landscape, regardless of their preferred placement. */
+      --shell-safe-area-bottom: 0px;
+      --reading-safe-area: env(safe-area-inset-bottom, 0px);
+    }
+
+    [data-slot="titlebar-v2"],
     [data-slot="composer-touch-bar-mount"],
     [data-component="session-composer-dock"]:not([data-request]) {
-      display: none;
+      display: var(--landscape-session-controls, none);
     }
   }
 }
@@ -321,6 +346,13 @@
 
   [data-slot="session-timeline-scroll"] > .scroll-view__viewport:has(> [data-slot="session-header-inset"]) {
     scroll-padding-block-start: calc(var(--sticky-accordion-top, 0px) + 16px);
+  }
+
+  [data-immersive="reading"] [data-slot="session-timeline-scroll"] > .scroll-view__viewport {
+    /* WebKit must dispatch taps on plain transcript text as clicks, too. */
+    cursor: pointer;
+    mask-image: none;
+    scroll-padding-bottom: var(--reading-safe-area, 0px);
   }
 
   /* The review panel's visible width, which the header fade below tracks while the panel animates. Its fixed-width

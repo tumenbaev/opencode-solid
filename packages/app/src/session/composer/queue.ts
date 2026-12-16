@@ -37,7 +37,7 @@ export function createSessionQueue(input: {
   draft: ComposerStateTarget
   working: Accessor<boolean>
   behavior: Accessor<ComposerDelivery>
-  restoreFocus: (cursor: number) => void
+  restoreFocus: (cursor: number, source: QueueEvent["type"]) => void
   background: NonNullable<ComposerSession["background"]>
 }) {
   const data = useData()
@@ -64,14 +64,14 @@ export function createSessionQueue(input: {
     untrack(() => {
       const next = transitionQueue(state(), event)
       setState(next.state)
-      next.effects.forEach(perform)
+      for (const effect of next.effects) perform(effect, event.type)
     })
 
-  const perform = (effect: QueueEffect) => {
+  const perform = (effect: QueueEffect, source: QueueEvent["type"]) => {
     if (effect.type === "draft.load") {
       input.draft.mode.set("normal")
       input.draft.set(effect.prompt, effect.cursor)
-      input.restoreFocus(effect.cursor)
+      input.restoreFocus(effect.cursor, source)
 
       return
     }
@@ -91,7 +91,7 @@ export function createSessionQueue(input: {
 
       if (effect.stash.retry) input.draft.retry.set(effect.stash.retry)
 
-      if (effect.focus) input.restoreFocus(cursor)
+      if (effect.focus) input.restoreFocus(cursor, source)
 
       return
     }
@@ -115,7 +115,7 @@ export function createSessionQueue(input: {
       input.draft.set(prompt, promptLength(prompt))
       effect.context.forEach((item) => input.draft.context.add(item))
 
-      if (effect.focus !== false) input.restoreFocus(promptLength(prompt))
+      if (effect.focus !== false) input.restoreFocus(promptLength(prompt), source)
 
       return
     }

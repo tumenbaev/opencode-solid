@@ -15,6 +15,7 @@ export function createSessionComposerController(input: {
   sessionID: string
   sessionKey: Accessor<string>
   controls: Accessor<ComposerControls>
+  immersive: Accessor<boolean>
   dock: Parameters<typeof createSessionComposerRegionController>[0]
   takeBack: () => Promise<void>
 }) {
@@ -30,7 +31,10 @@ export function createSessionComposerController(input: {
     sessionID: input.sessionID,
     sessionKey: input.sessionKey,
     controls: input.controls,
-    submitted: region.onResponseSubmit,
+    submitted: () => {
+      if (input.immersive()) composer.setComposing(false)
+      region.onResponseSubmit()
+    },
     background,
     takeBack: input.takeBack,
     setEditor: (element) => {
@@ -45,20 +49,32 @@ export function createSessionComposerController(input: {
     working: adapter.working,
     behavior: settings.general.followUpBehavior,
     background,
-    restoreFocus: (cursor) => {
+    restoreFocus: (cursor, source) => {
       const target = editor()
 
       if (!target) return
+      if (input.immersive()) {
+        // Confirming restores the stashed draft, but like any other send it ends writing.
+        if (source === "edit.confirm") {
+          target.blur()
+          composer.setComposing(false)
+          return
+        }
+        // The server can deliver a queued prompt after the reader dismissed its edit.
+        if (source === "inbox.synced" && !composer.composing()) return
+      }
       requestAnimationFrame(() => {
-        target.focus()
-        setCursorPosition(target, cursor)
+        if (!target.isConnected || !region.showComposer()) return
         composer.setComposing(true)
+        target.focus({ preventScroll: true })
+        setCursorPosition(target, cursor)
       })
     },
   })
 
-  const composer = createComposerModel(adapter, { queue })
-  const editable = createMemo(() => region.showComposer() && !region.child())
+  const composer = createComposerModel(adapter, { queue, headerStop: input.immersive })
+  const reading = createMemo(() => input.immersive() && region.showComposer() && !composer.composing())
+  const editable = createMemo(() => region.showComposer() && !region.child() && !reading())
   // This controller is recreated when a session becomes active, which is when its composer takes focus
   // (focus-machine.ts). It waits for the draft, the editor and any request dock or dialog to clear.
   focus.bindReal({ target: () => input.sessionID, element: editor, editable })
@@ -71,10 +87,17 @@ export function createSessionComposerController(input: {
     focus.dispatch({ type: "real.ready", target: input.sessionID, cursor })
   })
   // Requests hide the view without disposing its draft or queue edit.
-  createEffect(on(editable, () => composer.clearDrag()))
+  createEffect(
+    on(editable, () => {
+      composer.clearDrag()
+      if (!region.showComposer() && input.immersive()) composer.setComposing(false)
+    }),
+  )
 
   return {
     region,
+    reading,
+    immersive: input.immersive,
     queue,
     composer,
     drop: {

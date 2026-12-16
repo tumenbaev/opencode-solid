@@ -392,6 +392,20 @@ export const SettingsGeneral: Component = () => {
               />
             </div>
           </SettingsRow>
+          <SettingsRow
+            title={language.t("settings.general.row.immersiveReading.title")}
+            description={language.t("settings.general.row.immersiveReading.description")}
+          >
+            <div data-action="settings-immersive-reading">
+              <Switch
+                hideLabel
+                checked={settings.general.immersiveReading()}
+                onChange={settings.general.setImmersiveReading}
+              >
+                {language.t("settings.general.row.immersiveReading.title")}
+              </Switch>
+            </div>
+          </SettingsRow>
         </Show>
       </SettingsList>
     </div>

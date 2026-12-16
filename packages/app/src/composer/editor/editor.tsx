@@ -153,7 +153,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   const touch = platform.platform === "desktop" ? () => false : createTouchMobile()
   // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
   const [dock, setDock] = createSignal<HTMLElement>()
-  const touchStop = () => touch() && view.submit.working?.()
+  const touchStop = () => touch() && view.submit.working?.() && !view.submit.headerStop?.()
 
   // Stop can land under a second click when it replaces Send or the touch bar closes.
   // Guard button clicks only, not the keyboard shortcut.
@@ -1879,8 +1879,7 @@ function ComposerEditorTouchBar(props: {
   const view = props.controller.view
   const keep = (event: MouseEvent) => event.preventDefault()
 
-  // Docked, the bar is the bottom edge and pads itself for the home indicator, so the shell's main area and a bottom
-  // titlebar stop doing so.
+  // Docked, the bar pads itself for the home indicator instead of the shell's main area.
   onMount(() => {
     if (!props.docked) return
     const root = document.documentElement
