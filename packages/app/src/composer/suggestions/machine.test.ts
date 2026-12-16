@@ -53,12 +53,19 @@ test.each<{
     command: { type: "focus.command-search" },
   },
   {
+    name: "the toolbar opens inline commands even directly after a word",
+    event: { type: "commands.open", inline: true },
+    draft: persisted("explain"),
+    focus: "editor",
+    command: { type: "draft.addText", value: "/" },
+  },
+  {
     name: "closes inline commands on a second press and takes back the slash it typed",
     from: { popover: { type: "command-inline", query: "" } },
     event: { type: "commands.open" },
     draft: persisted("/"),
     popover: { type: "closed" },
-    command: { type: "draft.setText", value: "" },
+    command: { type: "draft.removeTextBefore", value: "/" },
   },
   {
     name: "closes inline commands on a second press and keeps a typed query",
@@ -472,4 +479,22 @@ test("embedded command selection retains the token range across result and highl
   expect(
     transitionComposer(active.state, { type: "popover.select", item: { ...command, local: true } }, draft).state,
   ).toBe(active.state)
+})
+
+test("a toolbar command between words adds only the missing separator on completion", () => {
+  const opened = transitionComposer(
+    createComposerInteractionState(),
+    { type: "commands.open", inline: true },
+    persisted("explain this", 7),
+  )
+  const value = "explain/re this"
+  const draft = persisted(value, 10)
+  const typed = transitionComposer(opened.state, { type: "input.changed", value, persist: false }, draft)
+  expect(typed.state.popover).toMatchObject({ type: "command-inline", query: "re" })
+  const selected = transitionComposer(typed.state, { type: "popover.select", item: command }, draft)
+  expect(selected.commands).toContainEqual({
+    type: "draft.replaceText",
+    range: { start: 7, end: 10 },
+    value: " /review",
+  })
 })

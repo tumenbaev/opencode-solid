@@ -19,7 +19,12 @@ export type ComposerPopoverState =
       readonly query: string
       readonly activeID?: string
       readonly chosen?: boolean
-      readonly range?: { start: number; end: number }
+      readonly range?: {
+        start: number
+        end: number
+        /** A toolbar insertion must not complete over the text that was already after the caret. */
+        suffixLength?: number
+      }
     }
   | { readonly type: "command-menu"; readonly query: string; readonly activeID?: string; readonly chosen?: boolean }
   | {
@@ -46,7 +51,7 @@ export type ComposerInteractionEvent =
   | { readonly type: "input.changed"; readonly value: string; readonly persist?: boolean }
   /** The draft changed outside typing (an attachment or a comment); recalled history becomes the draft. */
   | { readonly type: "draft.edited" }
-  | { readonly type: "commands.open" }
+  | { readonly type: "commands.open"; readonly inline?: boolean }
   | { readonly type: "context.open" }
   | { readonly type: "history.open"; readonly id: string; readonly saved: ComposerSavedDraft; readonly height?: number }
   | {
@@ -147,7 +152,7 @@ export function transitionComposer(
   if (event.type === "draft.edited")
     return state.popover.type === "browsing" ? changed({ ...state, popover: CLOSED }) : unchanged(state)
 
-  if (event.type === "commands.open") return openCommands(state, persisted)
+  if (event.type === "commands.open") return openCommands(state, persisted, event.inline)
 
   if (event.type === "context.open") return openContext(state)
 
@@ -234,7 +239,8 @@ function inputChanged(
     ])
   }
 
-  const inline = selectComposerMode(persisted) === "normal" ? inlineSlashToken(value, persisted.cursor) : undefined
+  const inline =
+    selectComposerMode(persisted) === "normal" ? inlineSlashToken(value, persisted.cursor, state.popover) : undefined
 
   if (inline) {
     const { query, ...range } = inline
@@ -266,19 +272,31 @@ function inputChanged(
   return changed({ ...state, popover: CLOSED, focus: "editor" }, commands)
 }
 
-function openCommands(state: ComposerInteractionState, persisted: ComposerPersistedState): ComposerEditorTransition {
+function openCommands(
+  state: ComposerInteractionState,
+  persisted: ComposerPersistedState,
+  inline = false,
+): ComposerEditorTransition {
+  const { popover } = state
   // A second press closes the commands, taking back the slash the first one typed.
-  if (state.popover.type === "command-inline" || state.popover.type === "command-menu") {
-    const typed = state.popover.type === "command-inline" && promptText(persisted) === "/"
+  if (popover.type === "command-inline" || popover.type === "command-menu") {
+    const typed =
+      popover.type === "command-inline" &&
+      !popover.query &&
+      (!popover.range || popover.range.end === popover.range.start + 1)
 
     return changed({ ...state, popover: CLOSED, focus: "editor" }, [
-      ...(typed ? [{ type: "draft.setText" as const, value: "" }] : []),
+      ...(typed ? [{ type: "draft.removeTextBefore" as const, value: "/" }] : []),
       { type: "focus.editor" },
     ])
   }
 
-  if (!populated(persisted)) {
-    return changed({ ...state, popover: { type: "command-inline", query: "" }, focus: "editor" }, [
+  if (inline || !populated(persisted)) {
+    const length = promptLength(persisted.prompt)
+    const start = persisted.cursor ?? length
+    const range = inline && length ? { start, end: start + 1, suffixLength: length - start } : undefined
+
+    return changed({ ...state, popover: { type: "command-inline", query: "", range }, focus: "editor" }, [
       { type: "draft.addText", value: "/" },
       { type: "popover.filter", popover: "command", query: "" },
       { type: "focus.editor" },
@@ -430,11 +448,13 @@ function suggestionSelected(
 
   if (state.popover.type === "command-inline" && state.popover.range && item.kind === "command") {
     if (item.local) return unchanged(state)
-    const range = state.popover.range
-    const value = item.label + (range.end === promptLength(persisted.prompt) ? " " : "")
+    const { start, end } = state.popover.range
+    const text = persisted.prompt.map((part) => (isAttachment(part) ? "" : part.content)).join("")
+    const before = /\S/.test(text.charAt(start - 1)) ? " " : ""
+    const after = /\s/.test(text.charAt(end)) ? "" : " "
 
     return changed({ ...state, popover: CLOSED, focus: "editor" }, [
-      { type: "draft.replaceText", value, range },
+      { type: "draft.replaceText", value: before + item.label + after, range: { start, end } },
       { type: "focus.editor" },
     ])
   }
@@ -585,7 +605,17 @@ function replaceTrigger(value: string, trigger: "@" | "/", replacement: string) 
   return index < 0 ? replacement : value.slice(0, index) + replacement
 }
 
-export function inlineSlashToken(value: string, cursor = value.length) {
+export function inlineSlashToken(value: string, cursor = value.length, popover?: ComposerPopoverState) {
+  const range = popover?.type === "command-inline" ? popover.range : undefined
+
+  if (range?.suffixLength !== undefined) {
+    const { start, suffixLength } = range
+    const end = value.length - suffixLength
+    if (start < cursor && cursor <= end && value[start] === "/" && !/\s/.test(value.slice(start, end))) {
+      return { start, end, suffixLength, query: value.slice(start + 1, cursor) }
+    }
+  }
+
   const match = value.slice(0, cursor).match(/\s\/(\S*)$/)
 
   if (!match || match.index === undefined) return

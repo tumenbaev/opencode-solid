@@ -1625,8 +1625,11 @@ test.describe("touch keyboard", () => {
     await expect.poll(() => prompts.map((body) => body.text)).toEqual(["first line\nsecond line", "modified return"])
   })
 
-  test("the / and @ keys toggle their lists, and Backspace or typing in the editor closes them", async ({ page }) => {
-    const view = await openSession(page, { name: "ComposerTouchSlash" })
+  test("the / and @ keys toggle their lists and / completes at the caret", async ({ page }) => {
+    const view = await openSession(page, {
+      name: "ComposerTouchSlash",
+      commands: [{ name: "review", description: "Review changes" }],
+    })
     const suggestions = page.locator('[data-component="composer-suggestions"]')
     const slash = page.locator('[data-slot="composer-touch-bar"] [data-action="composer-commands"]')
 
@@ -1643,28 +1646,31 @@ test.describe("touch keyboard", () => {
     await page.keyboard.press("Backspace")
     await expect(suggestions).toBeHidden()
 
-    // With a draft, / opens the searchable menu instead. Backspace backs out of it and keeps the draft, from the editor
-    // as well: iOS keeps the keyboard there rather than moving it to the menu's search.
     await view.editor.fill("keep me")
+    await view.editor.press("ArrowLeft")
+    await view.editor.press("ArrowLeft")
     await slash.tap()
-    await expect(suggestions).toBeVisible()
-    await view.editor.press("Backspace")
+    await expect(view.editor).toHaveText("keep /me")
+    await expect(view.editor).toBeFocused()
+    await expect(suggestions.getByText("/review", { exact: true })).toBeVisible()
+    await slash.tap()
     await expect(suggestions).toBeHidden()
     await expect(view.editor).toHaveText("keep me")
 
     await slash.tap()
-    await expect(suggestions).toBeVisible()
-    // Focusing the editor programmatically leaves the caret wherever the browser puts it, so move it to the end first.
-    await expect(suggestions.getByRole("combobox", { name: "Commands", exact: true })).toBeFocused()
-    await view.editor.focus()
-    await page.keyboard.press("End")
-    await page.keyboard.type(" now")
+    await expect(view.editor).toBeFocused()
+    await page.keyboard.type("rev")
+    await expect(view.editor).toHaveText("keep /revme")
+    await suggestions.getByText("/review", { exact: true }).tap()
     await expect(suggestions).toBeHidden()
-    await expect(view.editor).toHaveText("keep me now")
+    await expect(view.editor).toHaveText("keep /review me")
+    await expect(view.editor).toBeFocused()
+    await page.keyboard.type("with ")
+    await expect(view.editor).toHaveText("keep /review with me")
 
     // @ toggles the same way, taking back only the @ it typed.
     const at = page.locator('[data-slot="composer-touch-bar"] [data-action="composer-context"]')
-    await view.editor.pressSequentially(" ")
+    await view.editor.fill("keep me now ")
     await at.tap()
     await expect(suggestions).toBeVisible()
     await expect(view.editor).toHaveText("keep me now @")

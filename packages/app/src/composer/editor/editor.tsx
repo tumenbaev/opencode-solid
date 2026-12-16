@@ -1955,7 +1955,7 @@ function ComposerEditorTouchBar(props: {
         <For
           each={
             [
-              { action: "composer-commands", glyph: "/", label: "ui.promptInput.commands", run: "openCommands" },
+              { action: "composer-commands", glyph: "/", label: "ui.promptInput.commands", run: "insertSlash" },
               { action: "composer-context", glyph: "@", label: "ui.promptInput.context", run: "openContext" },
               { action: "composer-shell", glyph: "!", label: "ui.promptInput.shell", run: "openShell" },
             ] as const

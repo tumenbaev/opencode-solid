@@ -800,6 +800,13 @@ export function createComposerEditor(input: {
     openCommands() {
       dispatch({ type: "commands.open" })
     },
+    insertSlash() {
+      // A touch caret drag need not have sent the editor a key-up or pointer-up.
+      const cursor = editor && getCursorPosition(editor)
+      if (cursor !== undefined) draft.setCursor(cursor)
+      dispatch({ type: "commands.open", inline: true })
+      restoreFocus()
+    },
     openContext() {
       dispatch({ type: "context.open" })
     },
