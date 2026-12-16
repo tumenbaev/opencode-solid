@@ -814,7 +814,8 @@ function HomeSessionRow(
           `}
           classList={{ "gap-1.5": props.desktop, "gap-2": !props.desktop, "md:pe-10": SHOW_HOME_SESSION_ARCHIVE }}
           onMouseDown={(event) => {
-            if (event.button === 1) event.preventDefault()
+            // A long press's synthetic mousedown would refocus the row and dismiss the menu before click.
+            if (event.button === 1 || menu()?.suppressClick) event.preventDefault()
           }}
           onMouseEnter={() => {
             props.onHoverSession(props.record.session.id)

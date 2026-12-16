@@ -192,6 +192,31 @@ test("Home lists projects and sessions when stored state hides every server", as
   await expect(row(page, fixture.expected.targetTitle)).toBeVisible()
 })
 
+test.describe("Home on touch screens", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test("the session menu stays usable after releasing a stationary long press", async ({ page }) => {
+    await openHome(page)
+    const target = row(page, fixture.expected.targetTitle)
+    await target.tap({ trial: true })
+    const { x, y, width, height } = (await target.boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    const rename = page.getByRole("menuitem", { name: "Rename", exact: true })
+
+    // Real touch input also sends the compatibility mouse events on release.
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    })
+    await expect(rename).toBeVisible()
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+
+    await expect(target).toHaveAttribute("aria-expanded", "true")
+    await rename.tap()
+    await expect(page.getByRole("textbox", { name: "Rename", exact: true })).toHaveValue(fixture.expected.targetTitle)
+  })
+})
+
 test("the session context menu renames, exports, and deletes a Home session", async ({ page }) => {
   await openHome(page)
   const target = row(page, fixture.expected.targetTitle)
