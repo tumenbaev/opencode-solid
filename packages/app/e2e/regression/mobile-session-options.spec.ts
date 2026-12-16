@@ -15,7 +15,7 @@ for (const scheme of ["light", "dark"] as const) {
       await openWithDirection(page, sessionHref(fixture.targetID), direction)
       const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
       const more = tabs.getByRole("tab", { name: "More...", exact: true })
-      await expect(tabs.getByRole("tab", { selected: true })).toHaveText("Session")
+      await expect(tabs.getByRole("tab", { selected: true })).toHaveAccessibleName("Session")
       await more.click()
       const drawer = page.getByRole("dialog", { name: "More options", exact: true })
       await expect(drawer).toBeVisible()

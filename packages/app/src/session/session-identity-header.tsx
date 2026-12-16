@@ -243,7 +243,7 @@ export function SessionLocation(props: {
             <Menu.Trigger
               data-slot="session-location-trigger"
               aria-label={label()}
-              class="flex h-9 w-11 shrink-0 items-center justify-center text-v2-text-text-muted hover:text-v2-text-text-base focus-visible:-outline-offset-2 data-[expanded]:bg-v2-overlay-simple-overlay-hover"
+              class="flex h-9 min-w-0 flex-1 items-center justify-center text-v2-text-text-muted hover:text-v2-text-text-base focus-visible:-outline-offset-2 data-[expanded]:bg-v2-overlay-simple-overlay-hover"
             >
               <Icon name="folder" />
             </Menu.Trigger>

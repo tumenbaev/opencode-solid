@@ -72,6 +72,8 @@ export function MobileViewTabs(props: {
 
   const drawer = createMemo(() => (store.drawer ? props.views.find(store.drawer) : undefined))
 
+  const tabCount = () => 1 + props.views.tabs().length + (props.views.menu().length ? 1 : 0)
+
   const tab = createMemo(() =>
     props.current === "session" || props.views.tabs().some((entry) => entry.key === props.current)
       ? props.current
@@ -87,21 +89,28 @@ export function MobileViewTabs(props: {
       data-slot="session-mobile-view-navigation"
     >
       {props.leading}
-      <Tabs value={tab()} variant="line" class="!h-auto min-w-0 flex-1" data-slot="session-mobile-view-tabs">
+      <Tabs
+        value={tab()}
+        variant="line"
+        class="!h-auto min-w-0"
+        style={{ flex: tabCount() }}
+        data-slot="session-mobile-view-tabs"
+      >
         <Tabs.List aria-label={language.t("session.view.select")} class="!h-9 !gap-0 !px-0 before:!hidden">
           <Tabs.Trigger
             value="session"
             class="min-w-0 flex-1"
             classes={{ button: "w-full justify-center" }}
+            aria-label={language.t("session.tab.session")}
             onClick={() => props.onSelect("session")}
           >
-            {language.t("session.tab.session")}
+            <Icon name="comment" />
           </Tabs.Trigger>
           <For each={props.views.tabs()}>
             {(entry) => (
               <Tabs.Trigger
                 value={entry.key}
-                class={entry.mobile.icon ? "w-11 shrink-0" : "min-w-0 flex-1"}
+                class="min-w-0 flex-1"
                 classes={{ button: "w-full justify-center" }}
                 aria-label={entry.mobile.title}
                 onClick={() => props.onSelect(entry.key)}
@@ -118,7 +127,7 @@ export function MobileViewTabs(props: {
               ref={(element: HTMLButtonElement) => {
                 trigger = element
               }}
-              class="w-11 shrink-0"
+              class="min-w-0 flex-1"
               classes={{ button: "w-full justify-center" }}
               aria-label={language.t("session.tab.more")}
               aria-haspopup="dialog"

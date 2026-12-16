@@ -72,7 +72,7 @@ test.describe("landscape phone", () => {
     await expect(file).toBeInViewport()
     await expect(page.locator('[data-slot="session-review-scroll"]')).toHaveCSS("height", `${landscape.height}px`)
     await page.setViewportSize(portrait)
-    await expect(tabs.getByRole("tab", { selected: true })).toHaveText("Changes")
+    await expect(tabs.getByRole("tab", { selected: true })).toHaveAccessibleName("Changes")
   })
 
   test("a new session keeps its titlebar, input and touch bar within the safe area on rotation", async ({ page }) => {

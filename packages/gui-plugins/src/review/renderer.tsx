@@ -215,6 +215,7 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
       },
       order: 10,
       kind: "tab",
+      icon: "review",
     },
     list: (input) => (!layout.narrow() && input.session.project ? [tab] : []),
     // Lists as "Review" rather than the tab's change count.

@@ -19,7 +19,7 @@ for (const scheme of ["light", "dark"] as const) {
       await openWithDirection(page, sessionHref(fixture.targetID), direction)
       const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
       const more = tabs.getByRole("tab", { name: "More...", exact: true })
-      await expect(tabs.getByRole("tab", { selected: true })).toHaveText("Session")
+      await expect(tabs.getByRole("tab", { selected: true })).toHaveAccessibleName("Session")
       await more.click()
       await page
         .getByRole("dialog", { name: "More options", exact: true })
@@ -145,7 +145,7 @@ test("mobile plugin drawers keep configured lists, retry, refresh, and MCP statu
   )
   await openWithDirection(page, sessionHref(fixture.targetID), "ltr")
   const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
-  await expect(tabs.getByRole("tab", { selected: true })).toHaveText("Session")
+  await expect(tabs.getByRole("tab", { selected: true })).toHaveAccessibleName("Session")
   await tabs.getByRole("tab", { name: "More...", exact: true }).click()
   await page
     .getByRole("dialog", { name: "More options", exact: true })

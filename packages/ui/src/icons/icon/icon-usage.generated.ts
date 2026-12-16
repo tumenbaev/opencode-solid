@@ -112,7 +112,7 @@ export const iconUsageByFile = {
   "packages/app/src/providers/models/unpaid.tsx": ["check"],
   "packages/app/src/runtime/plugin/closed-tabs-view.tsx": ["chevron-down", "file-document", "plus"],
   "packages/app/src/runtime/plugin/extension-plugins.tsx": ["cube"],
-  "packages/app/src/runtime/plugin/mobile.tsx": ["check", "chevron-right"],
+  "packages/app/src/runtime/plugin/mobile.tsx": ["check", "chevron-right", "comment", "outline-dots"],
   "packages/app/src/runtime/plugin/panel-trigger.tsx": ["close"],
   "packages/app/src/runtime/plugin/side-region.tsx": ["close", "plus"],
   "packages/app/src/runtime/plugin/ui.tsx": ["outline-dots"],
