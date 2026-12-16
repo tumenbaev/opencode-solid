@@ -1,15 +1,14 @@
 import { Spinner } from "./spinner"
 
 const docs = `### Overview
-Dot-matrix indicator for AI activity: a running session, turn, subagent or tool. Busy session tabs, \`ActivityRing\`
+Braille indicator for AI activity: a running session, turn, subagent or tool. Busy session tabs, \`ActivityRing\`
 and the session progress indicator render it. Other loading states use \`Loader\`.
 
 ### Variants and states
-- Soft Radar: a lit head sweeps each ring of a 5×5 grid, leaving a fading trail, around a steady centre.
+- Classic six-dot Braille in the code font, sized to match the surrounding text.
 
 ### Behavior
-- One element painted through a CSS mask whose frames are a pre-rendered 90 fps APNG, so it runs no CSS animation and
-  every spinner on screen shares one loop and stays in phase.
+- Ten frames at 200ms each. Visible spinners stay in phase and offscreen spinners pause.
 - Keeps animating under reduced motion so active work never reads as stalled.
 
 ### Accessibility
@@ -27,7 +26,12 @@ export default {
   argTypes: {
     size: { control: { type: "range", min: 12, max: 48, step: 1 } },
   },
-  render: (args: Args) => <Spinner style={{ width: `${args.size}px`, height: `${args.size}px` }} />,
+  render: (args: Args) => (
+    <span class="inline-flex items-center gap-2" style={{ "font-size": `${args.size}px` }}>
+      <Spinner width={args.size} />
+      Thinking…
+    </span>
+  ),
   parameters: {
     docs: {
       description: {
@@ -37,4 +41,4 @@ export default {
   },
 }
 
-export const SoftRadar = {}
+export const Braille = {}

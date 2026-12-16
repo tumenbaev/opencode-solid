@@ -113,7 +113,6 @@
     "dev": "vite",
     "generate:tailwind": "bun run script/tailwind.ts",
     "generate:icon-usage": "bun run script/generate-icon-usage.ts",
-    "generate:spinner": "bun run script/generate-spinner.ts",
     "generate:v2-oc2": "bun run script/build-oc2-v2-overrides.ts"
   },
   "devDependencies": {

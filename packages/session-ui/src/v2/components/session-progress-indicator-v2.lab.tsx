@@ -2,16 +2,14 @@ import { SessionProgressIndicatorV2 } from "./session-progress-indicator-v2"
 import { Index } from "solid-js"
 
 const docs = `### Overview
-Animated 5×5 dot grid loader for in-progress session state.
-
-Derived from Figma \`_sessionProgressIndicator\` with 8-frame rotation.
+The shared six-dot Braille spinner for a running session.
 
 ### API
-- Accepts standard SVG props.
+- Accepts span props and numeric \`width\` and \`height\` for the icon slot.
 
 ### Behavior
-- A shared, pre-rendered alpha mask preserves the smooth opacity changes between 8 key poses (1.2s loop).
-- Center dot stays at full opacity throughout the cycle.
+- The glyph uses the code font at the surrounding text size.
+- Visible spinners share a 2s loop.
 
 ### Accessibility
 - Sets \`aria-hidden="true"\` by default.

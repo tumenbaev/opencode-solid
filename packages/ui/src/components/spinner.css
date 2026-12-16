@@ -1,30 +1,36 @@
-/* `width` and `height` props arrive as variables, so classes and other CSS still size the spinner over them, as they
-   did over an SVG's attributes. The masks come from spinner-frames.css, which is generated: see spinner.tsx. */
+/* Keep the icon slot independent of the glyph's inherited text size. */
 [data-slot="spinner-dots"] {
-  position: relative;
   display: block;
   width: var(--spinner-width, 18px);
   height: var(--spinner-height, auto);
   aspect-ratio: 1;
-  /* The vector grid cuts each dot's rounded shape out of the frames below. */
-  mask-image: var(--spinner-grid);
-  mask-size: 100% 100%;
-  forced-color-adjust: none;
+  container-type: size;
+  overflow: clip;
+  font-family: var(--font-family-mono);
+  letter-spacing: normal;
 }
 
-/*
- * The APNG frames carry each dot's level over the 15 units the dots span. They sit on a pseudo-element rather than as a
- * second mask layer: Chromium stops advancing an animated image in a `mask-composite: intersect` stack.
- */
+/* Move the whole strip rather than laying out new text on each frame. */
 [data-slot="spinner-dots"]::before {
-  position: absolute;
-  inset: 0;
-  background-color: currentColor;
-  content: "";
-  mask-image: var(--spinner-frames);
-  mask-size: 93.75% 93.75%;
-  mask-position: center;
-  mask-repeat: no-repeat;
+  content: "⠋\A⠙\A⠹\A⠸\A⠼\A⠴\A⠦\A⠧\A⠇\A⠏";
+  display: block;
+  white-space: pre;
+  text-align: center;
+  /* Match surrounding text unless the three rows would be clipped by a compact slot. */
+  font-size: min(1em, 120cqh);
+  /* Align the three active rows with the label. Whole-pixel steps keep the dots from jittering. */
+  line-height: round(nearest, 100cqh + 0.15em, 1px);
+  animation: spinner-braille 2s steps(10) infinite;
+}
+
+[data-slot="spinner-dots"][data-offscreen]::before {
+  animation-play-state: paused;
+}
+
+@keyframes spinner-braille {
+  to {
+    transform: translateY(-100%);
+  }
 }
 
 [data-component="spinner"] {

@@ -34,7 +34,9 @@ test("a shimmer keeps sweeping while active under reduced motion and stops at on
     const { mountTextLifecycle } = await import(fixture)
     document.documentElement.setAttribute("data-motion", "reduce")
     const shimmer = mountTextLifecycle()
-    const sweep = document.querySelector<HTMLElement>('[data-testid="text-lifecycle-fixture"] [data-slot="text-shimmer-sweep"]')!
+    const sweep = document.querySelector<HTMLElement>(
+      '[data-testid="text-lifecycle-fixture"] [data-slot="text-shimmer-sweep"]',
+    )!
     const sweepDisplay = getComputedStyle(sweep).display
     const active = shimmer.run()
     shimmer.setActive(false)
@@ -47,14 +49,13 @@ test("a shimmer keeps sweeping while active under reduced motion and stops at on
 
 test("spinner and loader stay animated under reduced motion", async ({ mount, page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await mount("components-spinner--soft-radar")
+  await mount("components-spinner--braille")
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce")
 
-  const spinnerMask = await page
-    .locator('[data-slot="spinner-dots"]')
-    .evaluate((el) => getComputedStyle(el, "::before").maskImage)
-
-  expect(spinnerMask).toContain("data:image/png;base64,")
+  const spinner = page.locator('[data-slot="spinner-dots"]')
+  const frame = () => spinner.evaluate((el) => getComputedStyle(el, "::before").transform)
+  const first = await frame()
+  await expect.poll(frame).not.toBe(first)
 
   await mount("ui-loader--basic")
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce")
