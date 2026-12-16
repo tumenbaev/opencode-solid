@@ -14,7 +14,7 @@ export type PreparingFocus = "claiming" | "focused" | "blurred"
 // - `idle`: nothing to do until a session composer mounts, which then takes focus (opening a session).
 // - `preparing`: the pending session's composer is shown. `claiming` is its first focus frame in flight.
 // - `handoff`: the pending composer unmounted while it held focus; the session composer takes focus and `cursor` when it mounts.
-// - `declined`: the user had left the pending composer; the session composer that replaces it leaves focus alone.
+// - `declined`: a mobile send or leaving the pending composer means the next composer leaves focus alone.
 // - `pending-real`: the session composer is mounted and waits until it can take focus.
 // - `focusing-real`: its focus frame is in flight.
 export type ComposerFocusState =
@@ -39,7 +39,7 @@ export type ComposerFocusState =
   | { readonly status: "disposed" }
 
 export type ComposerFocusEvent =
-  | { readonly type: "target.changed"; readonly target: string }
+  | { readonly type: "target.changed"; readonly target: string; readonly skipAutofocus?: boolean }
   | { readonly type: "preparing.mounted"; readonly target: string; readonly cursor: number }
   | { readonly type: "preparing.frame"; readonly attempt: number; readonly outcome: "focused" | "blocked" }
   | { readonly type: "preparing.focused"; readonly target: string }
@@ -79,7 +79,9 @@ export function transitionComposerFocus(state: ComposerFocusState, event: Compos
   if (event.type === "target.changed") {
     if (event.target === state.target) return unchanged(state)
 
-    return { state: { status: "idle", target: event.target, attempt: state.attempt + 1 }, effects: cleanup(state) }
+    // A fast creation can skip the pending composer altogether.
+    const status = event.skipAutofocus ? "declined" : "idle"
+    return changed({ status, target: event.target, attempt: state.attempt + 1 }, cleanup(state))
   }
 
   if (event.type === "preparing.frame") return preparingFrame(state, event)
@@ -97,6 +99,9 @@ export function transitionComposerFocus(state: ComposerFocusState, event: Compos
   const attempt = state.attempt + 1
 
   if (event.type === "preparing.mounted") {
+    // Mobile sends dismiss the keyboard. Only a tap into the pending composer should hand focus to the session.
+    if (state.status === "declined") return changed({ status: "preparing", target, attempt, focus: "blurred" })
+
     return changed({ status: "preparing", target, attempt, focus: "claiming" }, [
       ...cleanup(state),
       { type: "frame.preparing", target, attempt, cursor: event.cursor },

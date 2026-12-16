@@ -9,7 +9,9 @@ import {
   type ParentProps,
 } from "solid-js"
 import { useDialog } from "@opencode/ui/context/dialog"
+import { useLocation } from "@solidjs/router"
 import { setCursorPosition } from "@/composer/editor/dom"
+import { MOBILE } from "@/runtime/platform/layout"
 import {
   createComposerFocusState,
   transitionComposerFocus,
@@ -31,9 +33,13 @@ const ComposerFocusContext = createContext<ComposerFocus>()
 // One machine for the session route, so focus outlives the pending composer until the session composer mounts.
 export function ComposerFocusProvider(props: ParentProps<{ sessionID: string }>) {
   const focus = createComposerFocus()
+  const location = useLocation<{ submittedDraft?: boolean }>()
 
   // A computation, not an effect: the target changes before the new session's composers mount and report to it.
-  createComputed(() => focus.dispatch({ type: "target.changed", target: props.sessionID }))
+  createComputed(() => {
+    const skipAutofocus = location.state?.submittedDraft && window.matchMedia(MOBILE).matches
+    focus.dispatch({ type: "target.changed", target: props.sessionID, skipAutofocus })
+  })
 
   return <ComposerFocusContext.Provider value={focus}>{props.children}</ComposerFocusContext.Provider>
 }

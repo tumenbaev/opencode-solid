@@ -397,12 +397,12 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       else navigate("/")
     })
 
-    const navigateTab = (tab: Tab) => {
+    const navigateTab = (tab: Tab, state?: { submittedDraft: true }) => {
       if (preview.current()) {
         void startTransition(() => {
           preview.clear()
           setRecentKey(tabKey(tab))
-          navigate(tabHref(tab))
+          navigate(tabHref(tab), { state })
         })
 
         return
@@ -410,7 +410,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
       const href = tabHref(tab)
       setRecentKey(tabKey(tab))
-      navigate(href)
+      navigate(href, { state })
     }
 
     const disposeTab = (tab: Tab) => {
@@ -704,7 +704,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
           if (recentKey() === tabKey(draft)) setRecentKey(key)
 
-          if (active) navigateTab(next)
+          if (active) navigateTab(next, { submittedDraft: true })
         })
 
         return {

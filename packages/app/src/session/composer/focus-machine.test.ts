@@ -79,6 +79,22 @@ test("a session composer that mounts frames after the pending composer left take
   expect(needsRealComposerFocus(done.state, A)).toBe(false)
 })
 
+test("mobile submission leaves both composers unfocused unless the user taps to write a follow-up", () => {
+  const sent = replay([{ type: "target.changed", target: A, skipAutofocus: true }])
+  const pending = replay([{ type: "preparing.mounted", target: A, cursor: 0 }], sent.state)
+  expect(pending.effects).toEqual([])
+
+  const mounted: Step[] = [
+    { type: "real.mounted", target: A },
+    { type: "real.ready", target: A, cursor: 0 },
+  ]
+  expect(replay(mounted, sent.state).log).toEqual([])
+  const created: Step[] = [{ type: "preparing.unmounted", target: A, cursor: 0 }, ...mounted]
+  expect(replay(created, pending.state).log).toEqual([])
+  const tapped = replay([{ type: "preparing.focused", target: A }, ...created], pending.state)
+  expect(tapped.effects).toContainEqual({ type: "frame.real", target: A, attempt: attempt(tapped.state), cursor: 0 })
+})
+
 test("a session created before the pending composer's first frame still hands focus over", () => {
   const claiming = replay([
     { type: "target.changed", target: A },
