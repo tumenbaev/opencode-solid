@@ -458,10 +458,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
                 )
               }}
               onKeyDown={(event) => {
-                // A touch keyboard's Return only ever adds a line, even over suggestions; the touch bar sends. iOS
-                // also reports Shift on Return whenever autocapitalization arms it, which used to flip Return
-                // between sending and a newline. Only a hardware keyboard has Cmd or Ctrl, and
-                // Cmd+Return sends there.
+                // Handle touch Return in beforeinput, even when iOS autocapitalization reports Shift.
+                // Only a hardware keyboard's Cmd/Ctrl+Return can send.
                 if (touch() && event.key === "Enter" && !event.metaKey && !event.ctrlKey) return
 
                 // Capture the opening footprint before the controller applies its first history preview.
@@ -501,6 +499,17 @@ export function ComposerEditor(props: ComposerEditorProps) {
               // with the line break Shift+Enter inserts. Only beforeinput is cancelled, so iOS still applies its
               // autocorrection and capitalization around the Return.
               onBeforeInput={(event) => {
+                if (event.inputType !== "insertParagraph" && event.inputType !== "insertLineBreak") return
+                if (touch() && !view.draftOnly && !event.isComposing && state.popover.type !== "history") {
+                  const id = composerPopoverActiveID(state)
+                  const item = id && props.controller.suggestions().find((entry) => entry.id === id)
+                  if (item) {
+                    event.preventDefault()
+                    props.controller.dispatch({ type: "popover.select", item })
+                    return
+                  }
+                }
+
                 if (event.inputType !== "insertParagraph") return
                 event.preventDefault()
                 document.execCommand("insertLineBreak")

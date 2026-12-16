@@ -1572,11 +1572,13 @@ test("Enter that confirms an IME candidate never sends, even after Safari's earl
 test.describe("touch keyboard", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test("Return only adds a line, even over suggestions; the touch bar and Cmd+Return send", async ({ page }) => {
+  test("Return accepts a suggestion or adds a line; the touch bar and Cmd+Return send", async ({ page }) => {
     const prompts: Parameters<NonNullable<MockServerConfig["onPrompt"]>>[0]["body"][] = []
 
     const view = await openSession(page, {
       name: "ComposerTouchReturn",
+      commands: [{ name: "hmm", description: "Think it over" }],
+      findFiles: () => ["notes.md"],
       onPrompt: (input) => void prompts.push(input.body),
     })
 
@@ -1589,12 +1591,23 @@ test.describe("touch keyboard", () => {
     await expect(page.locator('[data-action="composer-attach"]')).toHaveCount(0)
     await expect(view.editor).toHaveAttribute("enterkeyhint", "enter")
 
-    await view.editor.fill("/model")
-    await expect(page.locator('[data-suggestion-id="model.choose"]')).toHaveAttribute("data-active", "")
+    const suggestions = page.locator('[data-component="composer-suggestions"]')
+    const active = suggestions.locator("[data-suggestion-id][data-active]")
+    for (const prefix of ["", "Test "]) {
+      await view.editor.fill(`${prefix}/h`)
+      await expect(active).toContainText("/hmm")
+      await view.editor.press("Enter")
+      await expect(suggestions).toBeHidden()
+      await expect(view.editor).toBeFocused()
+      await page.keyboard.type("more")
+      await expect.poll(() => view.editor.innerText()).toBe(`${prefix}/hmm more`)
+    }
+
+    await view.editor.fill("See @notes")
+    await expect(active).toContainText("notes.md")
     await view.editor.press("Enter")
-    await expect(page.locator('[data-component="composer-suggestions"]')).toBeHidden()
-    await expect.poll(() => view.editor.innerText()).toMatch(/^\/model\n/)
-    await expect(page.getByRole("dialog", { name: "Select model", exact: true })).toBeHidden()
+    await expect(suggestions).toBeHidden()
+    await expect(view.editor.locator('[data-mention="file"]')).toContainText("notes.md")
 
     await view.editor.fill("first line")
     await view.editor.press("Enter")
