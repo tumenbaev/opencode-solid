@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test"
-import { createVirtualizer, defaultRangeExtractor, Virtualizer } from "@tanstack/solid-virtual"
+import {
+  _resetIOSDetectionForTests,
+  createVirtualizer,
+  defaultRangeExtractor,
+  observeElementOffset,
+  Virtualizer,
+} from "@tanstack/solid-virtual"
 import { createRoot, createSignal } from "solid-js"
 import { filterVirtualIndexes } from "@/session/timeline/virtual-items"
 
@@ -28,7 +34,10 @@ test("end anchoring survives consecutive resizes when the first scroll write is 
   expect(writes).toEqual([{ offset: 120, adjustments: 80 }])
 })
 
-test("start anchoring preserves a stable visible item across prepends", () => {
+test.each([
+  { name: "the visible row survives", keys: ["c", "d", "e"] },
+  { name: "the leading turn regroups", keys: ["orphan-c", "orphan-d", "e"] },
+])("start anchoring preserves the reading position on prepend when $name", ({ keys: previous }) => {
   const root = document.createElement("div")
   const writes: number[] = []
 
@@ -47,51 +56,59 @@ test("start anchoring preserves a stable visible item across prepends", () => {
     },
   })
 
-  const virtualizer = new Virtualizer<HTMLDivElement, HTMLDivElement>(options(["c", "d", "e"]))
+  // At offset 50 the second row is the anchor. If it regroups, "e" must stay 50px below the top.
+  const virtualizer = new Virtualizer<HTMLDivElement, HTMLDivElement>(options(previous))
   virtualizer._willUpdate()
   virtualizer.getVirtualItems()
 
   virtualizer.setOptions(options(["a", "b", "c", "d", "e"]))
   virtualizer._willUpdate()
 
-  expect(virtualizer.getScrollOffset()).toBe(150)
+  expect(virtualizer.scrollOffset).toBe(150)
   expect(writes.at(-1)).toBe(150)
 })
 
-// A pagination boundary can re-key the row at the viewport top when the truncated
-// leading turn regroups under its freshly loaded user message. The anchor must fall
-// back to the next surviving key instead of leaving the offset on the new content.
-test("prepend anchoring survives when the nearest keys are re-keyed", () => {
+test("losing contact on iOS cancels a jump queued during momentum before the next tap", async () => {
   const root = document.createElement("div")
+  Object.defineProperty(root, "scrollHeight", { value: 5000 })
   const writes: number[] = []
-
-  const options = (keys: string[]) => ({
-    count: keys.length,
+  const settled: boolean[] = []
+  Object.defineProperty(navigator, "userAgent", { value: "iPhone", configurable: true })
+  _resetIOSDetectionForTests()
+  const virtualizer = new Virtualizer<HTMLDivElement, HTMLDivElement>({
+    count: 100,
     estimateSize: () => 50,
-    initialOffset: 50,
-    initialRect: { width: 400, height: 100 },
-    anchorTo: "start" as const,
-    getItemKey: (index: number) => keys[index]!,
+    initialRect: { width: 400, height: 300 },
     getScrollElement: () => root,
-    scrollToFn: (offset: number) => writes.push(offset),
     observeElementRect: () => {},
-    observeElementOffset: (_element: HTMLDivElement, callback: (offset: number, isScrolling: boolean) => void) => {
-      callback(50, false)
-    },
+    observeElementOffset,
+    scrollToFn: (offset) => writes.push(offset),
   })
+  const dispose = virtualizer._didMount()
+  try {
+    virtualizer._willUpdate()
+    root.dispatchEvent(new Event("touchstart"))
+    root.scrollTop = 400
+    root.dispatchEvent(new Event("scroll"))
+    root.dispatchEvent(new Event("touchend"))
+    virtualizer.scrollToOffset(3000, { onSettled: (reached) => settled.push(reached) })
 
-  // Viewport sits at offset 50: rows "orphan-c" (anchor) and "d" visible.
-  const virtualizer = new Virtualizer<HTMLDivElement, HTMLDivElement>(options(["orphan-c", "d", "e"]))
-  virtualizer._willUpdate()
-  virtualizer.getVirtualItems()
+    // A second finger stops the fling, but the jump still awaits the release.
+    root.dispatchEvent(new Event("touchstart"))
+    await Promise.resolve()
+    expect(settled).toEqual([])
+    expect(writes).not.toContain(3000)
 
-  // Prepend re-keys the boundary row ("orphan-c" -> "c") while "d" and "e" survive.
-  virtualizer.setOptions(options(["a", "b", "c", "d", "e"]))
-  virtualizer._willUpdate()
-
-  // "d" was 50px below the anchor at old start 50; restored at new start 150 => offset 150.
-  expect(virtualizer.getScrollOffset()).toBe(150)
-  expect(writes.at(-1)).toBe(150)
+    window.dispatchEvent(new Event("blur"))
+    root.dispatchEvent(new Event("touchend"))
+    await Promise.resolve()
+    expect(settled).toEqual([false])
+    expect(writes).not.toContain(3000)
+  } finally {
+    dispose()
+    Reflect.deleteProperty(navigator, "userAgent")
+    _resetIOSDetectionForTests()
+  }
 })
 
 test("reactive count updates preserve measured row sizes", () => {
@@ -139,7 +156,15 @@ test("explicit measurement refreshes a cached row size with a custom measurer", 
   virtualizer.getTotalSize()
   virtualizer.resizeItem(0, 60)
   virtualizer._willUpdate()
+  // Detached rows have no layout and must not replace cached sizes.
   virtualizer.measureElement(element)
+  expect(virtualizer.itemSizeCache.get(0)).toBe(60)
+  document.body.append(element)
+  try {
+    virtualizer.measureElement(element)
+  } finally {
+    element.remove()
+  }
 
   expect(virtualizer.itemSizeCache.get(0)).toBe(120)
   expect(virtualizer.getTotalSize()).toBe(120)

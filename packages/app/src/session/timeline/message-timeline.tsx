@@ -85,7 +85,7 @@ type MessageTimelineProps = {
   scroll: { overflow: boolean; jump: boolean }
   onResumeScroll: (behavior?: ScrollBehavior) => void
   focusComposer?: () => void
-  setScrollRef: (el: HTMLDivElement | undefined) => void
+  setScrollRef: (el: HTMLDivElement | undefined, layoutOffset?: Accessor<number>) => void
   onScheduleScrollState: (el: HTMLDivElement) => void
   follow: TimelineFollow
   onUserScroll: (target?: EventTarget | null) => void

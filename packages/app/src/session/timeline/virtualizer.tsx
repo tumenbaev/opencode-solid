@@ -50,15 +50,7 @@ import {
 import { prefersReducedMotion } from "@opencode/ui/motion"
 import { holdLandingWidth } from "@/shell/panel-motion"
 import type { TimelineFollow } from "./follow"
-import {
-  CONTACT_LOST_EVENT,
-  defersAdjustments,
-  END_EPSILON,
-  isTouchHeld,
-  MIN_OVERFLOW,
-  needsEndProbe,
-  ZOOM_SLACK,
-} from "./machine"
+import { CONTACT_LOST_EVENT, END_EPSILON, isTouchHeld, MIN_OVERFLOW, needsEndProbe, ZOOM_SLACK } from "./machine"
 
 const fallbackItemSize = 60
 
@@ -113,7 +105,7 @@ type Input = {
   scroll: Accessor<{ overflow: boolean; jump: boolean }>
   onResumeScroll: (behavior?: ScrollBehavior) => void
   focusComposer?: () => void
-  setScrollRef: (element: HTMLDivElement | undefined) => void
+  setScrollRef: (element: HTMLDivElement | undefined, layoutOffset?: Accessor<number>) => void
   /** The rows' content changed height. */
   onContentResize: () => void
   /** Height of the composer region floating over the timeline's bottom edge, where the timeline fades out. */
@@ -194,11 +186,11 @@ export function createTimelineVirtualizer(input: Input) {
     ),
   )
 
-  const [rendering, setRendering] = createStore({ scrollAdjustment: 0, height: 0 })
+  const [viewportHeight, setViewportHeight] = createSignal(0)
   // The live status lane already leaves room below the transcript. Only the remainder of the
   // reader's 30% is manual scroll range, outside the virtual rows and their end anchor.
   const extension = createMemo(() =>
-    input.reading?.() ? Math.max(0, Math.round(rendering.height * 0.3) - tailSize()) : 0,
+    input.reading?.() ? Math.max(0, Math.round(viewportHeight() * 0.3) - tailSize()) : 0,
   )
   const contentEnd = (root: HTMLElement) => Math.max(0, root.scrollHeight - root.clientHeight - extension())
 
@@ -267,8 +259,6 @@ export function createTimelineVirtualizer(input: Input) {
   // The finger's last position, a measurement only: whether it is down is the follow machine's `isTouchHeld`.
   let lastTouchY = 0
   let touchTarget: EventTarget | null = null
-  // Size compensation deferred during one resize delivery, committed or dropped before the delivery ends.
-  let touchAdjustment = 0
   let maxScroll = 0
   let virtualContent: HTMLDivElement | undefined
   let rowLayer: HTMLDivElement | undefined
@@ -311,7 +301,7 @@ export function createTimelineVirtualizer(input: Input) {
       reportRect = (rect) => {
         const root = listRoot()
         batch(() => {
-          setRendering("height", rect.height)
+          setViewportHeight(rect.height)
           // The container-responsive header can be 48px or 80px.
           setHeaderHeight(
             root ? parseFloat(getComputedStyle(root).getPropertyValue("--session-header-height")) || 48 : 48,
@@ -328,26 +318,14 @@ export function createTimelineVirtualizer(input: Input) {
     observeElementOffset: (instance, callback) => {
       reportOffset = (offset, scrolling) => {
         if (!active()) return
-        // Rows and the sizer use the opposite translation while native touch
-        // scrolling keeps its own offset. Range selection uses the logical offset.
+        // Core holds corrections during an iOS gesture, shifting both rows and
+        // the sizer. Always report the unadjusted browser offset back to it.
         batch(() => {
-          const logicalOffset = offset + rendering.scrollAdjustment
-          callback(rendering.scrollAdjustment ? Math.max(0, logicalOffset) : offset, scrolling)
-          // Reconcile both start boundaries in one native write. Gradually
-          // clamping row translations lets the compositor paint between
-          // corrections and makes the content oscillate at the top.
+          callback(offset, scrolling)
+          // The element's own scroll listener can run before core updates its layout offset.
+          if (scrolling) return input.onHistoryScroll()
+
           const root = listRoot()
-
-          if (
-            rendering.scrollAdjustment !== 0 &&
-            root &&
-            (logicalOffset <= 0 || offset <= 0 || (isTouchHeld(input.follow.peek()) && offset <= root.clientHeight))
-          )
-            flushTouchAdjustment()
-
-          if (scrolling) return
-
-          if (!isTouchHeld(input.follow.peek())) flushTouchAdjustment()
           input.follow.dispatch(
             root && needsEndProbe(input.follow.peek()) && atReachableEnd(root) ? settledAtEndEvent : settledEvent,
           )
@@ -393,11 +371,12 @@ export function createTimelineVirtualizer(input: Input) {
       if (!active()) return
 
       if (coldMountFlushing(untrack(coldMount)) && input.follow.following()) return
-      touchAdjustment = 0
-      setRendering("scrollAdjustment", 0)
 
       const write = () => {
         if (virtualContent) virtualContent.style.height = `${instance.getTotalSize()}px`
+        // Core retries a prepend it expected the old sizer to clamp. Our
+        // synchronous height update can make the first write land already.
+        if (!options.behavior && instance.scrollElement?.scrollTop === offset + (options.adjustments ?? 0)) return
         elementScroll(offset, options, instance)
       }
 
@@ -423,6 +402,9 @@ export function createTimelineVirtualizer(input: Input) {
     get paddingEnd() {
       return tailSize()
     },
+    get scrollPaddingEnd() {
+      return tailSize() - extension()
+    },
     // Revealed prompts sit below the solid header and its 16px fade.
     get scrollPaddingStart() {
       return input.showHeader() ? headerHeight() + 16 : 0
@@ -432,15 +414,13 @@ export function createTimelineVirtualizer(input: Input) {
     },
   })
 
-  // TanStack aligns the last row to the *native* maximum, including any non-virtual space.
-  // Use the same content end for explicit jumps, follow-on-append and their reconciliation.
-  const getOffsetForIndex = virtualizer.getOffsetForIndex
-  virtualizer.getOffsetForIndex = (index, align) => {
-    const offset = getOffsetForIndex(index, align)
-    if (offset?.[1] === "end" && index === virtualizer.options.count - 1 && extension())
-      return [Math.max(0, offset[0] - extension()), "end"]
-
-    return offset
+  // Core's end command targets the native maximum, including the manual reading
+  // extension. Only the last-row command respects scrollPaddingEnd on each retry.
+  const scrollToEnd = virtualizer.scrollToEnd
+  virtualizer.scrollToEnd = (options) => {
+    const last = virtualizer.options.count - 1
+    if (extension() && last >= 0) return virtualizer.scrollToIndex(last, { ...options, align: "end" })
+    return scrollToEnd(options)
   }
 
   const resizeItem = virtualizer.resizeItem
@@ -479,11 +459,7 @@ export function createTimelineVirtualizer(input: Input) {
       const sizes = [...pendingSizes]
       pendingSizes.clear()
 
-      if (!active()) {
-        touchAdjustment = 0
-
-        return
-      }
+      if (!active()) return
 
       // The hidden pinned mount needs one bottom write after the whole batch,
       // not a layout-forcing scroll adjustment for every measured row.
@@ -497,22 +473,6 @@ export function createTimelineVirtualizer(input: Input) {
 
             if (!row || TimelineRow.key(row) !== value.key) return
             resizeItem(index, value.size)
-
-            // TanStack recalculates its range after each resize. Advance the
-            // logical fold before deciding whether the next row needs anchoring.
-            if (!touchAdjustment) return
-            const delta = touchAdjustment
-            touchAdjustment = 0
-
-            // A delta deferred under momentum that has since ended is dropped rather than translating the rows.
-            if (!defersAdjustments(input.follow.peek())) return
-            setRendering("scrollAdjustment", (value) => value + delta)
-            const root = listRoot()
-
-            if (!root) return
-            // The native offset is read next, so it has to include any correction still held.
-            flushHeldScroll()
-            reportOffset?.(root.scrollTop, virtualizer.isScrolling)
           })
         } finally {
           scrollHeld = false
@@ -535,22 +495,14 @@ export function createTimelineVirtualizer(input: Input) {
   }
 
   onCleanup(() => pendingSizes.clear())
-  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, delta, instance) => {
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
     // Prepended rows can resize more than once as deferred content mounts. Keep
     // compensating while they remain entirely above the visible content fold.
     const first = instance.range?.startIndex
 
-    const adjust = addedKeys.has(String(item.key))
-      ? item.end <= (instance.scrollOffset ?? 0) + instance.scrollAdjustments + instance.options.scrollMargin
+    return addedKeys.has(String(item.key))
+      ? item.end <= (instance.scrollOffset ?? 0) + instance.options.scrollMargin
       : first !== undefined && item.index < first
-
-    if (!defersAdjustments(input.follow.peek())) return adjust
-
-    // iOS defers native scroll writes until momentum ends. Keep the same visual
-    // anchor now, rather than moving rows now and snapping the viewport back later.
-    if (adjust) touchAdjustment += delta
-
-    return false
   }
 
   // Scrolls to a tool call, named by its ID or by the shell ID a backgrounded shell call reports, and expands it and
@@ -651,23 +603,9 @@ export function createTimelineVirtualizer(input: Input) {
 
   function prepareNavigation() {
     input.follow.dispatch({ type: "release" })
-    flushTouchAdjustment()
   }
 
-  function flushTouchAdjustment() {
-    touchAdjustment = 0
-    const adjustment = rendering.scrollAdjustment
-    const root = listRoot()
-
-    if (!adjustment || !root) return
-    // Transfer the translation into the native offset in the same paint.
-    batch(() => {
-      setRendering("scrollAdjustment", 0)
-
-      if (virtualContent) virtualContent.style.height = `${virtualizer.getTotalSize()}px`
-      elementScroll(Math.max(0, root.scrollTop + adjustment), {}, virtualizer)
-    })
-  }
+  const layoutOffset = () => virtualizer.scrollOffset ?? listRoot()?.scrollTop ?? 0
 
   // A row mounts with the row and the place it draws, so it never has to find either. TanStack lists the rows it last
   // read, which one flush can replace before it reads them again; a listed key the projection dropped is not a row.
@@ -687,7 +625,7 @@ export function createTimelineVirtualizer(input: Input) {
     if (!active()) return
     const root = listRoot()
 
-    if (root) input.setScrollRef(root)
+    if (root) input.setScrollRef(root, layoutOffset)
     input.setVisibleRef?.(visibleArea())
     queueMicrotask(() => {
       if (!active() || !root?.isConnected) return
@@ -730,7 +668,6 @@ export function createTimelineVirtualizer(input: Input) {
       const root = listRoot()
 
       if (!active() || !root?.isConnected) return
-      flushTouchAdjustment()
       input.follow.dispatch({ type: "follow" })
 
       // Glide only the final screen. Crossing the whole history smoothly would stream every row through the virtualizer.
@@ -747,7 +684,7 @@ export function createTimelineVirtualizer(input: Input) {
       dispatchIntent(direction < 0)
       // Like the timeline's own PageUp: 80% of a page, measured above the composer that covers its bottom. The scroll
       // event then pins at the end or loads older history near the top, as a wheel scroll does.
-      virtualizer.scrollToOffset(root.scrollTop + direction * (visibleArea()?.clientHeight || root.clientHeight) * 0.8)
+      virtualizer.scrollToOffset(layoutOffset() + direction * (visibleArea()?.clientHeight || root.clientHeight) * 0.8)
     })
   })
 
@@ -767,7 +704,7 @@ export function createTimelineVirtualizer(input: Input) {
   // observing the element. A ResizeObserver there sees the height a row's own observer commits during its delivery, and
   // Chrome reports every such frame as "ResizeObserver loop completed with undelivered notifications."
   createEffect(
-    on([active, () => virtualizer.getTotalSize() - rendering.scrollAdjustment], () => {
+    on([active, () => virtualizer.getTotalSize()], () => {
       if (active()) input.onContentResize()
     }),
   )
@@ -933,10 +870,8 @@ export function createTimelineVirtualizer(input: Input) {
         dispatchCold(value ? ACTIVATED : DEACTIVATED)
 
         if (value) return
-        // A view that goes inactive mid-touch never sees its finger lift; its translation would outlive the gesture.
+        // A view that goes inactive mid-touch may never see its finger lift.
         clearTouchTarget()
-        flushTouchAdjustment()
-        setRendering("scrollAdjustment", 0)
 
         if (input.sessionKey() === ownerSessionKey) input.follow.dispatch(CONTACT_LOST_EVENT)
       },
@@ -962,7 +897,7 @@ export function createTimelineVirtualizer(input: Input) {
     scrollTop = root.scrollTop
     maxScroll = contentEnd(root)
 
-    if (active()) input.setScrollRef(root)
+    if (active()) input.setScrollRef(root, layoutOffset)
     viewportObserver?.observe(root)
     dispatchCold(CHECK_REQUESTED)
     // The scrollbar thumb sits beside the viewport and stops its pointerdown from propagating, so
@@ -1035,12 +970,9 @@ export function createTimelineVirtualizer(input: Input) {
 
   const handleListTouchEnd = () => {
     clearTouchTarget()
-    touchAdjustment = 0
 
     if (!active()) return
     input.follow.dispatch(virtualizer.isScrolling ? touchMomentumEvent : touchEndEvent)
-
-    if (!virtualizer.isScrolling) flushTouchAdjustment()
   }
 
   function clearTouchTarget() {
@@ -1070,9 +1002,6 @@ export function createTimelineVirtualizer(input: Input) {
   // report it, as the window lost all contact.
   const loseContact = () => {
     clearTouchTarget()
-    touchAdjustment = 0
-
-    if (active()) flushTouchAdjustment()
     input.follow.dispatch(CONTACT_LOST_EVENT)
   }
 
@@ -1117,7 +1046,6 @@ export function createTimelineVirtualizer(input: Input) {
     input.follow.dispatch(scrollEvent)
     dispatchCold(CHECK_REQUESTED)
     input.onScheduleScrollState(root)
-    input.onHistoryScroll()
   }
 
   function View(props: ViewProps) {
@@ -1148,7 +1076,7 @@ export function createTimelineVirtualizer(input: Input) {
           data-timeline-key={initial.key}
           style={{
             position: "absolute",
-            top: `${item().start - topOffset() - rendering.scrollAdjustment}px`,
+            top: `${item().start - topOffset()}px`,
             left: "0",
             width: "100%",
             height: `${item().size}px`,
@@ -1246,7 +1174,6 @@ export function createTimelineVirtualizer(input: Input) {
           thumbContainer={visibleArea()}
           thumbHoverTarget={viewRoot()}
           onBeforeScroll={prepareNavigation}
-          verticalScrollAdjustment={rendering.scrollAdjustment}
           onWheel={handleListWheel}
           onTouchStart={handleListTouchStart}
           onKeyDown={handleListKeyDown}
@@ -1265,7 +1192,7 @@ export function createTimelineVirtualizer(input: Input) {
             data-timeline-virtual-content
             ref={virtualContent}
             style={{
-              height: `${virtualizer.getTotalSize() - rendering.scrollAdjustment}px`,
+              height: `${virtualizer.getTotalSize()}px`,
               position: "relative",
               width: "100%",
               // Rows held wider than the timeline mid-flight don't scroll it sideways.
@@ -1290,7 +1217,7 @@ export function createTimelineVirtualizer(input: Input) {
               class="absolute top-0 left-0 w-full"
               style={{
                 height: `${tailSize()}px`,
-                transform: `translateY(${virtualizer.getTotalSize() - tailSize() - rendering.scrollAdjustment}px)`,
+                transform: `translateY(${virtualizer.getTotalSize() - tailSize()}px)`,
               }}
             >
               {props.bottomSpacer}

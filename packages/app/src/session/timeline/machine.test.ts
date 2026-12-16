@@ -3,7 +3,6 @@ import {
   CONTACT_LOST_EVENT,
   createFollowState,
   createRouteRevealState,
-  defersAdjustments,
   isFollowing,
   isTouchHeld,
   needsEndProbe,
@@ -164,25 +163,27 @@ test("probes a zoomed end only once the finger lifts", () => {
   expect(needsEndProbe(transitionFollow(held, { type: "touch.end", scrolling: false }))).toBe(true)
 })
 
-test("defers size compensation through detached touch momentum until the scroll settles", () => {
+test("tracks detached touch momentum until the scroll settles", () => {
   const momentum = replay([
     { type: "touch.start", nested: false },
     { type: "touch.drag", overflow: true },
     { type: "touch.end", scrolling: true },
   ])
 
-  expect(defersAdjustments(momentum)).toBe(true)
-  expect(defersAdjustments(transitionFollow(momentum, { type: "scroll.settled", atReachableEnd: false }))).toBe(false)
-  expect(defersAdjustments(replay([{ type: "touch.start", nested: false }]))).toBe(false)
+  expect(momentum).toEqual({ type: "detached", gesture: "momentum", endPending: false })
+  expect(transitionFollow(momentum, { type: "scroll.settled", atReachableEnd: false })).toEqual({
+    type: "detached",
+    endPending: false,
+  })
 })
 
-test("revealing a tool mid-touch lets go of the finger, so the deferred translation flushes", () => {
+test("revealing a tool mid-touch lets go of the finger", () => {
   const held = replay([{ type: "touch.start", nested: false }])
   expect(isTouchHeld(held)).toBe(true)
 
   const anchored = transitionFollow(held, { type: "anchor", anchor })
   expect(isTouchHeld(anchored)).toBe(false)
-  expect(defersAdjustments(anchored)).toBe(false)
+  expect(anchored).toEqual({ type: "anchored", anchor })
 })
 
 // A blur, hidden tab or deactivated view never delivers touchend. The blur used to report only a pointer release, so
@@ -198,7 +199,6 @@ test("losing contact mid-touch ends the touch", () => {
 
   expect(lost).toEqual({ type: "detached", endPending: false })
   expect(isTouchHeld(lost)).toBe(false)
-  expect(defersAdjustments(lost)).toBe(false)
   expect(transitionFollow(lost, { type: "pointer.down" })).toEqual({
     type: "detached",
     gesture: "pointer",
@@ -226,7 +226,7 @@ test("losing contact ends touch momentum and a held pointer", () => {
     { type: "touch.end", scrolling: true },
   ])
 
-  expect(defersAdjustments(transitionFollow(momentum, CONTACT_LOST_EVENT))).toBe(false)
+  expect(transitionFollow(momentum, CONTACT_LOST_EVENT)).toEqual({ type: "detached", endPending: false })
   expect(transitionFollow(replay([{ type: "pointer.down" }]), CONTACT_LOST_EVENT)).toEqual({ type: "following" })
 })
 

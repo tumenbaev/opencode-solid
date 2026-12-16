@@ -59,6 +59,7 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
   const detach = () => follow.dispatch({ type: "detach" })
 
   let scroller: HTMLDivElement | undefined
+  let layoutOffset: Accessor<number> | undefined
   const [revealState, setRevealState] = createSignal(createRouteRevealState())
   createEffect(() => {
     const event = { type: "route.synced", entryKey: location.key, target: location.state?.reveal } as const
@@ -229,8 +230,9 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
     cursor.dispatch(SCROLL_MOVED_EVENT)
   }
 
-  const setScrollRef = (element: HTMLDivElement | undefined) => {
+  const setScrollRef = (element: HTMLDivElement | undefined, offset?: Accessor<number>) => {
     scroller = element
+    layoutOffset = offset
     setState("refs", "scroller", element)
 
     if (!element) return
@@ -238,14 +240,12 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
     requestFill()
   }
 
+  // While iOS owns a gesture the browser can still report zero after a page
+  // landed. Only the virtualizer knows how far the reader is from the new start.
+  const nearHistoryStart = () => !!scroller && (layoutOffset?.() ?? scroller.scrollTop) < HISTORY_SCROLL_THRESHOLD
+
   const onHistoryScroll = () => {
-    if (
-      !scroller ||
-      scroller.scrollTop >= HISTORY_SCROLL_THRESHOLD ||
-      !canRequestScrollPage(untrack(historyState)) ||
-      untrack(follow.following)
-    )
-      return
+    if (!nearHistoryStart() || !canRequestScrollPage(untrack(historyState)) || untrack(follow.following)) return
     dispatchHistory(SCROLL_TOP_EVENT)
   }
 
@@ -276,7 +276,7 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
             !!scroller &&
             (effect.probe === "fill"
               ? follow.following() && scroller.scrollHeight <= scroller.clientHeight + 1
-              : !follow.following() && scroller.scrollTop < HISTORY_SCROLL_THRESHOLD)
+              : !follow.following() && nearHistoryStart())
         },
         () => {
           historyProbe = undefined

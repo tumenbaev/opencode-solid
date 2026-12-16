@@ -1,0 +1,833 @@
+diff --git a/dist/cjs/index.cjs b/dist/cjs/index.cjs
+index caf3914e30899346e03662531454b68fc44258e1..7a2edda766d2f8dbc291c9df75e35af5079a3b79 100644
+--- a/dist/cjs/index.cjs
++++ b/dist/cjs/index.cjs
+@@ -420,10 +420,10 @@ class Virtualizer {
+         if (v !== void 0) merged[key] = v;
+       }
+       const prevOptions = this.options;
+-      let anchor = null;
++      let anchors;
+       let followOnAppend = null;
+       let edgeKeysChanged = false;
+-      if (prevOptions !== void 0 && prevOptions.enabled && merged.enabled && merged.anchorTo === "end" && this.scrollElement !== null) {
++      if (prevOptions !== void 0 && prevOptions.enabled && merged.enabled && this.scrollElement !== null) {
+         const prevCount = prevOptions.count;
+         const nextCount = merged.count;
+         const measurements = this.getMeasurements();
+@@ -433,15 +433,11 @@ class Virtualizer {
+         const prevLastKey = prevCount > 0 ? getPreviousKey(prevCount - 1) : null;
+         const didCountChange = nextCount !== prevCount;
+         const didEdgeKeysChange = didCountChange || prevCount > 0 && nextCount > 0 && (merged.getItemKey(0) !== prevFirstKey || merged.getItemKey(nextCount - 1) !== prevLastKey);
+-        const didPaddingStartChange = merged.paddingStart !== prevOptions.paddingStart;
++        const didPaddingStartChange = merged.anchorTo === "end" && merged.paddingStart !== prevOptions.paddingStart;
+         if (didEdgeKeysChange || didPaddingStartChange) {
+           edgeKeysChanged = didEdgeKeysChange;
+-          const item = prevCount > 0 ? this.getVirtualItemForOffset(this.getScrollOffset()) ?? measurements[0] : null;
+-          if (item) {
+-            anchor = [item.key, this.getScrollOffset() - item.start];
+-          }
+           const behavior = merged.followOnAppend === true ? "auto" : merged.followOnAppend || null;
+-          if (behavior && nextCount > 0 && this.isAtEnd(prevOptions.scrollEndThreshold) && (prevCount === 0 || merged.getItemKey(nextCount - 1) !== prevLastKey)) {
++          if (merged.anchorTo === "end" && behavior && nextCount > 0 && this.isAtEnd(prevOptions.scrollEndThreshold) && (prevCount === 0 || merged.getItemKey(nextCount - 1) !== prevLastKey)) {
+             if (nextCount > prevCount || isAppendWithTrim(
+               prevCount,
+               nextCount,
+@@ -451,6 +447,17 @@ class Virtualizer {
+               followOnAppend = behavior;
+             }
+           }
++          if (!followOnAppend && prevCount > 0 && nextCount > 0) {
++            const offset = this.getScrollOffset();
++            const first = this.getVirtualItemForOffset(offset)?.index ?? 0;
++            const limit = Math.min(prevCount, first + 100);
++            anchors = new Map();
++            for (let i = first; i < limit; i++) {
++              const item = measurements[i];
++              if (!item) break;
++              anchors.set(item.key, { priority: i - first, offset: offset - item.start });
++            }
++          }
+         }
+       }
+       this.options = merged;
+@@ -459,22 +466,23 @@ class Virtualizer {
+         this.itemSizeCacheVersion++;
+       }
+       let anchorDelta = null;
+-      if (anchor && this.scrollOffset !== null && !this._awaitingCommandReadBack()) {
+-        const [anchorKey, anchorOffset] = anchor;
++      if (anchors && this.scrollOffset !== null && !this._awaitingCommandReadBack()) {
+         const newMeasurements = this.getMeasurements();
+-        const { count, getItemKey } = this.options;
+-        let idx = 0;
+-        while (idx < count && getItemKey(idx) !== anchorKey) {
+-          idx++;
++        const items = this._singleLaneMeasurements?.items ?? newMeasurements;
++        let best;
++        let anchorIndex = -1;
++        for (let i = 0; i < items.length; i++) {
++          const anchor = anchors.get(lazyMeasurements.getMeasurementKey(items[i]));
++          if (!anchor || best && anchor.priority >= best.priority) continue;
++          best = anchor;
++          anchorIndex = i;
++          if (anchor.priority === 0) break;
+         }
+-        if (idx < count) {
+-          const anchorItem = newMeasurements[idx];
+-          if (anchorItem) {
+-            const newOffset = Math.max(0, anchorItem.start + anchorOffset);
+-            if (!followOnAppend && newOffset !== this.scrollOffset) {
+-              anchorDelta = newOffset - this.scrollOffset;
+-              this.scrollOffset = newOffset;
+-            }
++        if (best) {
++          const newOffset = Math.max(0, newMeasurements[anchorIndex].start + best.offset);
++          if (newOffset !== this.scrollOffset) {
++            anchorDelta = newOffset - this.scrollOffset;
++            this.scrollOffset = newOffset;
+           }
+         }
+       }
+@@ -662,7 +670,20 @@ class Virtualizer {
+         );
+         if ("addEventListener" in this.scrollElement) {
+           const target = this.scrollElement;
+-          this.unsubs.push(this._iosGesture.listen(target));
++          this.unsubs.push(
++            this._iosGesture.listen(target, (reason) => {
++              if (reason === "contactLost" && this.scrollState?.phase === "queued") {
++                this.cancelScroll();
++              }
++              if (this._holdOffset === 0) return;
++              const offset = this._readElementOffset();
++              const max = this._elementMaxScrollOffset();
++              if (offset === null || offset < 0 || max !== null && offset > Math.max(max, 0)) {
++                return;
++              }
++              this._flushHoldIfReady(true);
++            })
++          );
+           if (iosGesture.isWebKit()) {
+             const onWheel = () => {
+               const win = this.targetWindow;
+@@ -1583,8 +1604,11 @@ class Virtualizer {
+       const snapshot = [];
+       if (this.itemSizeCache.size === 0) return snapshot;
+       const m = this.getMeasurements();
+-      for (const item of m) {
+-        if (item && this.itemSizeCache.has(item.key)) {
++      const items = this._singleLaneMeasurements?.items ?? m;
++      for (let i = 0; i < items.length; i++) {
++        if (!this.itemSizeCache.has(lazyMeasurements.getMeasurementKey(items[i]))) continue;
++        const item = m[i];
++        if (item) {
+           snapshot.push({
+             index: item.index,
+             key: item.key,
+@@ -1733,7 +1757,10 @@ class Virtualizer {
+     const targetOffset = this.getScrollStateTarget(this.scrollState);
+     const STABLE_FRAMES = this.scrollState.index == null ? 1 : this.options.useAnimationFrameWithResizeObserver ? 3 : 2;
+     const targetChanged = targetOffset !== this.scrollState.lastTargetOffset;
+-    if (!targetChanged && utils.approxEqual(targetOffset, this.getScrollOffset())) {
++    const offset = this.getScrollOffset();
++    const reached = utils.approxEqual(targetOffset, offset);
++    const restsAtEnd = !reached && targetOffset > offset && targetOffset - offset <= 4 && targetOffset === this.getMaxScrollOffset();
++    if (!targetChanged && (reached || restsAtEnd)) {
+       if (this.scrollState.phase === "smooth") {
+         this.scrollState.phase = "smoothLanded";
+       } else if (this.scrollState.phase === "smoothFinishing") {
+@@ -1743,7 +1770,7 @@ class Virtualizer {
+       if (this.scrollState.stableFrames >= STABLE_FRAMES) {
+         const state = this.scrollState;
+         state.reached = true;
+-        if (this.getScrollOffset() !== targetOffset) {
++        if (reached && offset !== targetOffset) {
+           this._scrollToOffset(targetOffset, { behavior: "auto" });
+         }
+         if (this.scrollState === state) this.scrollState = null;
+diff --git a/dist/cjs/index.d.cts b/dist/cjs/index.d.cts
+index 376f90d60f023a4329e13d5ee94769f521aee3b7..d58e907008e4ce3cf5a7ae1cee7ba9db7bdb7a48 100644
+--- a/dist/cjs/index.d.cts
++++ b/dist/cjs/index.d.cts
+@@ -11,8 +11,9 @@ export interface ScrollToOptions {
+     behavior?: ScrollBehavior;
+     /**
+      * Called once when this scroll command is over. `reached` is `true` when
+-     * the virtualizer arrived at the target: at that moment `scrollOffset` is
+-     * within a pixel of it, and `getVirtualItems()` returns the items for it.
++     * the virtualizer arrived at the target: `scrollOffset` is within a pixel
++     * of it (or at the browser's reachable end under zoom), and
++     * `getVirtualItems()` returns the items for it.
+      * It is `false` when the command ended any other way: the user
+      * scrolled, another command replaced it, `cancelScroll()`, the scroll
+      * element went away (which includes an unmount), or the target was not
+diff --git a/dist/cjs/ios-gesture.cjs b/dist/cjs/ios-gesture.cjs
+index 26abec32a3602fde28f2da3361308d6adef6d054..241c14e1fac99897730e72149a24aaa86e8442f2 100644
+--- a/dist/cjs/ios-gesture.cjs
++++ b/dist/cjs/ios-gesture.cjs
+@@ -85,13 +85,55 @@ class IosGesture {
+       }
+       this._touch = null;
+     };
+-    this.listen = (target) => {
+-      const onTouchStart = () => this.touchStart();
+-      const onTouchEnd = () => this.touchEnd();
++    this.listen = (target, onInterrupted) => {
++      const win = isIOSWebKit() ? this.host.getWindow() : null;
++      let active = true;
++      let touchTarget = null;
++      const clearTouchTarget = () => {
++        touchTarget?.removeEventListener("touchend", onTouchEnd, touchListenerOptions);
++        touchTarget?.removeEventListener("touchcancel", onTouchEnd, touchListenerOptions);
++        touchTarget = null;
++      };
++      const interrupt = (reason) => {
++        clearTouchTarget();
++        this.end();
++        onInterrupted(reason);
++      };
++      const onBlur = () => {
++        if (this._touch?.phase === "down") interrupt("contactLost");
++      };
++      const onVisibilityChange = () => {
++        if (win?.document.hidden) onBlur();
++      };
++      const onTouchStart = (event) => {
++        if (win) {
++          if (this.tail() !== null) {
++            interrupt("touchstart");
++            if (!active) return;
++          } else clearTouchTarget();
++          if (event.target !== null && event.target !== target) {
++            touchTarget = event.target;
++            touchTarget.addEventListener("touchend", onTouchEnd, touchListenerOptions);
++            touchTarget.addEventListener("touchcancel", onTouchEnd, touchListenerOptions);
++          }
++        }
++        this.touchStart();
++      };
++      const onTouchEnd = () => {
++        if (this._touch?.phase !== "down") return;
++        clearTouchTarget();
++        this.touchEnd();
++      };
++      win?.addEventListener("blur", onBlur);
++      win?.document.addEventListener("visibilitychange", onVisibilityChange);
+       target.addEventListener("touchstart", onTouchStart, touchListenerOptions);
+       target.addEventListener("touchend", onTouchEnd, touchListenerOptions);
+       target.addEventListener("touchcancel", onTouchEnd, touchListenerOptions);
+       return () => {
++        active = false;
++        clearTouchTarget();
++        win?.removeEventListener("blur", onBlur);
++        win?.document.removeEventListener("visibilitychange", onVisibilityChange);
+         target.removeEventListener(
+           "touchstart",
+           onTouchStart,
+diff --git a/dist/cjs/ios-gesture.d.cts b/dist/cjs/ios-gesture.d.cts
+index 2a8b7c87aa36f2ef3152c1d4ed1ef3acd2d575b3..0dae9d20a50e750ceb72298d0f59188134c42cfc 100644
+--- a/dist/cjs/ios-gesture.d.cts
++++ b/dist/cjs/ios-gesture.d.cts
+@@ -15,12 +15,11 @@ type IosTouch = {
+     phase: 'lateFling';
+     until: number;
+ } | null;
+-type TimerWindow = Pick<Window, 'setTimeout' | 'clearTimeout'>;
+ export declare class IosGesture {
+     private readonly host;
+     private _touch;
+     constructor(host: {
+-        getWindow: () => TimerWindow | null;
++        getWindow: () => Window | null;
+         now: () => number;
+         tailStillMoving: () => boolean;
+         onTailClosed: () => void;
+@@ -38,7 +37,7 @@ export declare class IosGesture {
+     touchStart: () => void;
+     touchEnd: () => void;
+     end: () => void;
+-    listen: (target: EventTarget) => () => void;
++    listen: (target: EventTarget, onInterrupted: (reason: 'contactLost' | 'touchstart') => void) => () => void;
+     private _openTail;
+ }
+ export {};
+diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
+index a3a10bd8032dbfe7314eace207c76fc98de811cb..8f72edb6f28ed352454aa6b4880cfdd7dcce913b 100644
+--- a/dist/esm/index.d.ts
++++ b/dist/esm/index.d.ts
+@@ -11,8 +11,9 @@ export interface ScrollToOptions {
+     behavior?: ScrollBehavior;
+     /**
+      * Called once when this scroll command is over. `reached` is `true` when
+-     * the virtualizer arrived at the target: at that moment `scrollOffset` is
+-     * within a pixel of it, and `getVirtualItems()` returns the items for it.
++     * the virtualizer arrived at the target: `scrollOffset` is within a pixel
++     * of it (or at the browser's reachable end under zoom), and
++     * `getVirtualItems()` returns the items for it.
+      * It is `false` when the command ended any other way: the user
+      * scrolled, another command replaced it, `cancelScroll()`, the scroll
+      * element went away (which includes an unmount), or the target was not
+diff --git a/dist/esm/index.js b/dist/esm/index.js
+index 6e95f91a0ace5ebe256e300ca805e040fecb39c2..b0ff2a86e5235956432f66fcf124c5a4272b743d 100644
+--- a/dist/esm/index.js
++++ b/dist/esm/index.js
+@@ -419,10 +419,10 @@ class Virtualizer {
+         if (v !== void 0) merged[key] = v;
+       }
+       const prevOptions = this.options;
+-      let anchor = null;
++      let anchors;
+       let followOnAppend = null;
+       let edgeKeysChanged = false;
+-      if (prevOptions !== void 0 && prevOptions.enabled && merged.enabled && merged.anchorTo === "end" && this.scrollElement !== null) {
++      if (prevOptions !== void 0 && prevOptions.enabled && merged.enabled && this.scrollElement !== null) {
+         const prevCount = prevOptions.count;
+         const nextCount = merged.count;
+         const measurements = this.getMeasurements();
+@@ -432,15 +432,11 @@ class Virtualizer {
+         const prevLastKey = prevCount > 0 ? getPreviousKey(prevCount - 1) : null;
+         const didCountChange = nextCount !== prevCount;
+         const didEdgeKeysChange = didCountChange || prevCount > 0 && nextCount > 0 && (merged.getItemKey(0) !== prevFirstKey || merged.getItemKey(nextCount - 1) !== prevLastKey);
+-        const didPaddingStartChange = merged.paddingStart !== prevOptions.paddingStart;
++        const didPaddingStartChange = merged.anchorTo === "end" && merged.paddingStart !== prevOptions.paddingStart;
+         if (didEdgeKeysChange || didPaddingStartChange) {
+           edgeKeysChanged = didEdgeKeysChange;
+-          const item = prevCount > 0 ? this.getVirtualItemForOffset(this.getScrollOffset()) ?? measurements[0] : null;
+-          if (item) {
+-            anchor = [item.key, this.getScrollOffset() - item.start];
+-          }
+           const behavior = merged.followOnAppend === true ? "auto" : merged.followOnAppend || null;
+-          if (behavior && nextCount > 0 && this.isAtEnd(prevOptions.scrollEndThreshold) && (prevCount === 0 || merged.getItemKey(nextCount - 1) !== prevLastKey)) {
++          if (merged.anchorTo === "end" && behavior && nextCount > 0 && this.isAtEnd(prevOptions.scrollEndThreshold) && (prevCount === 0 || merged.getItemKey(nextCount - 1) !== prevLastKey)) {
+             if (nextCount > prevCount || isAppendWithTrim(
+               prevCount,
+               nextCount,
+@@ -450,6 +446,17 @@ class Virtualizer {
+               followOnAppend = behavior;
+             }
+           }
++          if (!followOnAppend && prevCount > 0 && nextCount > 0) {
++            const offset = this.getScrollOffset();
++            const first = this.getVirtualItemForOffset(offset)?.index ?? 0;
++            const limit = Math.min(prevCount, first + 100);
++            anchors = new Map();
++            for (let i = first; i < limit; i++) {
++              const item = measurements[i];
++              if (!item) break;
++              anchors.set(item.key, { priority: i - first, offset: offset - item.start });
++            }
++          }
+         }
+       }
+       this.options = merged;
+@@ -458,22 +465,23 @@ class Virtualizer {
+         this.itemSizeCacheVersion++;
+       }
+       let anchorDelta = null;
+-      if (anchor && this.scrollOffset !== null && !this._awaitingCommandReadBack()) {
+-        const [anchorKey, anchorOffset] = anchor;
++      if (anchors && this.scrollOffset !== null && !this._awaitingCommandReadBack()) {
+         const newMeasurements = this.getMeasurements();
+-        const { count, getItemKey } = this.options;
+-        let idx = 0;
+-        while (idx < count && getItemKey(idx) !== anchorKey) {
+-          idx++;
++        const items = this._singleLaneMeasurements?.items ?? newMeasurements;
++        let best;
++        let anchorIndex = -1;
++        for (let i = 0; i < items.length; i++) {
++          const anchor = anchors.get(getMeasurementKey(items[i]));
++          if (!anchor || best && anchor.priority >= best.priority) continue;
++          best = anchor;
++          anchorIndex = i;
++          if (anchor.priority === 0) break;
+         }
+-        if (idx < count) {
+-          const anchorItem = newMeasurements[idx];
+-          if (anchorItem) {
+-            const newOffset = Math.max(0, anchorItem.start + anchorOffset);
+-            if (!followOnAppend && newOffset !== this.scrollOffset) {
+-              anchorDelta = newOffset - this.scrollOffset;
+-              this.scrollOffset = newOffset;
+-            }
++        if (best) {
++          const newOffset = Math.max(0, newMeasurements[anchorIndex].start + best.offset);
++          if (newOffset !== this.scrollOffset) {
++            anchorDelta = newOffset - this.scrollOffset;
++            this.scrollOffset = newOffset;
+           }
+         }
+       }
+@@ -661,7 +669,20 @@ class Virtualizer {
+         );
+         if ("addEventListener" in this.scrollElement) {
+           const target = this.scrollElement;
+-          this.unsubs.push(this._iosGesture.listen(target));
++          this.unsubs.push(
++            this._iosGesture.listen(target, (reason) => {
++              if (reason === "contactLost" && this.scrollState?.phase === "queued") {
++                this.cancelScroll();
++              }
++              if (this._holdOffset === 0) return;
++              const offset = this._readElementOffset();
++              const max = this._elementMaxScrollOffset();
++              if (offset === null || offset < 0 || max !== null && offset > Math.max(max, 0)) {
++                return;
++              }
++              this._flushHoldIfReady(true);
++            })
++          );
+           if (isWebKit()) {
+             const onWheel = () => {
+               const win = this.targetWindow;
+@@ -1582,8 +1603,11 @@ class Virtualizer {
+       const snapshot = [];
+       if (this.itemSizeCache.size === 0) return snapshot;
+       const m = this.getMeasurements();
+-      for (const item of m) {
+-        if (item && this.itemSizeCache.has(item.key)) {
++      const items = this._singleLaneMeasurements?.items ?? m;
++      for (let i = 0; i < items.length; i++) {
++        if (!this.itemSizeCache.has(getMeasurementKey(items[i]))) continue;
++        const item = m[i];
++        if (item) {
+           snapshot.push({
+             index: item.index,
+             key: item.key,
+@@ -1732,7 +1756,10 @@ class Virtualizer {
+     const targetOffset = this.getScrollStateTarget(this.scrollState);
+     const STABLE_FRAMES = this.scrollState.index == null ? 1 : this.options.useAnimationFrameWithResizeObserver ? 3 : 2;
+     const targetChanged = targetOffset !== this.scrollState.lastTargetOffset;
+-    if (!targetChanged && approxEqual(targetOffset, this.getScrollOffset())) {
++    const offset = this.getScrollOffset();
++    const reached = approxEqual(targetOffset, offset);
++    const restsAtEnd = !reached && targetOffset > offset && targetOffset - offset <= 4 && targetOffset === this.getMaxScrollOffset();
++    if (!targetChanged && (reached || restsAtEnd)) {
+       if (this.scrollState.phase === "smooth") {
+         this.scrollState.phase = "smoothLanded";
+       } else if (this.scrollState.phase === "smoothFinishing") {
+@@ -1742,7 +1769,7 @@ class Virtualizer {
+       if (this.scrollState.stableFrames >= STABLE_FRAMES) {
+         const state = this.scrollState;
+         state.reached = true;
+-        if (this.getScrollOffset() !== targetOffset) {
++        if (reached && offset !== targetOffset) {
+           this._scrollToOffset(targetOffset, { behavior: "auto" });
+         }
+         if (this.scrollState === state) this.scrollState = null;
+diff --git a/dist/esm/ios-gesture.d.ts b/dist/esm/ios-gesture.d.ts
+index 2a8b7c87aa36f2ef3152c1d4ed1ef3acd2d575b3..0dae9d20a50e750ceb72298d0f59188134c42cfc 100644
+--- a/dist/esm/ios-gesture.d.ts
++++ b/dist/esm/ios-gesture.d.ts
+@@ -15,12 +15,11 @@ type IosTouch = {
+     phase: 'lateFling';
+     until: number;
+ } | null;
+-type TimerWindow = Pick<Window, 'setTimeout' | 'clearTimeout'>;
+ export declare class IosGesture {
+     private readonly host;
+     private _touch;
+     constructor(host: {
+-        getWindow: () => TimerWindow | null;
++        getWindow: () => Window | null;
+         now: () => number;
+         tailStillMoving: () => boolean;
+         onTailClosed: () => void;
+@@ -38,7 +37,7 @@ export declare class IosGesture {
+     touchStart: () => void;
+     touchEnd: () => void;
+     end: () => void;
+-    listen: (target: EventTarget) => () => void;
++    listen: (target: EventTarget, onInterrupted: (reason: 'contactLost' | 'touchstart') => void) => () => void;
+     private _openTail;
+ }
+ export {};
+diff --git a/dist/esm/ios-gesture.js b/dist/esm/ios-gesture.js
+index d52da57027aaed1ca35423e58564a705894c5cb9..3ec531b7d1080ea90b669ac75a8659f92b0fcc89 100644
+--- a/dist/esm/ios-gesture.js
++++ b/dist/esm/ios-gesture.js
+@@ -83,13 +83,55 @@ class IosGesture {
+       }
+       this._touch = null;
+     };
+-    this.listen = (target) => {
+-      const onTouchStart = () => this.touchStart();
+-      const onTouchEnd = () => this.touchEnd();
++    this.listen = (target, onInterrupted) => {
++      const win = isIOSWebKit() ? this.host.getWindow() : null;
++      let active = true;
++      let touchTarget = null;
++      const clearTouchTarget = () => {
++        touchTarget?.removeEventListener("touchend", onTouchEnd, touchListenerOptions);
++        touchTarget?.removeEventListener("touchcancel", onTouchEnd, touchListenerOptions);
++        touchTarget = null;
++      };
++      const interrupt = (reason) => {
++        clearTouchTarget();
++        this.end();
++        onInterrupted(reason);
++      };
++      const onBlur = () => {
++        if (this._touch?.phase === "down") interrupt("contactLost");
++      };
++      const onVisibilityChange = () => {
++        if (win?.document.hidden) onBlur();
++      };
++      const onTouchStart = (event) => {
++        if (win) {
++          if (this.tail() !== null) {
++            interrupt("touchstart");
++            if (!active) return;
++          } else clearTouchTarget();
++          if (event.target !== null && event.target !== target) {
++            touchTarget = event.target;
++            touchTarget.addEventListener("touchend", onTouchEnd, touchListenerOptions);
++            touchTarget.addEventListener("touchcancel", onTouchEnd, touchListenerOptions);
++          }
++        }
++        this.touchStart();
++      };
++      const onTouchEnd = () => {
++        if (this._touch?.phase !== "down") return;
++        clearTouchTarget();
++        this.touchEnd();
++      };
++      win?.addEventListener("blur", onBlur);
++      win?.document.addEventListener("visibilitychange", onVisibilityChange);
+       target.addEventListener("touchstart", onTouchStart, touchListenerOptions);
+       target.addEventListener("touchend", onTouchEnd, touchListenerOptions);
+       target.addEventListener("touchcancel", onTouchEnd, touchListenerOptions);
+       return () => {
++        active = false;
++        clearTouchTarget();
++        win?.removeEventListener("blur", onBlur);
++        win?.document.removeEventListener("visibilitychange", onVisibilityChange);
+         target.removeEventListener(
+           "touchstart",
+           onTouchStart,
+diff --git a/src/index.ts b/src/index.ts
+index a246f807a06f2e228097f3db4f316f1b87d3d1b3..f7c3a9a8004d7bb8848a8b1eda0b882cd296dabb 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -38,8 +38,9 @@ export interface ScrollToOptions {
+   behavior?: ScrollBehavior
+   /**
+    * Called once when this scroll command is over. `reached` is `true` when
+-   * the virtualizer arrived at the target: at that moment `scrollOffset` is
+-   * within a pixel of it, and `getVirtualItems()` returns the items for it.
++   * the virtualizer arrived at the target: `scrollOffset` is within a pixel
++   * of it (or at the browser's reachable end under zoom), and
++   * `getVirtualItems()` returns the items for it.
+    * It is `false` when the command ended any other way: the user
+    * scrolled, another command replaced it, `cancelScroll()`, the scroll
+    * element went away (which includes an unmount), or the target was not
+@@ -910,7 +911,8 @@ export class Virtualizer<
+     const prevOptions = this.options as
+       | Required<VirtualizerOptions<TScrollElement, TItemElement>>
+       | undefined
+-    let anchor: [Key, number] | null = null
++    type Anchor = { priority: number; offset: number }
++    let anchors: Map<Key, Anchor> | undefined
+     let followOnAppend: ScrollBehavior | null = null
+     let edgeKeysChanged = false
+
+@@ -918,7 +920,6 @@ export class Virtualizer<
+       prevOptions !== undefined &&
+       prevOptions.enabled &&
+       merged.enabled &&
+-      merged.anchorTo === 'end' &&
+       this.scrollElement !== null
+     ) {
+       const prevCount = prevOptions.count
+@@ -944,26 +945,18 @@ export class Virtualizer<
+       // anchoring already moves the element for it, so anchoring here too
+       // shifts the rows twice once that scroll event is in.
+       const didPaddingStartChange =
++        merged.anchorTo === 'end' &&
+         merged.paddingStart !== prevOptions.paddingStart
+
+       if (didEdgeKeysChange || didPaddingStartChange) {
+         edgeKeysChanged = didEdgeKeysChange
+-        const item =
+-          prevCount > 0
+-            ? (this.getVirtualItemForOffset(this.getScrollOffset()) ??
+-              measurements[0])
+-            : null
+-
+-        if (item) {
+-          anchor = [item.key, this.getScrollOffset() - item.start]
+-        }
+-
+         const behavior =
+           merged.followOnAppend === true
+             ? 'auto'
+             : merged.followOnAppend || null
+
+         if (
++          merged.anchorTo === 'end' &&
+           behavior &&
+           nextCount > 0 &&
+           this.isAtEnd(prevOptions.scrollEndThreshold) &&
+@@ -981,6 +974,23 @@ export class Virtualizer<
+             followOnAppend = behavior
+           }
+         }
++
++        // A prepend can re-key leading chat turns. Keep the first surviving
++        // row at its old distance from the viewport, unless following the end.
++        if (!followOnAppend && prevCount > 0 && nextCount > 0) {
++          const offset = this.getScrollOffset()
++          const first = this.getVirtualItemForOffset(offset)?.index ?? 0
++          const limit = Math.min(prevCount, first + 100)
++          anchors = new Map()
++          for (let i = first; i < limit; i++) {
++            const item = measurements[i]
++            if (!item) break
++            anchors.set(item.key, {
++              priority: i - first,
++              offset: offset - item.start,
++            })
++          }
++        }
+       }
+     }
+
+@@ -1010,30 +1020,33 @@ export class Virtualizer<
+     // command lands where it was written (#1307, step 5).
+     let anchorDelta: number | null = null
+     if (
+-      anchor &&
++      anchors &&
+       this.scrollOffset !== null &&
+       !this._awaitingCommandReadBack()
+     ) {
+-      const [anchorKey, anchorOffset] = anchor
+       const newMeasurements = this.getMeasurements()
+-      const { count, getItemKey } = this.options
+-      let idx = 0
+-      while (idx < count && getItemKey(idx) !== anchorKey) {
+-        idx++
++      const items = this._singleLaneMeasurements?.items ?? newMeasurements
++      let best: Anchor | undefined
++      let anchorIndex = -1
++      for (let i = 0; i < items.length; i++) {
++        const anchor = anchors.get(getMeasurementKey(items[i]!))
++        if (!anchor || (best && anchor.priority >= best.priority)) continue
++        best = anchor
++        anchorIndex = i
++        if (anchor.priority === 0) break
+       }
+-      if (idx < count) {
+-        const anchorItem = newMeasurements[idx]
+-        if (anchorItem) {
+-          // Clamp to the reachable range's lower bound — anchorOffset may
+-          // have been derived from a transiently negative scrollOffset
+-          // (rubber-band), and a negative tracked offset never self-heals
+-          // when the element cannot scroll (#1229).
+-          const newOffset = Math.max(0, anchorItem.start + anchorOffset)
+-          // A no-op end scroll emits no event to correct a reading-anchor offset.
+-          if (!followOnAppend && newOffset !== this.scrollOffset) {
+-            anchorDelta = newOffset - this.scrollOffset
+-            this.scrollOffset = newOffset
+-          }
++      if (best) {
++        // Clamp to the reachable range's lower bound — anchorOffset may
++        // have been derived from a transiently negative scrollOffset
++        // (rubber-band), and a negative tracked offset never self-heals
++        // when the element cannot scroll (#1229).
++        const newOffset = Math.max(
++          0,
++          newMeasurements[anchorIndex]!.start + best.offset,
++        )
++        if (newOffset !== this.scrollOffset) {
++          anchorDelta = newOffset - this.scrollOffset
++          this.scrollOffset = newOffset
+         }
+       }
+     }
+@@ -1400,7 +1413,28 @@ export class Virtualizer<
+       // Touch event listeners (iOS-aware deferral).
+       if ('addEventListener' in this.scrollElement) {
+         const target = this.scrollElement as unknown as EventTarget
+-        this.unsubs.push(this._iosGesture.listen(target))
++        this.unsubs.push(
++          this._iosGesture.listen(target, (reason) => {
++            // Losing contact closes the gesture without a tail. Don't let
++            // the next tap release a command left waiting for that tail.
++            if (reason === 'contactLost' && this.scrollState?.phase === 'queued') {
++              this.cancelScroll()
++            }
++            if (this._holdOffset === 0) return
++            // A bounce may have begun since the last scroll report. Leave
++            // the correction held until the element returns in bounds.
++            const offset = this._readElementOffset()
++            const max = this._elementMaxScrollOffset()
++            if (
++              offset === null ||
++              offset < 0 ||
++              (max !== null && offset > Math.max(max, 0))
++            ) {
++              return
++            }
++            this._flushHoldIfReady(true)
++          }),
++        )
+         if (isWebKit()) {
+           const onWheel = () => {
+             const win = this.targetWindow
+@@ -1792,7 +1826,18 @@ export class Virtualizer<
+
+     const targetChanged = targetOffset !== this.scrollState.lastTargetOffset
+
+-    if (!targetChanged && approxEqual(targetOffset, this.getScrollOffset())) {
++    const offset = this.getScrollOffset()
++    const reached = approxEqual(targetOffset, offset)
++    // Under page zoom the browser can rest a few pixels short of the max
++    // computed from integer DOM dimensions. Treat that end as settled
++    // without writing there again.
++    const restsAtEnd =
++      !reached &&
++      targetOffset > offset &&
++      targetOffset - offset <= 4 &&
++      targetOffset === this.getMaxScrollOffset()
++
++    if (!targetChanged && (reached || restsAtEnd)) {
+       // At the target: a travelling smooth scroll has landed, and a
+       // finishing one is now an instant scroll.
+       if (this.scrollState.phase === 'smooth') {
+@@ -1812,7 +1857,7 @@ export class Virtualizer<
+         // are delivered synchronously, so it is retired through `state`.
+         const state = this.scrollState
+         state.reached = true
+-        if (this.getScrollOffset() !== targetOffset) {
++        if (reached && offset !== targetOffset) {
+           this._scrollToOffset(targetOffset, { behavior: 'auto' })
+         }
+         if (this.scrollState === state) this.scrollState = null
+@@ -3165,12 +3210,13 @@ export class Virtualizer<
+   takeSnapshot = (): Array<VirtualItem> => {
+     const snapshot: Array<VirtualItem> = []
+     if (this.itemSizeCache.size === 0) return snapshot
+-    // Iterate measurementsCache only for indices whose key is in itemSizeCache
+-    // (i.e., have been measured). We build VirtualItem objects with the
+-    // current start/size/end so they can be persisted as plain data.
++    // Check the stored layout key before materializing a lazy entry.
+     const m = this.getMeasurements()
+-    for (const item of m) {
+-      if (item && this.itemSizeCache.has(item.key)) {
++    const items = this._singleLaneMeasurements?.items ?? m
++    for (let i = 0; i < items.length; i++) {
++      if (!this.itemSizeCache.has(getMeasurementKey(items[i]!))) continue
++      const item = m[i]
++      if (item) {
+         // Force materialization (lazy path) and copy plain fields.
+         snapshot.push({
+           index: item.index,
+diff --git a/src/ios-gesture.ts b/src/ios-gesture.ts
+index d803ba98254f98c7a36909e831db81b0f560b32a..814dca926a4f674f8c794cac18a424661a9865dd 100644
+--- a/src/ios-gesture.ts
++++ b/src/ios-gesture.ts
+@@ -102,8 +102,6 @@ type IosTouch =
+   | { phase: 'lateFling'; until: number }
+   | null
+
+-type TimerWindow = Pick<Window, 'setTimeout' | 'clearTimeout'>
+-
+ export class IosGesture {
+   private _touch: IosTouch = null
+
+@@ -111,7 +109,7 @@ export class IosGesture {
+     private readonly host: {
+       // The scroll element's window, which runs the tail timer; null when
+       // there is no element.
+-      getWindow: () => TimerWindow | null
++      getWindow: () => Window | null
+       now: () => number
+       // Asked when the tail's timer fires: true keeps it open another
+       // 150ms (the fling still moves between scroll events).
+@@ -206,15 +204,81 @@ export class IosGesture {
+   // drops the gesture. Listening is unconditional: the listeners are
+   // passive and cheap, and on non-touch devices they never fire. The gating
+   // by `isIOSWebKit()` lives where a write is decided.
+-  listen = (target: EventTarget) => {
+-    const onTouchStart = () => this.touchStart()
+-    const onTouchEnd = () => this.touchEnd()
++  listen = (
++    target: EventTarget,
++    onInterrupted: (reason: 'contactLost' | 'touchstart') => void,
++  ) => {
++    const win = isIOSWebKit() ? this.host.getWindow() : null
++    let active = true
++    let touchTarget: EventTarget | null = null
++    const clearTouchTarget = () => {
++      touchTarget?.removeEventListener(
++        'touchend',
++        onTouchEnd,
++        touchListenerOptions,
++      )
++      touchTarget?.removeEventListener(
++        'touchcancel',
++        onTouchEnd,
++        touchListenerOptions,
++      )
++      touchTarget = null
++    }
++    // A blur or hidden document can swallow the release. End the hold
++    // without starting a momentum timer that may be suspended in the background.
++    const interrupt = (reason: 'contactLost' | 'touchstart') => {
++      clearTouchTarget()
++      this.end()
++      onInterrupted(reason)
++    }
++    const onBlur = () => {
++      if (this._touch?.phase === 'down') interrupt('contactLost')
++    }
++    const onVisibilityChange = () => {
++      if (win?.document.hidden) onBlur()
++    }
++    const onTouchStart = (event: Event) => {
++      if (win) {
++        if (this.tail() !== null) {
++          // A new finger stops momentum but isn't dragging yet.
++          interrupt('touchstart')
++          if (!active) return
++        } else clearTouchTarget()
++        // A virtual row can detach while the finger is down. Its original
++        // target still receives the release, even if the scroller does not.
++        if (event.target !== null && event.target !== target) {
++          touchTarget = event.target
++          touchTarget.addEventListener(
++            'touchend',
++            onTouchEnd,
++            touchListenerOptions,
++          )
++          touchTarget.addEventListener(
++            'touchcancel',
++            onTouchEnd,
++            touchListenerOptions,
++          )
++        }
++      }
++      this.touchStart()
++    }
++    const onTouchEnd = () => {
++      if (this._touch?.phase !== 'down') return
++      clearTouchTarget()
++      this.touchEnd()
++    }
++    win?.addEventListener('blur', onBlur)
++    win?.document.addEventListener('visibilitychange', onVisibilityChange)
+     target.addEventListener('touchstart', onTouchStart, touchListenerOptions)
+     target.addEventListener('touchend', onTouchEnd, touchListenerOptions)
+     // Same handler as touchend: iOS can end a touch with touchcancel (system
+     // gesture, interrupted scroll) and never fire touchend.
+     target.addEventListener('touchcancel', onTouchEnd, touchListenerOptions)
+     return () => {
++      active = false
++      clearTouchTarget()
++      win?.removeEventListener('blur', onBlur)
++      win?.document.removeEventListener('visibilitychange', onVisibilityChange)
+       target.removeEventListener(
+         'touchstart',
+         onTouchStart,

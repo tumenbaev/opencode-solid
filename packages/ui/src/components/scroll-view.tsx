@@ -50,10 +50,8 @@ export interface ScrollViewProps extends ComponentProps<"div"> {
   thumbContainer?: HTMLElement
   /** Element whose hover reveals the thumb. Defaults to the ScrollView root when unset. */
   thumbHoverTarget?: HTMLElement
-  /** Reconcile native scroll geometry before keyboard or scrollbar navigation reads it. */
+  /** Called before keyboard or scrollbar navigation. */
   onBeforeScroll?: () => void
-  /** Offset/extent correction for a virtualized vertical scrollbar. */
-  verticalScrollAdjustment?: number
 }
 
 export const scrollKey = (event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">) => {
@@ -174,8 +172,8 @@ function thumbScrollOffset(
 }
 
 /**
- * A scroll container that draws its own thumb, for a thumb in an external track or one corrected for virtualized
- * rows. Everything else scrolls with a plain `overflow: auto` element, which `styles/scrollbar.css` already styles.
+ * A scroll container that draws its thumb in an external track. Everything else scrolls with a plain
+ * `overflow: auto` element, which `styles/scrollbar.css` already styles.
  */
 export function ScrollView(props: ScrollViewProps) {
   const i18n = useI18n()
@@ -192,7 +190,6 @@ export function ScrollView(props: ScrollViewProps) {
       "thumbContainer",
       "thumbHoverTarget",
       "onBeforeScroll",
-      "verticalScrollAdjustment",
       "style",
     ],
     [
@@ -291,8 +288,7 @@ export function ScrollView(props: ScrollViewProps) {
     thumbMetrics.horizontalOverflow = false
 
     if (thumbMetrics.hasVertical) {
-      const adjustment = local.verticalScrollAdjustment ?? 0
-      const scrollHeight = viewportRef.scrollHeight + adjustment
+      const scrollHeight = viewportRef.scrollHeight
       const trackSize = Math.max(0, (thumbMount()?.clientHeight || viewportRef.clientHeight) - trackPadding * 2)
 
       const size = trackSize
@@ -303,8 +299,7 @@ export function ScrollView(props: ScrollViewProps) {
       const maxStart = trackSize - size
       thumbMetrics.verticalOverflow = maxScroll > 0
       thumbMetrics.verticalSize = size
-      thumbMetrics.verticalStart =
-        trackPadding + (maxScroll > 0 ? ((viewportRef.scrollTop + adjustment) / maxScroll) * maxStart : 0)
+      thumbMetrics.verticalStart = trackPadding + (maxScroll > 0 ? (viewportRef.scrollTop / maxScroll) * maxStart : 0)
     }
 
     if (thumbMetrics.hasHorizontal) {
@@ -383,11 +378,7 @@ export function ScrollView(props: ScrollViewProps) {
 
   // Inputs that change the thumb without resizing anything: re-measure on change, but leave the
   // first measurement to the observer.
-  createEffect(
-    on([() => local.verticalScrollAdjustment, vertical, horizontal, thumbMount], () => updateThumb(), {
-      defer: true,
-    }),
-  )
+  createEffect(on([vertical, horizontal, thumbMount], updateThumb, { defer: true }))
 
   createEffect(() => {
     if (!horizontal() || !viewportRef) return

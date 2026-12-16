@@ -1,6 +1,8 @@
 import { devices, expect, test, type Page } from "@playwright/test"
+import { pageMessagesFrom } from "../utils/app"
 import {
   assistantMessage,
+  historyMessages,
   partDelta,
   partUpdated,
   renderedPartID,
@@ -27,9 +29,93 @@ const timelineScroller = (page: Page) =>
 // scrollport. Disable it so the visual assertion measures the supplied gesture.
 test.use({ colorScheme: "light", launchOptions: { args: ["--disable-features=ResamplingScrollEvents"] } })
 
+test.describe("iPhone history", () => {
+  // Chromium drives native gestures through the virtualizer's iOS user-agent path.
+  test.use({ isMobile: true, hasTouch: true, userAgent: devices["iPhone 13"].userAgent })
+
+  for (const [newTimeline, release] of [
+    [false, "lift"],
+    [true, "lift"],
+    [true, "blur"],
+  ] as const) {
+    test(`holds the reply through a history prepend (newTimeline=${newTimeline}, ${release})`, async ({ page }) => {
+      const messages = historyMessages(60)
+      const older = Promise.withResolvers<void>()
+      const requests: string[] = []
+      await setupTimeline(page, {
+        settings: { newTimeline, newCodeModeTimeline: false },
+        viewport: { width: 390, height: 844 },
+        sessionMessages: messages,
+        pageMessages: pageMessagesFrom({ [sessionID]: messages }),
+        beforeMessagesResponse: ({ before }) => (before ? older.promise : Promise.resolve()),
+        onMessages: ({ phase, before }) => {
+          if (phase === "start" && before) requests.push(before)
+        },
+      })
+
+      const scroller = timelineScroller(page)
+      const idleThumb = page.locator(`${thumbSelector}[data-visible="false"]`)
+      await expect(scroller.getByText(/^Historical response 59\./)).toBeInViewport({ timeout: 30_000 })
+      await page.evaluate(() => document.fonts.ready)
+      await expect(idleThumb).toHaveCount(1)
+      const devtools = await page.context().newCDPSession(page)
+      const lift = () =>
+        devtools.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: Date.now() / 1000 })
+
+      // The newest 40 messages are turns 40–59, with two messages per turn.
+      const anchor = scroller.getByText(/^Historical response 40\./)
+      // A correction held during a swipe can leave the browser at zero before
+      // the first reply is in view. Continue swiping without waiting for idle.
+      for (let swipe = 0; swipe < 25; swipe++) {
+        await devtools.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: 100, y: 180 }],
+          timestamp: restingTimestamp(),
+        })
+        for (let step = 1; step <= 12; step++)
+          await devtools.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: 100, y: 180 + step * 50 }],
+            timestamp: restingTimestamp(),
+          })
+        const reached = await anchor.evaluateAll((els) => els.some((el) => el.getBoundingClientRect().top >= 0))
+        if (requests.length || reached) break
+        await lift()
+      }
+
+      await expect.poll(() => requests).toEqual([messages[80]!.id])
+      await expect(anchor).toBeInViewport()
+      const top = () => anchor.evaluate((element) => element.getBoundingClientRect().top)
+      const index = () =>
+        anchor.evaluate((element) => Number(element.closest("[data-index]")!.getAttribute("data-index")))
+      const before = await top()
+      const previousIndex = await index()
+
+      older.resolve()
+      // The held virtualizer may defer its native height change until release.
+      await expect.poll(index).toBeGreaterThan(previousIndex)
+      // Scroll idle alone must not release the correction while the finger is down.
+      await expect(idleThumb).toHaveCount(1)
+      expect(await scroller.evaluate((el) => el.scrollTop)).toBeLessThan(200)
+      await expect(anchor).toBeInViewport()
+      expect(await top()).toBeCloseTo(before, 0)
+      expect(requests).toHaveLength(1)
+
+      // Losing focus can leave the gesture without a touchend or touchcancel.
+      if (release === "blur") await page.evaluate(() => window.dispatchEvent(new Event("blur")))
+      else await lift()
+      await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(200)
+      await expect(idleThumb).toHaveCount(1)
+      await expect(anchor).toBeInViewport()
+      expect(await top()).toBeCloseTo(before, 0)
+      expect(requests).toHaveLength(1)
+    })
+  }
+})
+
 for (const device of ["Pixel 7"]) {
   test.describe(device, () => {
-    // Chromium drives native touch input, including the virtualizer's iOS user-agent path.
+    // Chromium drives native touch input on the Android path.
     test.use({
       isMobile: true,
       hasTouch: true,
@@ -490,7 +576,7 @@ for (const device of ["Pixel 7"]) {
       { key: "scrollbar", held: true },
       { key: "scrollbar-large", held: true },
     ] as const) {
-      test(`${handoff.key} owns pending touch adjustments (${handoff.held ? "held" : "released"})`, async ({
+      test(`${handoff.key} takes over after a touch adjustment (${handoff.held ? "held" : "released"})`, async ({
         page,
       }, testInfo) => {
         const growsDuringDrag = handoff.key === "scrollbar" && handoff.held
@@ -560,7 +646,9 @@ for (const device of ["Pixel 7"]) {
         })
 
         const height = await row.evaluate((element) => element.getBoundingClientRect().height)
-        const extent = await scroller.evaluate((element) => element.scrollHeight)
+        const anchor = page.getByText("Reading 50.", { exact: true })
+        const position = () => anchor.evaluate((element) => element.getBoundingClientRect().top)
+        const initial = await position()
         const bounds = (await scroller.boundingBox())!
         const devtools = await page.context().newCDPSession(page)
 
@@ -580,6 +668,8 @@ for (const device of ["Pixel 7"]) {
           type: "touchMove",
           touchPoints: [{ x: bounds.x + 100, y: bounds.y + 230 }],
         })
+        await expect.poll(position).toBeGreaterThan(initial)
+        const reading = await position()
         await fixture.send(
           partUpdated(
             shell(
@@ -592,9 +682,9 @@ for (const device of ["Pixel 7"]) {
         await expect
           .poll(() => row.evaluate((element) => element.getBoundingClientRect().height))
           .toBeGreaterThan(height)
-        // The row grew, but its native scroll extent is still translated: the
-        // new navigation must take ownership before the idle reconciliation.
-        await expect.poll(() => scroller.evaluate((element) => element.scrollHeight)).toBe(extent)
+        // Android can correct scrollTop immediately; iOS must hold it. What
+        // matters to the reader is that the row under the finger stays put.
+        expect(await position()).toBeCloseTo(reading, 0)
 
         if (growsBeforeDrag) {
           image.resolve()
@@ -607,30 +697,19 @@ for (const device of ["Pixel 7"]) {
                 .evaluate((element) => element.getBoundingClientRect().height),
             )
             .toBeGreaterThan(4000)
-          await expect.poll(() => scroller.evaluate((element) => element.scrollHeight)).toBe(extent)
+          expect(await position()).toBeCloseTo(reading, 0)
         }
 
         const thumb = usesScrollbar ? page.locator(thumbSelector) : undefined
         await thumb?.hover()
         const grip = await thumb?.boundingBox()
 
-        const touchTop = thumb
-          ? await page
-              .getByText("Reading 50.", { exact: true })
-              .evaluate((element) => element.getBoundingClientRect().top)
-          : undefined
-
         await devtools.send("Input.dispatchTouchEvent", {
           type: "touchMove",
           touchPoints: [{ x: bounds.x + 100, y: bounds.y + 260 }],
         })
 
-        if (touchTop !== undefined)
-          await expect
-            .poll(() =>
-              page.getByText("Reading 50.", { exact: true }).evaluate((element) => element.getBoundingClientRect().top),
-            )
-            .toBeCloseTo(touchTop + 30, 0)
+        await expect.poll(position).toBeCloseTo(reading + 30, 0)
 
         if (!handoff.held) await devtools.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
 
@@ -649,8 +728,7 @@ for (const device of ["Pixel 7"]) {
           expect(grip).toBeTruthy()
 
           if (!grip) return
-          const anchor = page.getByText("Reading 50.", { exact: true })
-          const before = await anchor.evaluate((element) => element.getBoundingClientRect().top)
+          const before = await position()
           await page.mouse.down()
           expect(await anchor.evaluate((element) => element.getBoundingClientRect().top)).toBeCloseTo(before, 0)
           await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - 4)
@@ -665,14 +743,14 @@ for (const device of ["Pixel 7"]) {
             })
 
             const prefixHeight = await prefix.evaluate((element) => element.getBoundingClientRect().height)
-            const extent = await scroller.evaluate((element) => element.scrollHeight)
+            const held = await position()
             // More content can arrive after the thumb has already captured the pointer.
             image.resolve()
             await expect(page.getByAltText("Earlier diagram", { exact: true })).toHaveJSProperty("naturalHeight", 300)
             await expect
               .poll(() => prefix.evaluate((element) => element.getBoundingClientRect().height))
               .toBeGreaterThan(prefixHeight)
-            await expect.poll(() => scroller.evaluate((element) => element.scrollHeight)).toBe(extent)
+            expect(await position()).toBeCloseTo(held, 0)
           }
 
           await page.mouse.move(grip.x + grip.width / 2, bounds.y + 5)

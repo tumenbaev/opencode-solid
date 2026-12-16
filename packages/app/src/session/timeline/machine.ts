@@ -179,12 +179,6 @@ export function routeRevealTarget(state: RouteRevealState) {
   return state.status === "pending" ? state : undefined
 }
 
-// iOS defers native scroll writes until momentum ends, so a detached touch scroll keeps its visual anchor by deferring
-// size compensation until then.
-export function defersAdjustments(state: FollowState) {
-  return state.type === "detached" && !!state.gesture && state.gesture !== "pointer"
-}
-
 /** The reader's finger is on the timeline. Read on every scroll, so it allocates nothing. */
 export function isTouchHeld(state: FollowState) {
   return state.type !== "anchored" && touchHeld(state.gesture)
