@@ -897,56 +897,38 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                       onReorder={(keys) => tabsStoreActions.reorder(keys)}
                                     />
                                   </div>
-                                  <button
-                                    type="button"
-                                    data-action="mobile-tabs-new-session"
-                                    class="flex h-7 w-full shrink-0 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-base hover:bg-v2-background-bg-layer-02 focus-visible:-outline-offset-2"
-                                    onClick={() => {
-                                      openNewTab()
-                                      closeMobileTabs()
-                                    }}
-                                  >
-                                    <Icon name="plus" />
-                                    {language.t("command.session.new")}
-                                  </button>
-                                  <div class="flex shrink-0 flex-col gap-1 border-t border-v2-border-border-muted pt-2">
+                                  <div data-slot="mobile-tabs-actions">
                                     <button
                                       type="button"
                                       data-action="mobile-tabs-home"
-                                      data-state={layout.route().type === "home" ? "pressed" : undefined}
+                                      aria-label={language.t("home.title")}
                                       aria-current={layout.route().type === "home" ? "page" : undefined}
-                                      class="flex h-7 w-full items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-faint data-[state=pressed]:text-v2-text-text-base focus-visible:-outline-offset-2"
                                       onClick={() => {
                                         if (layout.route().type !== "home") toggleHome()
                                         closeMobileTabs()
                                       }}
                                     >
-                                      <Icon name="sessions-stack" />
-                                      {language.t("home.title")}
+                                      <Icon name="sessions-stack" size="large" />
                                     </button>
-                                    <div class="flex items-center gap-1">
-                                      <button
-                                        type="button"
-                                        data-action="mobile-tabs-settings"
-                                        class="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-faint hover:bg-v2-background-bg-layer-02 focus-visible:-outline-offset-2"
-                                        onClick={() => dispatchMobileTabs({ type: "settings.requested" })}
-                                      >
-                                        <Icon name="settings-gear" />
-                                        {language.t("sidebar.settings")}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        data-action="mobile-tabs-help"
-                                        class="flex h-7 shrink-0 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-faint hover:bg-v2-background-bg-layer-02 focus-visible:-outline-offset-2"
-                                        onClick={() => {
-                                          closeMobileTabs()
-                                          platform.openExternal("https://opencode.ai/desktop-feedback")
-                                        }}
-                                      >
-                                        <Icon name="help" />
-                                        {language.t("sidebar.help")}
-                                      </button>
-                                    </div>
+                                    <button
+                                      type="button"
+                                      data-action="mobile-tabs-new-session"
+                                      aria-label={language.t("command.session.new")}
+                                      onClick={() => {
+                                        openNewTab()
+                                        closeMobileTabs()
+                                      }}
+                                    >
+                                      <Icon name="plus" size="large" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      data-action="mobile-tabs-settings"
+                                      aria-label={language.t("sidebar.settings")}
+                                      onClick={() => dispatchMobileTabs({ type: "settings.requested" })}
+                                    >
+                                      <Icon name="settings-gear" size="large" />
+                                    </button>
                                   </div>
                                 </div>
                               </MobileDrawerContent>

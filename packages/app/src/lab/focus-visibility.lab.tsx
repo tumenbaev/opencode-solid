@@ -1286,22 +1286,25 @@ const surfaces: Surface[] = [
         ),
       },
       {
-        name: "Mobile tabs drawer: New session, Home, Settings and Help only change the background",
+        name: "Mobile tabs drawer: Home, New session and Settings only change the background",
         failure: "Inconsistent",
         target: '[data-action="mobile-tabs-new-session"]',
         keys: "Below the mobile breakpoint, open the tabs drawer and Tab past the tabs.",
-        sizing: "Full-width rows in the drawer.",
+        sizing: "Three equal-width buttons in a 56px row.",
         source: "app/src/shell/titlebar/titlebar.tsx",
-        fix: "The rows take the shared ring inset (-2px); hover keeps its background.",
+        fix: "The buttons take the shared ring inset (-2px); hover keeps its background.",
         render: () => (
-          <button
-            type="button"
-            data-action="mobile-tabs-new-session"
-            class="flex h-7 w-[260px] items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 hover:bg-v2-background-bg-layer-02 focus-visible:-outline-offset-2"
-          >
-            <Icon name="plus" />
-            New session
-          </button>
+          <div data-slot="mobile-tabs-actions" class="w-[260px]">
+            <button type="button" aria-label="Home">
+              <Icon name="sessions-stack" size="large" />
+            </button>
+            <button type="button" data-action="mobile-tabs-new-session" aria-label="New session">
+              <Icon name="plus" size="large" />
+            </button>
+            <button type="button" aria-label="Settings">
+              <Icon name="settings-gear" size="large" />
+            </button>
+          </div>
         ),
       },
       {

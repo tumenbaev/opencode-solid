@@ -356,11 +356,21 @@ test.describe("touch", () => {
     await trigger.click()
     await expect(trigger).toHaveAttribute("aria-expanded", "true")
     await expect(drawer.locator('[data-slot="tab-project"]')).toHaveCount(0)
+    const home = drawer.getByRole("button", { name: "Home", exact: true })
+    const newSession = drawer.getByRole("button", { name: "New session", exact: true })
     const settings = drawer.getByRole("button", { name: "Settings", exact: true })
-    const help = drawer.getByRole("button", { name: "Help", exact: true })
     await expect(settings).toBeVisible()
-    await expect(help).toBeVisible()
-    expect((await settings.boundingBox())?.width).toBeGreaterThan((await help.boundingBox())?.width ?? 0)
+    await expect(drawer.getByRole("button", { name: "Help", exact: true })).toHaveCount(0)
+    const bounds = await drawer.boundingBox()
+    expect(bounds).not.toBeNull()
+    const width = bounds!.width / 3
+    for (const [index, button] of [home, newSession, settings].entries()) {
+      await expect(button).toHaveText("")
+      const box = await button.boundingBox()
+      expect(box?.height).toBe(56)
+      expect(box?.width).toBeCloseTo(width, 1)
+      expect(box?.x).toBeCloseTo(bounds!.x + index * width, 1)
+    }
 
     await drawer.locator('[data-slot="tab-link"]').filter({ hasText: fixture.expected.sourceTitle }).click()
     await expect(page).toHaveURL(new RegExp(`/session/${fixture.sourceID}$`))
@@ -373,7 +383,7 @@ test.describe("touch", () => {
     await page.keyboard.press("Escape")
     await expect(drawer).toBeHidden()
     await page.getByRole("button", { name: "Tabs 2", exact: true }).tap()
-    await drawer.getByRole("button", { name: "Home", exact: true }).click()
+    await home.click()
     await expect(page).toHaveURL("/")
     await expect(drawer).toBeHidden()
     await expect(page.locator('[data-component="home-session-row"]')).toHaveCount(rows)

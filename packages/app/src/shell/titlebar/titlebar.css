@@ -35,12 +35,6 @@
     var(--v2-background-bg-layer-02);
 }
 
-[data-action="mobile-tabs-home"][data-state="pressed"] {
-  background:
-    linear-gradient(var(--v2-overlay-simple-overlay-pressed), var(--v2-overlay-simple-overlay-pressed)),
-    var(--v2-background-bg-layer-02);
-}
-
 /* Keep the strip mounted for tab shortcuts and session metadata while collapsed. */
 [data-slot="mobile-tabs-drawer"] {
   display: flex;
@@ -54,6 +48,32 @@
   display: flex;
   min-height: 0;
   flex-direction: column;
+}
+
+[data-slot="mobile-tabs-actions"] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  flex-shrink: 0;
+  border-top: 1px solid var(--v2-border-border-muted);
+}
+
+[data-slot="mobile-tabs-actions"] > button {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border-radius: 6px;
+  color: var(--v2-text-text-base);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  [data-slot="mobile-tabs-actions"] > button:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
+}
+
+[data-slot="mobile-tabs-actions"] > button:active {
+  background: var(--v2-overlay-simple-overlay-pressed);
 }
 
 [data-slot="mobile-tabs-drawer"] [data-slot="vertical-tabs"] {
