@@ -50,7 +50,7 @@ export function MobileSessionStop(props: { stop: () => void | false | Promise<vo
       type="button"
       variant="ghost"
       size="large"
-      class="size-11 self-start shrink-0 pb-3 touch-manipulation [app-region:no-drag]"
+      class="h-10 w-11 self-start shrink-0 pb-2 touch-manipulation [app-region:no-drag]"
       classList={{ "opacity-50": pending() }}
       icon={<Icon name="stop" />}
       aria-label={language.t("command.prompt.stop")}

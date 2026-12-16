@@ -586,7 +586,7 @@ test.describe("immersive reading", () => {
     const stop = page.getByRole("button", { name: "Stop session", exact: true })
     const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
     await expect.poll(() => tabs.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom)).toBe(34)
-    await expect.poll(() => stop.boundingBox()).toMatchObject({ width: 44, height: 44 })
+    await expect.poll(() => stop.boundingBox()).toMatchObject({ width: 44, height: 40 })
     const initial = await stop.boundingBox()
     expect(initial!.y).toBeLessThan(8)
     await tapTimelineBottom(page, "right")
@@ -604,7 +604,7 @@ test.describe("immersive reading", () => {
       (request) => request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${id}/interrupt`,
     )
     // The lower edge of the touch target must not be clipped by the shorter titlebar row.
-    await stop.tap({ position: { x: 22, y: 42 } })
+    await stop.tap({ position: { x: 22, y: 38 } })
     await interrupted
     await expect(editor).toBeFocused()
     await expect(editor).toHaveText("Keep writing")

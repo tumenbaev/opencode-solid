@@ -269,12 +269,6 @@
   box-shadow: none;
 }
 
-/* Stop's 44px target extends below the 32px titlebar. Keep the first tab clear even when
-   the session starts or stops working, without moving the header or changing the icon. */
-[data-mobile-session] main:has([data-immersive]) {
-  --shell-top-inset: 12px;
-}
-
 /* Only a transcript at the physical bottom can use the home indicator's area. */
 [data-mobile-session] main:has([data-immersive="reading"]:not([data-bottom-tabs])) {
   --shell-safe-area-bottom: 0px;
