@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "opencode-solid",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "build": "VITE_OPENCODE_SERVER_MODE=origin bun run --cwd packages/app build",
+    "typecheck": "bun run --sequential --workspaces --if-present typecheck",
+    "test": "bun run --cwd packages/app test"
+  },
+  "workspaces": {
+    "packages": [
+      "packages/*"
+    ],
+    "catalog": {
+      "@effect/platform-node": "4.1.0",
+      "@effect/platform-node-shared": "4.1.0",
+      "@npmcli/arborist": "9.4.0",
+      "@types/bun": "1.4.3",
+      "@types/cross-spawn": "6.0.6",
+      "@opentui/core": "0.9.13",
+      "@opentui/keymap": "0.9.13",
+      "@opentui/solid": "0.9.13",
+      "@tanstack/solid-virtual": "3.13.37",
+      "@standard-schema/spec": "1.1.0",
+      "@kobalte/core": "0.13.13",
+      "@corvu/drawer": "0.2.4",
+      "@types/node": "24.12.2",
+      "@tsconfig/node22": "22.0.2",
+      "@tsconfig/bun": "1.0.9",
+      "@pierre/diffs": "1.6.1",
+      "@pierre/highlights": "0.2.0",
+      "@solid-primitives/event-listener": "2.4.6",
+      "@solid-primitives/media": "2.3.6",
+      "@solid-primitives/resize-observer": "2.2.0",
+      "@solid-primitives/storage": "4.4.0",
+      "@tailwindcss/vite": "4.1.11",
+      "diff": "8.0.4",
+      "dompurify": "3.4.17",
+      "effect": "4.1.0",
+      "cross-spawn": "7.1.2",
+      "fuzzysort": "3.1.0",
+      "marked": "18.0.11",
+      "@playwright/test": "1.60.0",
+      "typescript": "npm:@typescript/typescript6@6.0.2",
+      "@typescript/native": "npm:typescript@7.1.0-beta",
+      "solid-list": "0.3.0",
+      "tailwindcss": "4.1.11",
+      "vite": "7.3.7",
+      "@solidjs/meta": "0.29.4",
+      "@solidjs/router": "1.0.0",
+      "@sentry/solid": "10.71.0",
+      "@sentry/vite-plugin": "5.4.0",
+      "solid-js": "1.9.17",
+      "solid-sonner": "0.3.1",
+      "vite-plugin-solid": "2.11.10",
+      "@lydell/node-pty": "1.2.0-beta.12"
+    }
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@types/mime-types": "3.0.1",
+    "@typescript/native": "catalog:",
+    "prettier": "3.6.2",
+    "typescript": "catalog:"
+  },
+  "license": "MIT",
+  "prettier": {
+    "semi": false,
+    "printWidth": 120
+  },
+  "trustedDependencies": [
+    "esbuild"
+  ],
+  "overrides": {
+    "@opentui/core": "catalog:",
+    "@opentui/keymap": "catalog:",
+    "@opentui/solid": "catalog:",
+    "@effect/platform-node-shared": "catalog:",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "bun-types": "1.4.4",
+    "effect": "catalog:",
+    "solid-js": "catalog:"
+  },
+  "patchedDependencies": {
+    "@npmcli/agent@4.0.2": "patches/@npmcli%2Fagent@4.0.2.patch",
+    "pacote@21.5.1": "patches/pacote@21.5.1.patch",
+    "@modelcontextprotocol/client@2.4.0": "patches/@modelcontextprotocol%2Fclient@2.4.0.patch",
+    "@dnd-kit/dom@0.5.0": "patches/@dnd-kit%2Fdom@0.5.0.patch",
+    "solid-js@1.9.17": "patches/solid-js@1.9.17.patch",
+    "gcp-metadata@8.1.2": "patches/gcp-metadata@8.1.2.patch",
+    "@tanstack/virtual-core@3.17.8": "patches/@tanstack%2Fvirtual-core@3.17.8.patch",
+    "vite@8.2.4": "patches/vite@8.2.4.patch",
+    "@corvu/drawer@0.2.4": "patches/@corvu%2Fdrawer@0.2.4.patch",
+    "electron-updater@6.8.9": "patches/electron-updater@6.8.9.patch",
+    "@pierre/trees@1.0.0-beta.6": "patches/@pierre%2Ftrees@1.0.0-beta.6.patch",
+    "@kobalte/core@0.13.13": "patches/@kobalte%2Fcore@0.13.13.patch"
+  }
+}
