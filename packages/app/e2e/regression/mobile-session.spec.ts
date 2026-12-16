@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { seed, sessionHref, type SeedInput } from "../utils/app"
+import { pageMessagesFrom, seed, sessionHref, type SeedInput } from "../utils/app"
 import { browseFiles, openFileLauncher } from "../utils/side-panel"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { fileNode } from "../utils/workspace"
@@ -19,7 +19,13 @@ test("mobile session tabs switch views and work with top navigation", async ({
   page,
 }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await mockStressTimeline(page, { fileList: () => [] })
+    await mockStressTimeline(page, {
+      fileList: () => [],
+      pageMessages: pageMessagesFrom({
+        ...fixture.messages,
+        [fixture.sourceID]: fixture.messages[fixture.sourceID].filter((message) => message.type === "user"),
+      }),
+    })
     await openStress(page, {
       settings: { general: { mobileTitlebarPosition: "top" } },
     })
@@ -50,10 +56,11 @@ test("mobile session tabs switch views and work with top navigation", async ({
     `)
     await expect(tabs).toHaveCSS("padding-left", "0px")
     await expect(tabs).toHaveCSS("padding-right", "0px")
-    await expect(tabs).toHaveText("")
+    const sessionTab = tabs.getByRole("tab", { name: "Session", exact: true })
+    await expect(sessionTab.getByText("0.3K", { exact: true })).toHaveCSS("font-family", /monospace/)
     const project = navigation.getByRole("button", { name: fixture.project.name, exact: true })
     const buttons = tabs.getByRole("tab").or(project)
-    await expect(buttons.filter({ has: page.locator("svg:visible") })).toHaveCount(5)
+    await expect(buttons.filter({ has: page.locator("svg:visible") })).toHaveCount(4)
     await expect
       .poll(async () => {
         const bar = await navigation.boundingBox()
@@ -94,9 +101,9 @@ test("mobile session tabs switch views and work with top navigation", async ({
     const controls = page.locator('[data-slot="composer-controls"]')
     const composerTabs = controls.getByRole("button", { name: "Tabs 2", exact: true })
     await expect(controls).toMatchAriaSnapshot(`
-      - text: 0.3K
       - button "Tabs 2"
     `)
+    await expect(controls).not.toContainText("0.3K")
     await composerTabs.press("Enter")
     await expect(drawer).toHaveAttribute("data-open", "")
     await expect(drawer).not.toHaveAttribute("data-transitioning")
@@ -155,7 +162,7 @@ test("mobile session tabs switch views and work with top navigation", async ({
     await page.keyboard.press("Escape")
     await expect(details).toBeHidden()
     await expect(more).toBeFocused()
-    await tabs.getByRole("tab", { name: "Session", exact: true }).click()
+    await sessionTab.click()
     await project.click()
     const projectMenu = page.locator('[data-slot="session-location-card"]')
     await projectMenu.getByRole("menuitem", { name: "Local repository", exact: true }).click()
@@ -182,7 +189,7 @@ test("mobile session tabs switch views and work with top navigation", async ({
     await expect(views.getByRole("button", { name: "Files", exact: true })).toHaveAttribute("aria-pressed", "true")
     await page.keyboard.press("Escape")
     await expect(views).toBeHidden()
-    await tabs.getByRole("tab", { name: "Session", exact: true }).click()
+    await sessionTab.click()
     await expect(message).toBeVisible()
 
     // The view resets to Session whenever the routed session changes, including through Home.
@@ -205,11 +212,16 @@ test("mobile session tabs switch views and work with top navigation", async ({
     await expect(page.getByText("Total Cost", { exact: true })).toBeVisible()
     await openTab(fixture.expected.sourceTitle)
     await expect(picker).toHaveAccessibleName("Session")
+    await expect(
+      page.locator(`[data-timeline-row="UserMessage"][data-message-id="${fixture.expected.sourceMessageIDs.at(-1)}"]`),
+    ).toBeVisible()
+    await expect(sessionTab).toHaveText("...")
     await more.click()
     await views.getByRole("button", { name: "Files", exact: true }).click()
     await expect(picker).toHaveAccessibleName("More...")
     await openTab(fixture.expected.targetTitle)
     await expect(picker).toHaveAccessibleName("Session")
+    await expect(sessionTab).toHaveText("0.3K")
     await openTab(fixture.expected.sourceTitle)
     await expect(picker).toHaveAccessibleName("Session")
     await more.click()

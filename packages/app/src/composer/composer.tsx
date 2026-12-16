@@ -1,7 +1,5 @@
 import { Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
-import { lastAssistantWithUsage } from "@opencode/client/solid"
-import { TokenUsage } from "@opencode/schema/token-usage"
 import { createMobile } from "@/runtime/platform/layout"
 import { usePlatform } from "@/runtime/platform/platform"
 import { Badge } from "@opencode/ui/badge"
@@ -62,20 +60,6 @@ export function Composer(props: {
   const mobile = createMobile()
   const platform = usePlatform()
 
-  const contextUsage = () => {
-    const id = layout.params.id
-
-    if (!id) return
-
-    const message = lastAssistantWithUsage(data.session.message.list(id), data.session.get(id)?.revert?.messageID)
-
-    if (!message) return
-
-    const total = TokenUsage.total(message.tokens)
-
-    return total < 10_000 ? `${(Math.floor(total / 100) / 10).toFixed(1)}K` : `${Math.round(total / 1_000)}K`
-  }
-
   // The preset menu (Settings › Experimental) stands in for the model dialog on wider screens, once the catalog has
   // loaded and for accounts that can choose a model.
   const presetMenu = () =>
@@ -117,13 +101,6 @@ export function Composer(props: {
         modelControlTunes={presetMenu()}
         mobileControls={
           <Show when={platform.platform === "web" && mobile()}>
-            <Show when={contextUsage()}>
-              {(usage) => (
-                <bdi dir="ltr" class="px-1 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-muted">
-                  {usage()}
-                </bdi>
-              )}
-            </Show>
             <Button
               variant="ghost-muted"
               icon="sessions-stack"
