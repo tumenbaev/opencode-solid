@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { DESKTOP_NATIVE_LOCALES } from "./desktop-native"
+import { LOCALES, LOCALE_TAGS, matchLocale } from "./locales"
 import { localizedListParts, richTemplateParts } from "./language"
 
 describe("rich translations", () => {
@@ -19,7 +19,7 @@ describe("rich translations", () => {
 describe("dictionaries", () => {
   test("are flat string maps in every locale", async () => {
     const modules = await Promise.all(
-      DESKTOP_NATIVE_LOCALES.flatMap((locale) => [
+      LOCALES.flatMap((locale) => [
         import(`./${locale}`),
         import(`../../../../ui/src/i18n/${locale}`),
       ]),
@@ -31,5 +31,45 @@ describe("dictionaries", () => {
     )
 
     expect(nested).toEqual([])
+  })
+})
+
+describe("locale detection", () => {
+  test("follows preference order and skips invalid or unsupported tags", () => {
+    expect(matchLocale(["not_a_locale", "fr-FR"])).toBe("fr")
+    expect(matchLocale(["eo", "de-DE"])).toBe("de")
+  })
+
+  test.each([
+    [["zh-TW"], "zht"],
+    [["zh-SG"], "zh"],
+    [["pa-PK"], "pa"],
+    [["pa-IN", "fr"], "fr"],
+    [["az-Cyrl", "de"], "de"],
+    [["sr-Cyrl"], "sr"],
+    [["sr-Latn", "en"], "en"],
+    [["uz-Latn"], "uz"],
+    [["no"], "no"],
+    [["nb-NO"], "no"],
+    [["nn-NO"], "no"],
+    [["he"], "he"],
+    [["he-IL"], "he"],
+  ])("uses Unicode likely subtags to map %p to %p", (tags, locale) => {
+    expect<string | undefined>(matchLocale([...tags])).toBe(locale)
+  })
+})
+
+describe("ICU data", () => {
+  test("accepts every locale in standard Intl formatters", () => {
+    for (const locale of LOCALES) {
+      const tag = LOCALE_TAGS[locale]
+      expect(() => new Intl.Locale(tag), `${locale} locale`).not.toThrow()
+      expect(() => new Intl.NumberFormat(tag), `${locale} number`).not.toThrow()
+      expect(() => new Intl.DateTimeFormat(tag), `${locale} date`).not.toThrow()
+      expect(() => new Intl.PluralRules(tag), `${locale} plural`).not.toThrow()
+      expect(() => new Intl.ListFormat(tag), `${locale} list`).not.toThrow()
+      expect(() => new Intl.DisplayNames(tag, { type: "language" }), `${locale} names`).not.toThrow()
+      expect(() => new Intl.Segmenter(tag), `${locale} segmenter`).not.toThrow()
+    }
   })
 })

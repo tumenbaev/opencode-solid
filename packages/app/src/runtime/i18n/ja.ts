@@ -44,26 +44,6 @@ export const dict = {
   "desktop.menu.reportBug": "バグを報告",
   "desktop.menu.ariaLabel": "OpenCodeメニュー",
 
-  "desktop.recovery.action.relaunch": "再起動",
-  "desktop.recovery.action.exportLogs": "ログをエクスポート",
-  "desktop.recovery.action.keepWaiting": "待機を続ける",
-  "desktop.recovery.action.quit": "終了",
-  "desktop.recovery.loadFailed": "OpenCodeを読み込めませんでした",
-  "desktop.recovery.terminated": "OpenCodeのウインドウが予期せず終了しました",
-  "desktop.recovery.unresponsive": "OpenCodeが応答していません",
-  "desktop.recovery.unresponsive.detail": "アプリを再起動するか、ログを開くか、待機を続けることができます。",
-  "desktop.recovery.loadFailed.detail": "ウインドウ: {{window}}\nURL: {{url}}\nエラー: {{code}} {{description}}",
-  "desktop.recovery.terminated.detail": "ウインドウ: {{window}}\n理由: {{reason}}\nコード: {{code}}",
-  "desktop.recovery.unknown": "<不明>",
-
-  "desktop.dialog.chooseFolder": "フォルダを選択",
-  "desktop.dialog.chooseFile": "ファイルを選択",
-  "desktop.dialog.saveFile": "ファイルを保存",
-  "desktop.dialog.files": "ファイル",
-
-  "desktop.picker.error.notSelected": "ピッカーでファイルが選択されませんでした",
-  "desktop.picker.error.sizeLimit": "選択した添付ファイルが上限の{{limit}} MBを超えています",
-
   "command.category.suggested": "おすすめ",
   "command.category.view": "表示",
   "command.category.project": "プロジェクト",
@@ -275,9 +255,6 @@ export const dict = {
   "error.page.action.report": "エラーを報告",
   "error.page.action.reported": "エラーを報告しました",
   "error.page.action.exportLogs": "ログをエクスポート",
-  "error.page.action.checking": "確認中…",
-  "error.page.action.checkUpdates": "アップデートを確認",
-  "error.page.action.updateTo": "{{version}}にアップデート",
   "error.page.report.prefix": "このエラーをOpenCodeチームに報告してください: ",
   "error.page.report.discord": "Discord",
   "error.page.version": "バージョン: {{version}}",
@@ -614,11 +591,6 @@ export const dict = {
   "error.childStore.storeCreateFailed": "ストアの作成に失敗しました",
 
   "desktop.menu.installCli": "CLI をインストール...",
-  "desktop.cli.installed.title": "CLI をインストールしました",
-  "desktop.cli.installed.message":
-    "CLI を {{path}} にインストールしました\n\n「opencode2」コマンドを使用するには、ターミナルを再起動してください。",
-  "desktop.cli.failed.title": "インストールに失敗しました",
-  "desktop.cli.failed.message": "CLI をインストールできませんでした: {{error}}",
   "command.project.copyID": "プロジェクト ID をコピー",
   "command.session.copyID": "セッション ID をコピー",
   "server.row.incompatible":
@@ -657,7 +629,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "古いイベントを消去中",
   "toast.migration.progress.migratingSessions": "セッションを移行中",
   "session.new.workspace.existingLabel": "ワークツリー",
-  "desktop.onboarding.defaultProject": "デフォルトプロジェクト",
 
   "home.projects.all": "すべてのプロジェクト",
   "session.view.select": "セッションビュー",
@@ -850,19 +821,6 @@ export const dict = {
   "voice.failure.microphone": "通話するにはマイクへのアクセスが必要です。",
   "voice.failure.dropped": "通話が切断されました。",
   "voice.failure.connection": "通話に接続できませんでした。",
-  "desktop.microphoneUsage": "OpenCodeは音声通話にマイクを使用します。",
-  "desktop.documentsFolderUsage":
-    "OpenCodeは、書類フォルダで開いたプロジェクトや実行したコマンドのために、そのフォルダ内のファイルを使用します。",
-  "desktop.desktopFolderUsage":
-    "OpenCodeは、デスクトップで開いたプロジェクトや実行したコマンドのために、デスクトップ上のファイルを使用します。",
-  "desktop.downloadsFolderUsage":
-    "OpenCodeは、ダウンロードフォルダで開いたプロジェクトや実行したコマンドのために、そのフォルダ内のファイルを使用します。",
-  "desktop.networkVolumesUsage":
-    "OpenCodeは、ネットワークボリュームで開いたプロジェクトや実行したコマンドのために、そのボリューム上のファイルを使用します。",
-  "desktop.removableVolumesUsage":
-    "OpenCodeは、リムーバブルボリュームで開いたプロジェクトや実行したコマンドのために、そのボリューム上のファイルを使用します。",
-  "desktop.contextMenu.spellcheck": "スペルチェック",
-  "desktop.contextMenu.spellcheckLanguages": "スペルチェックの言語",
   "session.location.unavailable": "セッションの場所を利用できません",
   "session.location.description": "このセッションを続行するには、別のディレクトリを選択してください。",
   "session.location.choose": "ディレクトリを選択",
@@ -1302,19 +1260,6 @@ export const dict = {
   "sidebar.view.resetFilters": "フィルターをリセット",
   "sidebar.view.markAllRead": "すべて既読にする",
   "sidebar.view.noMatch": "一致する他のセッションはありません",
-  "settings.plugins.reload": "再読み込み",
-  "settings.plugins.status.loading": "読み込み中",
-  "settings.plugins.status.failed": "失敗",
-  "settings.plugins.error.notFound": "プラグインが見つかりません",
-  "settings.plugins.error.show": "詳細を表示",
-  "settings.plugins.error.hide": "詳細を非表示",
-  "settings.plugins.builtin": "組み込み",
-  "settings.plugins.reserved": "読み込まれていません。組み込みプラグインがすでにこのIDを使用しています。",
-  "settings.plugins.unsupported": "このシステムでは利用できません。",
-  "settings.plugins.part.server": "サーバー",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'スイッチでオフになるのはプラグインのデスクトップUIのみです。サーバー部分をオフにするには、グローバルの opencode.json の plugins に "-<id>" を追加します。TUI部分をオフにするには、cli.json の plugins に "-" とそのTUIプラグインのIDを追加します。',
   "settings.about.copyVersionFailed": "バージョンをコピーできませんでした",
   "settings.about.notices.title": "サードパーティに関する通知",
   "settings.about.notices.description": "OpenCodeには次のオープンソースソフトウェアが含まれています。",

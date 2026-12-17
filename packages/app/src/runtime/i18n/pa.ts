@@ -44,28 +44,6 @@ export const dict = {
   "desktop.menu.reportBug": "خرابی دی رپورٹ کرو",
   "desktop.menu.ariaLabel": "OpenCode مینو",
 
-  "desktop.recovery.action.relaunch": "دوبارہ چلاؤ",
-  "desktop.recovery.action.exportLogs": "لاگ برآمد کرو",
-  "desktop.recovery.action.keepWaiting": "اڈیک جاری رکھو",
-  "desktop.recovery.action.quit": "بند کرو",
-  "desktop.recovery.loadFailed": "OpenCode لوڈ نئیں ہو سکیا",
-  "desktop.recovery.terminated": "OpenCode دی ونڈو اچانک بند ہو گئی",
-  "desktop.recovery.unresponsive": "OpenCode جواب نئیں دے رہیا",
-  "desktop.recovery.unresponsive.detail": "تسی ایپ دوبارہ چلا سکدے او، لاگ کھول سکدے او یا اڈیک جاری رکھ سکدے او۔",
-  "desktop.recovery.loadFailed.detail":
-    "ونڈو: \u2068{{window}}\u2069\nURL: \u2068{{url}}\u2069\nغلطی: \u2068{{code}}\u2069 \u2068{{description}}\u2069",
-  "desktop.recovery.terminated.detail":
-    "ونڈو: \u2068{{window}}\u2069\nکارن: \u2068{{reason}}\u2069\nکوڈ: \u2068{{code}}\u2069",
-  "desktop.recovery.unknown": "<نامعلوم>",
-
-  "desktop.dialog.chooseFolder": "فولڈر چنو",
-  "desktop.dialog.chooseFile": "فائل چنو",
-  "desktop.dialog.saveFile": "فائل محفوظ کرو",
-  "desktop.dialog.files": "فائلاں",
-
-  "desktop.picker.error.notSelected": "چونکار ولوں فائل نئیں چنی گئی",
-  "desktop.picker.error.sizeLimit": "چنیاں منسلک فائلاں \u2068{{limit}}\u2069 MB دی حد توں ودھ نیں",
-
   "command.category.suggested": "تجویز کیتا گیا",
   "command.category.view": "نظارہ",
   "command.category.project": "پروجیکٹ",
@@ -271,9 +249,6 @@ export const dict = {
   "error.page.action.report": "غلطی دی رپورٹ کرو",
   "error.page.action.reported": "غلطی رپورٹ ہو گئی",
   "error.page.action.exportLogs": "لاگ برآمد کرو",
-  "error.page.action.checking": "چیک کر رہیا واں…",
-  "error.page.action.checkUpdates": "اپ ڈیٹس لئی چیک کرو",
-  "error.page.action.updateTo": "\u2068{{version}}\u2069 تے اپ ڈیٹ کرو",
   "error.page.circular": "[چکری]",
   "error.page.report.prefix": "مہربانی کر کے اس غلطی دی اطلاع OpenCode ٹیم نوں دیو",
   "error.page.report.discord": "Discord تے",
@@ -611,11 +586,6 @@ export const dict = {
     "ہر اک نوں اپنا چیک آؤٹ ملدا اے، ایس لئی تہاڈی مقامی ریپوزٹری چ کوئی مداخلت نئیں ہوندی",
   "session.summary.basedOn": "\u2068{{branch}}\u2069 تے مبنی",
   "desktop.menu.installCli": "CLI انسٹال کرو...",
-  "desktop.cli.installed.title": "CLI انسٹال ہو گئی",
-  "desktop.cli.installed.message":
-    "CLI \u2068{{path}}\u2069 تے انسٹال ہو گئی\n\n'opencode2' کمانڈ ورتن لئی اپنا ٹرمینل دوبارہ شروع کرو۔",
-  "desktop.cli.failed.title": "انسٹالیشن ناکام ہو گئی",
-  "desktop.cli.failed.message": "CLI انسٹال نئیں ہو سکی: \u2068{{error}}\u2069",
   "command.project.copyID": "پروجیکٹ ID کاپی کرو",
   "command.session.copyID": "سیشن ID کاپی کرو",
   "server.row.incompatible":
@@ -654,7 +624,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "پراݨے ایونٹ صاف کیتے جا رہے نیں",
   "toast.migration.progress.migratingSessions": "سیشن منتقل کیتے جا رہے نیں",
   "session.new.workspace.existingLabel": "ورک ٹری",
-  "desktop.onboarding.defaultProject": "ڈیفالٹ پروجیکٹ",
 
   "home.projects.all": "سارے پروجیکٹ",
   "session.view.select": "سیشن ویو",
@@ -855,19 +824,6 @@ export const dict = {
   "voice.failure.microphone": "کال کرن لئی مائیکروفون دی اجازت چاہیدی اے۔",
   "voice.failure.dropped": "کال منقطع ہو گئی۔",
   "voice.failure.connection": "کال نئیں جڑ سکی۔",
-  "desktop.microphoneUsage": "OpenCode وائس کالاں لئی تہاڈا مائیکروفون ورتدا اے۔",
-  "desktop.documentsFolderUsage":
-    "OpenCode تہاڈے Documents فولڈر دیاں فائلاں اوہناں پروجیکٹاں لئی ورتدا اے جیہڑے تسیں کھولدے او تے اوتھے چلائیاں کمانڈاں لئی۔",
-  "desktop.desktopFolderUsage":
-    "OpenCode تہاڈے Desktop دیاں فائلاں اوہناں پروجیکٹاں لئی ورتدا اے جیہڑے تسیں کھولدے او تے اوتھے چلائیاں کمانڈاں لئی۔",
-  "desktop.downloadsFolderUsage":
-    "OpenCode تہاڈے Downloads فولڈر دیاں فائلاں اوہناں پروجیکٹاں لئی ورتدا اے جیہڑے تسیں کھولدے او تے اوتھے چلائیاں کمانڈاں لئی۔",
-  "desktop.networkVolumesUsage":
-    "OpenCode نیٹ ورک والیوم دیاں فائلاں اوہناں پروجیکٹاں لئی ورتدا اے جیہڑے تسیں کھولدے او تے اوتھے چلائیاں کمانڈاں لئی۔",
-  "desktop.removableVolumesUsage":
-    "OpenCode ہٹان جوگ والیوم دیاں فائلاں اوہناں پروجیکٹاں لئی ورتدا اے جیہڑے تسیں کھولدے او تے اوتھے چلائیاں کمانڈاں لئی۔",
-  "desktop.contextMenu.spellcheck": "ہجے دی جانچ",
-  "desktop.contextMenu.spellcheckLanguages": "ہجے دی جانچ دیاں بولیاں",
   "session.location.unavailable": "سیشن دی تھاں دستیاب نئیں",
   "session.location.description": "ایہہ سیشن جاری رکھن لئی کوئی ہور ڈائریکٹری چنو۔",
   "session.location.choose": "ڈائریکٹری چنو",
@@ -1298,19 +1254,6 @@ export const dict = {
   "sidebar.view.resetFilters": "فلٹر ری سیٹ کرو",
   "sidebar.view.markAllRead": "سارے پڑھے ہوئے نشان لاؤ",
   "sidebar.view.noMatch": "کوئی ہور سیشن میل نئیں کھاندا",
-  "settings.plugins.reload": "دوبارہ لوڈ کرو",
-  "settings.plugins.status.loading": "لوڈ ہو رہیا اے",
-  "settings.plugins.status.failed": "ناکام",
-  "settings.plugins.error.notFound": "پلگ ان نئیں لبھیا",
-  "settings.plugins.error.show": "تفصیلاں وکھاؤ",
-  "settings.plugins.error.hide": "تفصیلاں لُکاؤ",
-  "settings.plugins.builtin": "بلٹ ان",
-  "settings.plugins.reserved": "لوڈ نئیں ہویا۔ اک بلٹ ان پلگ ان پہلاں ای ایہہ ID ورت رہیا اے۔",
-  "settings.plugins.unsupported": "ایس سسٹم تے دستیاب نئیں۔",
-  "settings.plugins.part.server": "سرور",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'سوئچ صرف پلگ ان دا ڈیسک ٹاپ UI بند کردے نیں۔ ایہدا سرور حصہ بند کرن لئی اپنی گلوبل opencode.json وچ plugins وچ "-<id>" شامل کرو، یا ایہدا TUI حصہ بند کرن لئی cli.json وچ plugins وچ "-" تے ایہدے TUI پلگ ان دی ID شامل کرو۔',
   "settings.about.copyVersionFailed": "ورژن کاپی نئیں ہو سکیا",
   "settings.about.notices.title": "تیجے فریق دے نوٹس",
   "settings.about.notices.description": "OpenCode وچ ایہہ اوپن سورس سافٹ ویئر شامل اے۔",

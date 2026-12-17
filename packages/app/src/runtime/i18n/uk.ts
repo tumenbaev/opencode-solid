@@ -62,27 +62,6 @@ export const dict = {
   "desktop.menu.reportBug": "Повідомити про помилку",
   "desktop.menu.ariaLabel": "Меню OpenCode",
 
-  "desktop.recovery.action.relaunch": "Запустити повторно",
-  "desktop.recovery.action.exportLogs": "Експортувати журнали",
-  "desktop.recovery.action.keepWaiting": "Продовжити очікування",
-  "desktop.recovery.action.quit": "Завершити роботу",
-  "desktop.recovery.loadFailed": "Не вдалося завантажити OpenCode",
-  "desktop.recovery.terminated": "Роботу вікна OpenCode несподівано завершено",
-  "desktop.recovery.unresponsive": "OpenCode не відповідає",
-  "desktop.recovery.unresponsive.detail":
-    "Ви можете повторно запустити програму, відкрити журнали або продовжити очікування.",
-  "desktop.recovery.loadFailed.detail": "Вікно: {{window}}\nURL: {{url}}\nПомилка: {{code}} {{description}}",
-  "desktop.recovery.terminated.detail": "Вікно: {{window}}\nПричина: {{reason}}\nКод: {{code}}",
-  "desktop.recovery.unknown": "<невідомо>",
-
-  "desktop.dialog.chooseFolder": "Виберіть папку",
-  "desktop.dialog.chooseFile": "Виберіть файл",
-  "desktop.dialog.saveFile": "Зберегти файл",
-  "desktop.dialog.files": "Файли",
-
-  "desktop.picker.error.notSelected": "Засіб вибору не повернув вибраний файл",
-  "desktop.picker.error.sizeLimit": "Вибрані вкладення перевищують обмеження в {{limit}} МБ",
-
   "command.category.suggested": "Рекомендовані",
   "command.category.view": "Вигляд",
   "command.category.project": "Проєкт",
@@ -315,9 +294,6 @@ export const dict = {
   "error.page.action.report": "Повідомити про помилку",
   "error.page.action.reported": "Про помилку повідомлено",
   "error.page.action.exportLogs": "Експортувати журнали",
-  "error.page.action.checking": "Перевірка…",
-  "error.page.action.checkUpdates": "Перевірити оновлення",
-  "error.page.action.updateTo": "Оновити до {{version}}",
   "error.page.circular": "[Циклічне]",
   "error.page.report.prefix": "Будь ласка, повідомте про цю помилку команді OpenCode",
   "error.page.report.discord": "у Discord",
@@ -682,11 +658,6 @@ export const dict = {
   "workspace.onboarding.description": "Кожна отримує власну робочу копію, тому ніщо не заважає локальному репозиторію",
   "session.summary.basedOn": "За матеріалами {{branch}}",
   "desktop.menu.installCli": "Інсталювати CLI...",
-  "desktop.cli.installed.title": "CLI інстальовано",
-  "desktop.cli.installed.message":
-    "CLI інстальовано в {{path}}\n\nПерезапустіть термінал, щоб використовувати команду «opencode2».",
-  "desktop.cli.failed.title": "Не вдалося інсталювати",
-  "desktop.cli.failed.message": "Не вдалося інсталювати CLI: {{error}}",
   "command.project.copyID": "Копіювати ідентифікатор проєкту",
   "command.session.copyID": "Копіювати ідентифікатор сесії",
   "server.row.incompatible":
@@ -722,7 +693,6 @@ export const dict = {
     "Виберіть, чи ставити наступні повідомлення в чергу, чи спрямовувати ними поточний крок. Для перемикання використовуйте {{keybind}}.",
   "settings.general.row.followUpBehavior.queue": "Поставити в чергу",
   "settings.general.row.followUpBehavior.steer": "Спрямувати",
-  "desktop.onboarding.defaultProject": "Типовий проєкт",
   "toast.migration.progress.clearingOldEvents": "Очищення старих подій",
   "toast.migration.progress.migratingSessions": "Перенесення сесій",
   "session.new.workspace.existingLabel": "Робоче дерево",
@@ -920,19 +890,6 @@ export const dict = {
   "voice.failure.microphone": "Для виклику потрібен доступ до мікрофона.",
   "voice.failure.dropped": "Виклик перервано.",
   "voice.failure.connection": "Не вдалося встановити виклик.",
-  "desktop.microphoneUsage": "OpenCode використовує ваш мікрофон для голосових викликів.",
-  "desktop.documentsFolderUsage":
-    "OpenCode використовує файли з папки «Документи» для проєктів, які ви відкриваєте, і команд, які ви там запускаєте.",
-  "desktop.desktopFolderUsage":
-    "OpenCode використовує файли на робочому столі для проєктів, які ви відкриваєте, і команд, які ви там запускаєте.",
-  "desktop.downloadsFolderUsage":
-    "OpenCode використовує файли з папки «Завантаження» для проєктів, які ви відкриваєте, і команд, які ви там запускаєте.",
-  "desktop.networkVolumesUsage":
-    "OpenCode використовує файли на мережевих томах для проєктів, які ви відкриваєте, і команд, які ви там запускаєте.",
-  "desktop.removableVolumesUsage":
-    "OpenCode використовує файли на знімних томах для проєктів, які ви відкриваєте, і команд, які ви там запускаєте.",
-  "desktop.contextMenu.spellcheck": "Перевірка правопису",
-  "desktop.contextMenu.spellcheckLanguages": "Мови перевірки правопису",
   "session.location.unavailable": "Розташування сесії недоступне",
   "session.location.description": "Виберіть інший каталог, щоб продовжити цю сесію.",
   "session.location.choose": "Вибрати каталог",
@@ -1393,19 +1350,6 @@ export const dict = {
   "sidebar.view.resetFilters": "Скинути фільтри",
   "sidebar.view.markAllRead": "Позначити все як прочитане",
   "sidebar.view.noMatch": "Інших відповідних сесій немає",
-  "settings.plugins.reload": "Перезавантажити",
-  "settings.plugins.status.loading": "Завантаження",
-  "settings.plugins.status.failed": "Помилка",
-  "settings.plugins.error.notFound": "Плагін не знайдено",
-  "settings.plugins.error.show": "Показати деталі",
-  "settings.plugins.error.hide": "Приховати деталі",
-  "settings.plugins.builtin": "Вбудований",
-  "settings.plugins.reserved": "Не завантажено. Цей ID уже використовує вбудований плагін.",
-  "settings.plugins.unsupported": "Недоступно в цій системі.",
-  "settings.plugins.part.server": "Сервер",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Перемикачі вимикають лише інтерфейс плагіна в настільному застосунку. Щоб вимкнути його серверну частину, додайте "-<id>" до plugins у глобальному opencode.json, а щоб вимкнути частину TUI — додайте "-" та ID його TUI-плагіна до plugins у cli.json.',
   "settings.about.copyVersionFailed": "Не вдалося скопіювати версію",
   "settings.about.notices.title": "Ліцензії сторонніх компонентів",
   "settings.about.notices.description": "OpenCode містить таке програмне забезпечення з відкритим кодом.",

@@ -23,7 +23,6 @@ import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
 import { ProviderModelIcon } from "@/providers/models/provider-group"
-import { usePlatform } from "@/runtime/platform/platform"
 import { useI18n } from "@opencode/ui/context/i18n"
 import { Button } from "@opencode/ui/button"
 import { Keybind } from "@opencode/ui/keybind"
@@ -130,7 +129,6 @@ export type ComposerEditorProps = {
 export function ComposerEditor(props: ComposerEditorProps) {
   const i18n = useI18n()
   const markdown = useMarkdown()
-  const platform = usePlatform()
   const state = props.controller.state
   const view = props.controller.view
   const suggestionsID = createUniqueId()
@@ -149,8 +147,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   const [overflow, setOverflow] = createStore({ start: false, end: false })
   // A history preview holds the composer at the height it had when the list opened.
   const historyHeight = createMemo(() => composerHistoryPreviewHeight(state))
-  // Electron can report a coarse pointer over remote desktop even with a physical keyboard and mouse.
-  const touch = platform.platform === "desktop" ? () => false : createTouchMobile()
+  const touch = createTouchMobile()
   // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
   const [dock, setDock] = createSignal<HTMLElement>()
   const touchStop = () => touch() && view.submit.working?.() && !view.immersive?.()

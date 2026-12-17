@@ -16,16 +16,7 @@ import { Persist, persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import en from "@/runtime/i18n/en"
 import { dict } from "@opencode/ui/i18n/en"
-import {
-  createDesktopNativeBundle,
-  detectDesktopNativeLocale,
-  DESKTOP_NATIVE_ENGLISH,
-  DESKTOP_NATIVE_LABELS,
-  DESKTOP_NATIVE_LOCALES,
-  DESKTOP_NATIVE_LOCALE_TAGS,
-  type DesktopNativeBundle,
-  type DesktopNativeLocale,
-} from "@/runtime/i18n/desktop-native"
+import { matchLocale, LOCALE_LABELS, LOCALES, LOCALE_TAGS, type Locale } from "./locales"
 import {
   createLanguageState,
   selectDictionary,
@@ -35,7 +26,7 @@ import {
   type LanguageEvent,
 } from "@/runtime/i18n/machine"
 
-export type Locale = DesktopNativeLocale
+export type { Locale }
 
 export type Direction = "ltr" | "rtl"
 
@@ -90,9 +81,7 @@ function cookie(locale: Locale) {
   return `oc_locale=${encodeURIComponent(locale)}; Path=/; Max-Age=31536000; SameSite=Lax`
 }
 
-const LOCALES: readonly Locale[] = DESKTOP_NATIVE_LOCALES
-
-const LocaleSchema = Schema.Literals(DESKTOP_NATIVE_LOCALES)
+const LocaleSchema = Schema.Literals(LOCALES)
 
 const StoredLocaleSchema = Schema.Struct({
   locale: Schema.String.pipe(
@@ -102,8 +91,6 @@ const StoredLocaleSchema = Schema.Struct({
     }),
   ),
 })
-
-const INTL = DESKTOP_NATIVE_LOCALE_TAGS
 
 const base: Dictionary = { ...en, ...dict }
 
@@ -201,7 +188,7 @@ function detectLocale(): Locale {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- probing for a browser global
   if (typeof navigator !== "object") return "en"
 
-  return detectDesktopNativeLocale(navigator.languages?.length ? navigator.languages : [navigator.language])
+  return matchLocale(navigator.languages?.length ? navigator.languages : [navigator.language])
 }
 
 export function normalizeLocale(value: string): Locale {
@@ -247,7 +234,7 @@ export function loadInitialLocale() {
 export const { use: useLanguage, provider: LanguageProvider } = createSimpleContext({
   name: "Language",
   gate: false,
-  init: (props: { locale?: Locale; onNativeTranslations?: (bundle: DesktopNativeBundle) => void }) => {
+  init: (props: { locale?: Locale }) => {
     const initial = props.locale ?? readStoredLocale() ?? detectLocale()
 
     const [store, setStore, _, ready] = persisted({ ...Persist.global("language"), sync: true }, languageSchema, {
@@ -312,7 +299,7 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
     // never suspends and the direction never flips ahead of the strings.
     const locale = createMemo(() => selectLocale(machine()))
     const dictionary = createMemo(() => selectDictionary(machine()))
-    const intl = createMemo(() => INTL[locale()])
+    const intl = createMemo(() => LOCALE_TAGS[locale()])
     // SAFETY: widens the initial `undefined` so a direction can be stored later.
     const [layout, setLayout] = createStore({ direction: undefined as Direction | undefined })
     const direction = createMemo(() => layout.direction ?? localeDirection(locale()))
@@ -392,7 +379,7 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
 
     const list = (items: readonly JSX.Element[]) => localizedListParts(intl(), items)
 
-    const label = (value: Locale) => DESKTOP_NATIVE_LABELS[value]
+    const label = (value: Locale) => LOCALE_LABELS[value]
 
     createEffect(() => {
       // oxlint-disable-next-line anti-slop/no-runtime-typeof -- probing for a browser global
@@ -401,15 +388,6 @@ export const { use: useLanguage, provider: LanguageProvider } = createSimpleCont
       document.documentElement.lang = intl()
       document.documentElement.dir = direction()
       document.cookie = cookie(value)
-    })
-
-    createEffect(() => {
-      if (!props.onNativeTranslations) return
-      const current = dictionary()
-
-      props.onNativeTranslations(
-        createDesktopNativeBundle(locale(), (key) => current[key] ?? DESKTOP_NATIVE_ENGLISH[key]),
-      )
     })
 
     // Storage hydrating after mount, or another window picking a language.

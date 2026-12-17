@@ -44,26 +44,6 @@ export const dict = {
   "desktop.menu.reportBug": "Сообщить об ошибке",
   "desktop.menu.ariaLabel": "Меню OpenCode",
 
-  "desktop.recovery.action.relaunch": "Запустить снова",
-  "desktop.recovery.action.exportLogs": "Экспортировать журналы",
-  "desktop.recovery.action.keepWaiting": "Продолжить ожидание",
-  "desktop.recovery.action.quit": "Выйти",
-  "desktop.recovery.loadFailed": "Не удалось загрузить OpenCode",
-  "desktop.recovery.terminated": "Окно OpenCode неожиданно завершило работу",
-  "desktop.recovery.unresponsive": "OpenCode не отвечает",
-  "desktop.recovery.unresponsive.detail": "Можно снова запустить приложение, открыть журналы или продолжить ожидание.",
-  "desktop.recovery.loadFailed.detail": "Окно: {{window}}\nURL: {{url}}\nОшибка: {{code}} {{description}}",
-  "desktop.recovery.terminated.detail": "Окно: {{window}}\nПричина: {{reason}}\nКод: {{code}}",
-  "desktop.recovery.unknown": "<неизвестно>",
-
-  "desktop.dialog.chooseFolder": "Выберите папку",
-  "desktop.dialog.chooseFile": "Выберите файл",
-  "desktop.dialog.saveFile": "Сохранить файл",
-  "desktop.dialog.files": "Файлы",
-
-  "desktop.picker.error.notSelected": "В средстве выбора не выбран файл",
-  "desktop.picker.error.sizeLimit": "Размер выбранных вложений превышает лимит {{limit}} МБ",
-
   "command.category.suggested": "Предложено",
   "command.category.view": "Просмотр",
   "command.category.project": "Проект",
@@ -291,9 +271,6 @@ export const dict = {
   "error.page.action.report": "Сообщить об ошибке",
   "error.page.action.reported": "Об ошибке сообщено",
   "error.page.action.exportLogs": "Экспортировать журналы",
-  "error.page.action.checking": "Проверка…",
-  "error.page.action.checkUpdates": "Проверить обновления",
-  "error.page.action.updateTo": "Обновить до {{version}}",
   "error.page.report.prefix": "Пожалуйста, сообщите об этой ошибке команде OpenCode",
   "error.page.report.discord": "в Discord",
   "error.page.version": "Версия: {{version}}",
@@ -671,11 +648,6 @@ export const dict = {
   "settings.workspaces.sessions.few": "{{count}} сеанса в {{project}}",
   "settings.workspaces.sessions.many": "{{count}} сеансов в {{project}}",
   "desktop.menu.installCli": "Установить CLI...",
-  "desktop.cli.installed.title": "CLI установлен",
-  "desktop.cli.installed.message":
-    "CLI установлен в {{path}}\n\nПерезапустите терминал, чтобы использовать команду «opencode2».",
-  "desktop.cli.failed.title": "Не удалось установить",
-  "desktop.cli.failed.message": "Не удалось установить CLI: {{error}}",
   "command.project.copyID": "Копировать идентификатор проекта",
   "command.session.copyID": "Копировать идентификатор сеанса",
   "server.row.incompatible":
@@ -715,7 +687,6 @@ export const dict = {
     "Выберите, ставить ли последующие сообщения в очередь или направлять ими текущий шаг. Для переключения используйте {{keybind}}.",
   "settings.general.row.followUpBehavior.queue": "Поставить в очередь",
   "settings.general.row.followUpBehavior.steer": "Направить",
-  "desktop.onboarding.defaultProject": "Проект по умолчанию",
   "toast.migration.progress.clearingOldEvents": "Удаление старых событий",
   "toast.migration.progress.migratingSessions": "Миграция сессий",
   "session.new.workspace.existingLabel": "Рабочее дерево",
@@ -931,19 +902,6 @@ export const dict = {
   "voice.failure.microphone": "Для звонка нужен доступ к микрофону.",
   "voice.failure.dropped": "Звонок прервался.",
   "voice.failure.connection": "Не удалось подключить звонок.",
-  "desktop.microphoneUsage": "OpenCode использует микрофон для голосовых звонков.",
-  "desktop.documentsFolderUsage":
-    "OpenCode использует файлы в папке «Документы» для открытых вами проектов и запускаемых в них команд.",
-  "desktop.desktopFolderUsage":
-    "OpenCode использует файлы на рабочем столе для открытых вами проектов и запускаемых в них команд.",
-  "desktop.downloadsFolderUsage":
-    "OpenCode использует файлы в папке «Загрузки» для открытых вами проектов и запускаемых в них команд.",
-  "desktop.networkVolumesUsage":
-    "OpenCode использует файлы на сетевых томах для открытых вами проектов и запускаемых в них команд.",
-  "desktop.removableVolumesUsage":
-    "OpenCode использует файлы на съёмных носителях для открытых вами проектов и запускаемых в них команд.",
-  "desktop.contextMenu.spellcheck": "Проверка орфографии",
-  "desktop.contextMenu.spellcheckLanguages": "Языки проверки орфографии",
   "session.location.unavailable": "Расположение сессии недоступно",
   "session.location.description": "Выберите другой каталог, чтобы продолжить эту сессию.",
   "session.location.choose": "Выбрать каталог",
@@ -1403,19 +1361,6 @@ export const dict = {
   "sidebar.view.resetFilters": "Сбросить фильтры",
   "sidebar.view.markAllRead": "Отметить все как прочитанные",
   "sidebar.view.noMatch": "Других подходящих сессий нет",
-  "settings.plugins.reload": "Перезагрузить",
-  "settings.plugins.status.loading": "Загрузка",
-  "settings.plugins.status.failed": "Ошибка",
-  "settings.plugins.error.notFound": "Плагин не найден",
-  "settings.plugins.error.show": "Показать подробности",
-  "settings.plugins.error.hide": "Скрыть подробности",
-  "settings.plugins.builtin": "Встроенный",
-  "settings.plugins.reserved": "Не загружен. Этот ID уже использует встроенный плагин.",
-  "settings.plugins.unsupported": "Недоступен в этой системе.",
-  "settings.plugins.part.server": "Сервер",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Переключатели отключают только интерфейс плагина в приложении. Чтобы отключить его серверную часть, добавьте "-<id>" в plugins в глобальном opencode.json; чтобы отключить часть TUI, добавьте "-" и ID его TUI-плагина в plugins в cli.json.',
   "settings.about.copyVersionFailed": "Не удалось скопировать версию",
   "settings.about.notices.title": "Уведомления о стороннем ПО",
   "settings.about.notices.description":

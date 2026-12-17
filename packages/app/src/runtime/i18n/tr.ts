@@ -49,33 +49,6 @@ export const dict = {
   "desktop.menu.reportBug": "Hata bildir",
   "desktop.menu.ariaLabel": "OpenCode menüsü",
 
-  "desktop.cli.installed.title": "CLI yüklendi",
-  "desktop.cli.installed.message":
-    "CLI, {{path}} konumuna yüklendi.\n\n'opencode2' komutunu kullanmak için terminalinizi yeniden başlatın.",
-  "desktop.cli.failed.title": "Yükleme başarısız oldu",
-  "desktop.cli.failed.message": "CLI yüklenemedi: {{error}}",
-
-  "desktop.recovery.action.relaunch": "Uygulamayı yeniden başlat",
-  "desktop.recovery.action.exportLogs": "Günlükleri dışa aktar",
-  "desktop.recovery.action.keepWaiting": "Beklemeye devam et",
-  "desktop.recovery.action.quit": "Çık",
-  "desktop.recovery.loadFailed": "OpenCode yüklenemedi",
-  "desktop.recovery.terminated": "OpenCode penceresi beklenmedik şekilde sonlandırıldı",
-  "desktop.recovery.unresponsive": "OpenCode yanıt vermiyor",
-  "desktop.recovery.unresponsive.detail":
-    "Uygulamayı yeniden başlatabilir, günlükleri açabilir veya beklemeye devam edebilirsiniz.",
-  "desktop.recovery.loadFailed.detail": "Pencere: {{window}}\nURL: {{url}}\nHata: {{code}} {{description}}",
-  "desktop.recovery.terminated.detail": "Pencere: {{window}}\nNeden: {{reason}}\nKod: {{code}}",
-  "desktop.recovery.unknown": "<bilinmiyor>",
-
-  "desktop.dialog.chooseFolder": "Bir klasör seçin",
-  "desktop.dialog.chooseFile": "Bir dosya seçin",
-  "desktop.dialog.saveFile": "Dosyayı kaydedin",
-  "desktop.dialog.files": "Dosyalar",
-
-  "desktop.picker.error.notSelected": "Dosya seçici tarafından dosya seçilmedi",
-  "desktop.picker.error.sizeLimit": "Seçilen ekler {{limit}} MB sınırını aşıyor",
-
   "command.category.suggested": "Önerilen",
   "command.category.view": "Görünüm",
   "command.category.project": "Proje",
@@ -304,9 +277,6 @@ export const dict = {
   "error.page.action.report": "Hatayı Bildir",
   "error.page.action.reported": "Hata Bildirildi",
   "error.page.action.exportLogs": "Günlükleri Dışa Aktar",
-  "error.page.action.checking": "Kontrol ediliyor…",
-  "error.page.action.checkUpdates": "Güncellemeleri kontrol et",
-  "error.page.action.updateTo": "{{version}} sürümüne güncelle",
   "error.page.report.prefix": "Lütfen bu hatayı OpenCode ekibine",
   "error.page.report.discord": "Discord üzerinden bildirin",
   "error.page.version": "Sürüm: {{version}}",
@@ -719,7 +689,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Eski olaylar temizleniyor",
   "toast.migration.progress.migratingSessions": "Oturumlar taşınıyor",
   "session.new.workspace.existingLabel": "Çalışma ağacı",
-  "desktop.onboarding.defaultProject": "Varsayılan Proje",
   "home.projects.all": "Tüm projeler",
   "session.view.select": "Oturum görünümü",
   "session.background.moveRunning": "Arka plana taşı",
@@ -913,19 +882,6 @@ export const dict = {
   "voice.failure.microphone": "Arama yapmak için mikrofon erişimi gerekir.",
   "voice.failure.dropped": "Arama kesildi.",
   "voice.failure.connection": "Arama bağlanamadı.",
-  "desktop.microphoneUsage": "OpenCode, sesli aramalar için mikrofonunuzu kullanır.",
-  "desktop.documentsFolderUsage":
-    "OpenCode, açtığınız projeler ve orada çalıştırdığınız komutlar için Belgeler klasörünüzdeki dosyaları kullanır.",
-  "desktop.desktopFolderUsage":
-    "OpenCode, açtığınız projeler ve orada çalıştırdığınız komutlar için Masaüstünüzdeki dosyaları kullanır.",
-  "desktop.downloadsFolderUsage":
-    "OpenCode, açtığınız projeler ve orada çalıştırdığınız komutlar için İndirilenler klasörünüzdeki dosyaları kullanır.",
-  "desktop.networkVolumesUsage":
-    "OpenCode, açtığınız projeler ve orada çalıştırdığınız komutlar için ağ birimlerindeki dosyaları kullanır.",
-  "desktop.removableVolumesUsage":
-    "OpenCode, açtığınız projeler ve orada çalıştırdığınız komutlar için çıkarılabilir birimlerdeki dosyaları kullanır.",
-  "desktop.contextMenu.spellcheck": "Yazım denetimi",
-  "desktop.contextMenu.spellcheckLanguages": "Yazım Denetimi Dilleri",
   "session.location.unavailable": "Oturum konumu kullanılamıyor",
   "session.location.description": "Bu oturuma devam etmek için başka bir dizin seçin.",
   "session.location.choose": "Dizin seç",
@@ -1366,19 +1322,6 @@ export const dict = {
   "sidebar.view.resetFilters": "Filtreleri sıfırla",
   "sidebar.view.markAllRead": "Tümünü okundu olarak işaretle",
   "sidebar.view.noMatch": "Eşleşen başka oturum yok",
-  "settings.plugins.reload": "Yeniden yükle",
-  "settings.plugins.status.loading": "Yükleniyor",
-  "settings.plugins.status.failed": "Başarısız",
-  "settings.plugins.error.notFound": "Eklenti bulunamadı",
-  "settings.plugins.error.show": "Ayrıntıları göster",
-  "settings.plugins.error.hide": "Ayrıntıları gizle",
-  "settings.plugins.builtin": "Yerleşik",
-  "settings.plugins.reserved": "Yüklenmedi. Bu kimliği zaten yerleşik bir eklenti kullanıyor.",
-  "settings.plugins.unsupported": "Bu sistemde kullanılamıyor.",
-  "settings.plugins.part.server": "Sunucu",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Anahtarlar yalnızca bir eklentinin masaüstü arayüzünü kapatır. Sunucu bölümünü kapatmak için genel opencode.json dosyanızdaki plugins listesine "-<id>" ekleyin; TUI bölümünü kapatmak için ise cli.json dosyasındaki plugins listesine "-" ve TUI eklentisinin kimliğini ekleyin.',
   "settings.about.copyVersionFailed": "Sürüm kopyalanamadı",
   "settings.about.notices.title": "Üçüncü taraf bildirimleri",
   "settings.about.notices.description": "OpenCode aşağıdaki açık kaynak yazılımları içerir.",

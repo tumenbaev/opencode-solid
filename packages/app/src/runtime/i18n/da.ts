@@ -175,7 +175,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Rydder gamle hændelser",
   "toast.migration.progress.migratingSessions": "Migrerer sessioner",
   "session.new.workspace.existingLabel": "Worktree",
-  "desktop.onboarding.defaultProject": "Standardprojekt",
   "dialog.server.menu.hide": "Skjul på projektlisten",
   "dialog.server.menu.show": "Vis på projektlisten",
   "session.queue.count.one": "{{count}} i kø",
@@ -422,9 +421,6 @@ export const dict = {
   "error.page.action.report": "Rapportér fejl",
   "error.page.action.reported": "Fejl rapporteret",
   "error.page.action.exportLogs": "Eksportér logfiler",
-  "error.page.action.checking": "Tjekker…",
-  "error.page.action.checkUpdates": "Tjek for opdateringer",
-  "error.page.action.updateTo": "Opdater til {{version}}",
   "error.page.report.prefix": "Rapporter venligst denne fejl til OpenCode-teamet",
   "error.page.report.discord": "på Discord",
   "error.page.version": "Version: {{version}}",
@@ -778,26 +774,6 @@ export const dict = {
   "desktop.menu.reportBug": "Rapportér en fejl",
   "desktop.menu.ariaLabel": "OpenCode-menu",
 
-  "desktop.recovery.action.relaunch": "Start igen",
-  "desktop.recovery.action.exportLogs": "Eksportér logfiler",
-  "desktop.recovery.action.keepWaiting": "Vent fortsat",
-  "desktop.recovery.action.quit": "Afslut",
-  "desktop.recovery.loadFailed": "OpenCode kunne ikke indlæses",
-  "desktop.recovery.terminated": "OpenCode-vinduet blev uventet afsluttet",
-  "desktop.recovery.unresponsive": "OpenCode svarer ikke",
-  "desktop.recovery.unresponsive.detail": "Du kan starte appen igen, åbne logfilerne eller fortsætte med at vente.",
-  "desktop.recovery.loadFailed.detail": "Vindue: {{window}}\nURL: {{url}}\nFejl: {{code}} {{description}}",
-  "desktop.recovery.terminated.detail": "Vindue: {{window}}\nÅrsag: {{reason}}\nKode: {{code}}",
-  "desktop.recovery.unknown": "<ukendt>",
-
-  "desktop.dialog.chooseFolder": "Vælg en mappe",
-  "desktop.dialog.chooseFile": "Vælg en fil",
-  "desktop.dialog.saveFile": "Gem fil",
-  "desktop.dialog.files": "Filer",
-
-  "desktop.picker.error.notSelected": "Filen blev ikke valgt i filvælgeren",
-  "desktop.picker.error.sizeLimit": "De valgte vedhæftede filer overskrider grænsen på {{limit}} MB",
-
   "command.logs.export": "Eksportér logfiler",
 
   "provider.disconnect.toast.noCredentials.description":
@@ -857,11 +833,6 @@ export const dict = {
   "workspace.onboarding.description": "Hver får sit eget checkout, så intet forstyrrer dit lokale repository",
   "session.summary.basedOn": "Baseret på {{branch}}",
   "desktop.menu.installCli": "Installér CLI...",
-  "desktop.cli.installed.title": "CLI installeret",
-  "desktop.cli.installed.message":
-    "CLI installeret i {{path}}\n\nGenstart terminalen for at bruge kommandoen 'opencode2'.",
-  "desktop.cli.failed.title": "Installationen mislykkedes",
-  "desktop.cli.failed.message": "CLI kunne ikke installeres: {{error}}",
   "command.project.copyID": "Kopier projekt-id",
   "command.session.copyID": "Kopier sessions-id",
   "server.row.incompatible":
@@ -899,19 +870,6 @@ export const dict = {
   "voice.failure.microphone": "Der kræves adgang til mikrofonen for at ringe op.",
   "voice.failure.dropped": "Opkaldet blev afbrudt.",
   "voice.failure.connection": "Kunne ikke forbinde opkaldet.",
-  "desktop.microphoneUsage": "OpenCode bruger din mikrofon til stemmeopkald.",
-  "desktop.documentsFolderUsage":
-    "OpenCode bruger filer i din Dokumenter-mappe til projekter, du åbner, og kommandoer, du kører der.",
-  "desktop.desktopFolderUsage":
-    "OpenCode bruger filer på dit skrivebord til projekter, du åbner, og kommandoer, du kører der.",
-  "desktop.downloadsFolderUsage":
-    "OpenCode bruger filer i din Overførsler-mappe til projekter, du åbner, og kommandoer, du kører der.",
-  "desktop.networkVolumesUsage":
-    "OpenCode bruger filer på netværksdrev til projekter, du åbner, og kommandoer, du kører der.",
-  "desktop.removableVolumesUsage":
-    "OpenCode bruger filer på flytbare drev til projekter, du åbner, og kommandoer, du kører der.",
-  "desktop.contextMenu.spellcheck": "Stavekontrol",
-  "desktop.contextMenu.spellcheckLanguages": "Sprog til stavekontrol",
   "session.location.unavailable": "Sessionens placering er ikke tilgængelig",
   "session.location.description": "Vælg en anden mappe for at fortsætte denne session.",
   "session.location.choose": "Vælg mappe",
@@ -1345,19 +1303,6 @@ export const dict = {
   "sidebar.view.resetFilters": "Nulstil filtre",
   "sidebar.view.markAllRead": "Markér alle som læst",
   "sidebar.view.noMatch": "Ingen andre sessioner matcher",
-  "settings.plugins.reload": "Genindlæs",
-  "settings.plugins.status.loading": "Indlæser",
-  "settings.plugins.status.failed": "Mislykkedes",
-  "settings.plugins.error.notFound": "Plugin ikke fundet",
-  "settings.plugins.error.show": "Vis detaljer",
-  "settings.plugins.error.hide": "Skjul detaljer",
-  "settings.plugins.builtin": "Indbygget",
-  "settings.plugins.reserved": "Ikke indlæst. Et indbygget plugin bruger allerede dette ID.",
-  "settings.plugins.unsupported": "Ikke tilgængelig på dette system.",
-  "settings.plugins.part.server": "Server",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Kontakterne slår kun et plugins desktop-UI fra. Tilføj "-<id>" til plugins i din globale opencode.json for at slå dets serverdel fra, eller "-" og dets TUI-plugins ID til plugins i cli.json for at slå dets TUI-del fra.',
   "settings.about.copyVersionFailed": "Kunne ikke kopiere version",
   "settings.about.notices.title": "Tredjepartsmeddelelser",
   "settings.about.notices.description": "OpenCode indeholder følgende open source-software.",

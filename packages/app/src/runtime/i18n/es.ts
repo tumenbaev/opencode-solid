@@ -192,7 +192,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Borrando eventos antiguos",
   "toast.migration.progress.migratingSessions": "Migrando sesiones",
   "session.new.workspace.existingLabel": "Árbol de trabajo",
-  "desktop.onboarding.defaultProject": "Proyecto predeterminado",
   "dialog.server.menu.hide": "Ocultar de la lista de proyectos",
   "dialog.server.menu.show": "Mostrar en la lista de proyectos",
   "session.queue.count.one": "{{count}} en cola",
@@ -258,27 +257,6 @@ export const dict = {
   "desktop.menu.shareFeedback": "Enviar comentarios",
   "desktop.menu.reportBug": "Informar de un error",
   "desktop.menu.ariaLabel": "Menú de OpenCode",
-
-  "desktop.recovery.action.relaunch": "Volver a iniciar",
-  "desktop.recovery.action.exportLogs": "Exportar registros",
-  "desktop.recovery.action.keepWaiting": "Seguir esperando",
-  "desktop.recovery.action.quit": "Salir",
-  "desktop.recovery.loadFailed": "No se pudo cargar OpenCode",
-  "desktop.recovery.terminated": "La ventana de OpenCode se cerró de forma inesperada",
-  "desktop.recovery.unresponsive": "OpenCode no responde",
-  "desktop.recovery.unresponsive.detail":
-    "Puedes volver a iniciar la aplicación, abrir los registros o seguir esperando.",
-  "desktop.recovery.loadFailed.detail": "Ventana: {{window}}\nURL: {{url}}\nError: {{code}} {{description}}",
-  "desktop.recovery.terminated.detail": "Ventana: {{window}}\nMotivo: {{reason}}\nCódigo: {{code}}",
-  "desktop.recovery.unknown": "<desconocido>",
-
-  "desktop.dialog.chooseFolder": "Elegir una carpeta",
-  "desktop.dialog.chooseFile": "Elegir un archivo",
-  "desktop.dialog.saveFile": "Guardar archivo",
-  "desktop.dialog.files": "Archivos",
-
-  "desktop.picker.error.notSelected": "No se seleccionó ningún archivo en el selector",
-  "desktop.picker.error.sizeLimit": "Los adjuntos seleccionados superan el límite de {{limit}} MB",
 
   "command.category.suggested": "Sugerido",
   "command.category.view": "Ver",
@@ -508,9 +486,6 @@ export const dict = {
   "error.page.action.report": "Informar del error",
   "error.page.action.reported": "Error notificado",
   "error.page.action.exportLogs": "Exportar registros",
-  "error.page.action.checking": "Comprobando…",
-  "error.page.action.checkUpdates": "Buscar actualizaciones",
-  "error.page.action.updateTo": "Actualizar a {{version}}",
   "error.page.report.prefix": "Informa de este error al equipo de OpenCode",
   "error.page.report.discord": "en Discord",
   "error.page.version": "Versión: {{version}}",
@@ -882,11 +857,6 @@ export const dict = {
   "settings.workspaces.count.many": "{{count}} espacios de trabajo",
   "settings.workspaces.sessions.many": "{{count}} sesiones en {{project}}",
   "desktop.menu.installCli": "Instalar CLI...",
-  "desktop.cli.installed.title": "CLI instalada",
-  "desktop.cli.installed.message":
-    "La CLI se ha instalado en {{path}}.\n\nReinicia el terminal para usar el comando 'opencode2'.",
-  "desktop.cli.failed.title": "Error de instalación",
-  "desktop.cli.failed.message": "No se pudo instalar la CLI: {{error}}",
   "command.project.copyID": "Copiar ID del proyecto",
   "command.session.copyID": "Copiar ID de la sesión",
   "server.row.incompatible":
@@ -925,19 +895,6 @@ export const dict = {
   "voice.failure.microphone": "Se necesita acceso al micrófono para llamar.",
   "voice.failure.dropped": "La llamada se desconectó.",
   "voice.failure.connection": "No se pudo conectar la llamada.",
-  "desktop.microphoneUsage": "OpenCode usa tu micrófono para las llamadas de voz.",
-  "desktop.documentsFolderUsage":
-    "OpenCode usa archivos de tu carpeta Documentos para los proyectos que abres y los comandos que ejecutas en ellos.",
-  "desktop.desktopFolderUsage":
-    "OpenCode usa archivos de tu Escritorio para los proyectos que abres y los comandos que ejecutas en ellos.",
-  "desktop.downloadsFolderUsage":
-    "OpenCode usa archivos de tu carpeta Descargas para los proyectos que abres y los comandos que ejecutas en ellos.",
-  "desktop.networkVolumesUsage":
-    "OpenCode usa archivos de volúmenes de red para los proyectos que abres y los comandos que ejecutas en ellos.",
-  "desktop.removableVolumesUsage":
-    "OpenCode usa archivos de volúmenes extraíbles para los proyectos que abres y los comandos que ejecutas en ellos.",
-  "desktop.contextMenu.spellcheck": "Revisión ortográfica",
-  "desktop.contextMenu.spellcheckLanguages": "Idiomas de revisión ortográfica",
   "session.location.unavailable": "Ubicación de la sesión no disponible",
   "session.location.description": "Elige otro directorio para continuar esta sesión.",
   "session.location.choose": "Elegir directorio",
@@ -1381,19 +1338,6 @@ export const dict = {
   "sidebar.view.resetFilters": "Restablecer filtros",
   "sidebar.view.markAllRead": "Marcar todo como leído",
   "sidebar.view.noMatch": "Ninguna otra sesión coincide",
-  "settings.plugins.reload": "Recargar",
-  "settings.plugins.status.loading": "Cargando",
-  "settings.plugins.status.failed": "Fallido",
-  "settings.plugins.error.notFound": "Plugin no encontrado",
-  "settings.plugins.error.show": "Mostrar detalles",
-  "settings.plugins.error.hide": "Ocultar detalles",
-  "settings.plugins.builtin": "Integrado",
-  "settings.plugins.reserved": "No cargado. Un plugin integrado ya usa este ID.",
-  "settings.plugins.unsupported": "No disponible en este sistema.",
-  "settings.plugins.part.server": "Servidor",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Los interruptores solo desactivan la interfaz de escritorio de un plugin. Añade "-<id>" a plugins en tu opencode.json global para desactivar su parte de servidor, o "-" seguido del ID de su plugin de TUI a plugins en cli.json para desactivar su parte de TUI.',
   "settings.about.copyVersionFailed": "No se pudo copiar la versión",
   "settings.about.notices.title": "Avisos de terceros",
   "settings.about.notices.description": "OpenCode incluye el siguiente software de código abierto.",

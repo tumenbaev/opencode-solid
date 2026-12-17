@@ -44,29 +44,6 @@ export const dict = {
   "desktop.menu.reportBug": "خرابی کی اطلاع دیں",
   "desktop.menu.ariaLabel": "OpenCode مینو",
 
-  "desktop.recovery.action.relaunch": "دوبارہ چلائیں",
-  "desktop.recovery.action.exportLogs": "لاگز برآمد کریں",
-  "desktop.recovery.action.keepWaiting": "انتظار جاری رکھیں",
-  "desktop.recovery.action.quit": "بند کریں",
-  "desktop.recovery.loadFailed": "OpenCode لوڈ نہیں ہو سکا",
-  "desktop.recovery.terminated": "OpenCode ونڈو غیر متوقع طور پر بند ہو گئی",
-  "desktop.recovery.unresponsive": "OpenCode جواب نہیں دے رہا",
-  "desktop.recovery.unresponsive.detail":
-    "آپ ایپ کو دوبارہ چلا سکتے ہیں، لاگز کھول سکتے ہیں یا انتظار جاری رکھ سکتے ہیں۔",
-  "desktop.recovery.loadFailed.detail":
-    "ونڈو: \u2068{{window}}\u2069\nURL: \u2068{{url}}\u2069\nخرابی: \u2068{{code}}\u2069 \u2068{{description}}\u2069",
-  "desktop.recovery.terminated.detail":
-    "ونڈو: \u2068{{window}}\u2069\nوجہ: \u2068{{reason}}\u2069\nکوڈ: \u2068{{code}}\u2069",
-  "desktop.recovery.unknown": "<نامعلوم>",
-
-  "desktop.dialog.chooseFolder": "فولڈر منتخب کریں",
-  "desktop.dialog.chooseFile": "فائل منتخب کریں",
-  "desktop.dialog.saveFile": "فائل محفوظ کریں",
-  "desktop.dialog.files": "فائلیں",
-
-  "desktop.picker.error.notSelected": "فائل چنندہ میں کوئی فائل منتخب نہیں کی گئی",
-  "desktop.picker.error.sizeLimit": "منتخب منسلکات \u2068{{limit}}\u2069 MB کی حد سے زیادہ ہیں",
-
   "command.category.suggested": "تجویز کردہ",
   "command.category.view": "دیکھیں",
   "command.category.project": "پروجیکٹ",
@@ -272,9 +249,6 @@ export const dict = {
   "error.page.action.report": "خرابی کی اطلاع دیں",
   "error.page.action.reported": "خرابی کی اطلاع دی گئی۔",
   "error.page.action.exportLogs": "لاگز برآمد کریں۔",
-  "error.page.action.checking": "چیک کر رہا ہے…",
-  "error.page.action.checkUpdates": "اپ ڈیٹس کے لیے چیک کریں۔",
-  "error.page.action.updateTo": "\u2068{{version}}\u2069 میں اپ ڈیٹ کریں۔",
   "error.page.circular": "[سرکلر]",
   "error.page.report.prefix": "براہ کرم OpenCode ٹیم کو اس غلطی کی اطلاع دیں۔",
   "error.page.report.discord": "Discord پر",
@@ -611,11 +585,6 @@ export const dict = {
     "ہر ایک کو اپنا چیک آؤٹ ملتا ہے، اس لیے آپ کی مقامی ریپوزٹری میں کوئی مداخلت نہیں ہوتی",
   "session.summary.basedOn": "\u2068{{branch}}\u2069 پر مبنی",
   "desktop.menu.installCli": "CLI انسٹال کریں...",
-  "desktop.cli.installed.title": "CLI انسٹال ہو گیا",
-  "desktop.cli.installed.message":
-    "CLI کو \u2068{{path}}\u2069 پر انسٹال کر دیا گیا\n\n'opencode2' کمانڈ استعمال کرنے کے لیے اپنا ٹرمینل دوبارہ شروع کریں۔",
-  "desktop.cli.failed.title": "تنصیب ناکام ہو گئی",
-  "desktop.cli.failed.message": "CLI انسٹال نہیں ہو سکا: \u2068{{error}}\u2069",
   "command.project.copyID": "پروجیکٹ ID کاپی کریں",
   "command.session.copyID": "سیشن ID کاپی کریں",
   "server.row.incompatible":
@@ -654,7 +623,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "پرانے واقعات صاف کیے جا رہے ہیں",
   "toast.migration.progress.migratingSessions": "سیشنز منتقل کیے جا رہے ہیں",
   "session.new.workspace.existingLabel": "ورک ٹری",
-  "desktop.onboarding.defaultProject": "ڈیفالٹ پروجیکٹ",
 
   "home.projects.all": "تمام پروجیکٹس",
   "session.view.select": "سیشن منظر",
@@ -856,19 +824,6 @@ export const dict = {
   "voice.failure.microphone": "کال کرنے کے لیے مائیکروفون تک رسائی درکار ہے۔",
   "voice.failure.dropped": "کال منقطع ہو گئی۔",
   "voice.failure.connection": "کال منسلک نہیں ہو سکی۔",
-  "desktop.microphoneUsage": "OpenCode وائس کالز کے لیے آپ کا مائیکروفون استعمال کرتا ہے۔",
-  "desktop.documentsFolderUsage":
-    "OpenCode آپ کے Documents فولڈر میں موجود فائلیں ان پروجیکٹس کے لیے استعمال کرتا ہے جو آپ وہاں کھولتے ہیں اور ان کمانڈز کے لیے جو آپ وہاں چلاتے ہیں۔",
-  "desktop.desktopFolderUsage":
-    "OpenCode آپ کے Desktop پر موجود فائلیں ان پروجیکٹس کے لیے استعمال کرتا ہے جو آپ وہاں کھولتے ہیں اور ان کمانڈز کے لیے جو آپ وہاں چلاتے ہیں۔",
-  "desktop.downloadsFolderUsage":
-    "OpenCode آپ کے Downloads فولڈر میں موجود فائلیں ان پروجیکٹس کے لیے استعمال کرتا ہے جو آپ وہاں کھولتے ہیں اور ان کمانڈز کے لیے جو آپ وہاں چلاتے ہیں۔",
-  "desktop.networkVolumesUsage":
-    "OpenCode نیٹ ورک والیومز پر موجود فائلیں ان پروجیکٹس کے لیے استعمال کرتا ہے جو آپ وہاں کھولتے ہیں اور ان کمانڈز کے لیے جو آپ وہاں چلاتے ہیں۔",
-  "desktop.removableVolumesUsage":
-    "OpenCode قابلِ علیحدگی والیومز پر موجود فائلیں ان پروجیکٹس کے لیے استعمال کرتا ہے جو آپ وہاں کھولتے ہیں اور ان کمانڈز کے لیے جو آپ وہاں چلاتے ہیں۔",
-  "desktop.contextMenu.spellcheck": "ہجے کی جانچ",
-  "desktop.contextMenu.spellcheckLanguages": "ہجے کی جانچ کی زبانیں",
   "session.location.unavailable": "سیشن کا مقام دستیاب نہیں",
   "session.location.description": "یہ سیشن جاری رکھنے کے لیے کوئی دوسری ڈائریکٹری منتخب کریں۔",
   "session.location.choose": "ڈائریکٹری منتخب کریں",
@@ -1304,19 +1259,6 @@ export const dict = {
   "sidebar.view.resetFilters": "فلٹرز ری سیٹ کریں",
   "sidebar.view.markAllRead": "سب کو پڑھا ہوا نشان زد کریں",
   "sidebar.view.noMatch": "کوئی دوسرا سیشن مماثل نہیں",
-  "settings.plugins.reload": "دوبارہ لوڈ کریں",
-  "settings.plugins.status.loading": "لوڈ ہو رہا ہے",
-  "settings.plugins.status.failed": "ناکام",
-  "settings.plugins.error.notFound": "پلگ ان نہیں ملا",
-  "settings.plugins.error.show": "تفصیلات دکھائیں",
-  "settings.plugins.error.hide": "تفصیلات چھپائیں",
-  "settings.plugins.builtin": "بلٹ ان",
-  "settings.plugins.reserved": "لوڈ نہیں ہوا۔ ایک بلٹ ان پلگ ان پہلے ہی یہ ID استعمال کر رہا ہے۔",
-  "settings.plugins.unsupported": "اس سسٹم پر دستیاب نہیں۔",
-  "settings.plugins.part.server": "سرور",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'سوئچز صرف پلگ ان کا ڈیسک ٹاپ UI بند کرتے ہیں۔ اس کا سرور حصہ بند کرنے کے لیے اپنی عالمی opencode.json میں plugins میں "-<id>" شامل کریں، یا اس کا TUI حصہ بند کرنے کے لیے cli.json میں plugins میں "-" اور اس کے TUI پلگ ان کی ID شامل کریں۔',
   "settings.about.copyVersionFailed": "ورژن کاپی کرنے میں ناکام",
   "settings.about.notices.title": "فریق ثالث کے نوٹسز",
   "settings.about.notices.description": "OpenCode میں درج ذیل اوپن سورس سافٹ ویئر شامل ہے۔",

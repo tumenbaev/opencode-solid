@@ -44,27 +44,6 @@ export const dict = {
   "desktop.menu.reportBug": "बग रिपोर्ट करें",
   "desktop.menu.ariaLabel": "OpenCode मेन्यू",
 
-  "desktop.recovery.action.relaunch": "पुनः लॉन्च करें",
-  "desktop.recovery.action.exportLogs": "लॉग निर्यात करें",
-  "desktop.recovery.action.keepWaiting": "प्रतीक्षा जारी रखें",
-  "desktop.recovery.action.quit": "बाहर निकलें",
-  "desktop.recovery.loadFailed": "OpenCode लोड नहीं हो सका",
-  "desktop.recovery.terminated": "OpenCode विंडो अनपेक्षित रूप से बंद हो गई",
-  "desktop.recovery.unresponsive": "OpenCode प्रतिसाद नहीं दे रहा है",
-  "desktop.recovery.unresponsive.detail":
-    "आप ऐप को पुनः लॉन्च कर सकते हैं, लॉग खोल सकते हैं या प्रतीक्षा जारी रख सकते हैं।",
-  "desktop.recovery.loadFailed.detail": "विंडो: {{window}}\nURL: {{url}}\nत्रुटि: {{code}} {{description}}",
-  "desktop.recovery.terminated.detail": "विंडो: {{window}}\nकारण: {{reason}}\nकोड: {{code}}",
-  "desktop.recovery.unknown": "<अज्ञात>",
-
-  "desktop.dialog.chooseFolder": "फ़ोल्डर चुनें",
-  "desktop.dialog.chooseFile": "फ़ाइल चुनें",
-  "desktop.dialog.saveFile": "फ़ाइल सहेजें",
-  "desktop.dialog.files": "फ़ाइलें",
-
-  "desktop.picker.error.notSelected": "पिकर में फ़ाइल नहीं चुनी गई",
-  "desktop.picker.error.sizeLimit": "चुने गए अटैचमेंट {{limit}} MB की सीमा से अधिक हैं",
-
   "command.category.suggested": "सुझाए गए",
   "command.category.view": "दृश्य",
   "command.category.project": "प्रोजेक्ट",
@@ -270,9 +249,6 @@ export const dict = {
   "error.page.action.report": "त्रुटि की रिपोर्ट करें",
   "error.page.action.reported": "त्रुटि रिपोर्ट की गई",
   "error.page.action.exportLogs": "लॉग निर्यात करें",
-  "error.page.action.checking": "जाँच हो रही है…",
-  "error.page.action.checkUpdates": "अद्यतन के लिए जाँच",
-  "error.page.action.updateTo": "{{version}} पर अपडेट करें",
   "error.page.circular": "[Circular]",
   "error.page.report.prefix": "कृपया इस त्रुटि की रिपोर्ट OpenCode टीम को करें",
   "error.page.report.discord": "Discord पर",
@@ -604,11 +580,6 @@ export const dict = {
   "provider.disconnect.toast.noCredentials.description": "{{provider}} के लिए हटाने योग्य कोई क्रेडेंशियल नहीं मिला।",
   "provider.disconnect.toast.failed.description": "{{provider}} से डिस्कनेक्ट करने में विफल।",
   "desktop.menu.installCli": "CLI इंस्टॉल करें...",
-  "desktop.cli.installed.title": "CLI इंस्टॉल हो गया",
-  "desktop.cli.installed.message":
-    "CLI को {{path}} पर इंस्टॉल किया गया\n\n'opencode2' कमांड का उपयोग करने के लिए अपना टर्मिनल पुनः आरंभ करें।",
-  "desktop.cli.failed.title": "इंस्टॉलेशन विफल",
-  "desktop.cli.failed.message": "CLI इंस्टॉल नहीं हो सका: {{error}}",
   "command.project.copyID": "प्रोजेक्ट ID कॉपी करें",
   "command.session.copyID": "सेशन ID कॉपी करें",
   "server.row.incompatible":
@@ -647,7 +618,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "पुराने इवेंट साफ़ किए जा रहे हैं",
   "toast.migration.progress.migratingSessions": "सेशन माइग्रेट किए जा रहे हैं",
   "session.new.workspace.existingLabel": "वर्कट्री",
-  "desktop.onboarding.defaultProject": "डिफ़ॉल्ट प्रोजेक्ट",
 
   "home.projects.all": "सभी प्रोजेक्ट",
   "session.view.select": "सेशन दृश्य",
@@ -846,19 +816,6 @@ export const dict = {
   "voice.failure.microphone": "कॉल करने के लिए माइक्रोफ़ोन की अनुमति आवश्यक है।",
   "voice.failure.dropped": "कॉल डिस्कनेक्ट हो गई।",
   "voice.failure.connection": "कॉल कनेक्ट नहीं हो सकी।",
-  "desktop.microphoneUsage": "OpenCode वॉइस कॉल के लिए आपके माइक्रोफ़ोन का उपयोग करता है।",
-  "desktop.documentsFolderUsage":
-    "OpenCode आपके Documents फ़ोल्डर की फ़ाइलों का उपयोग वहाँ खोले गए प्रोजेक्ट और वहाँ चलाए गए कमांड के लिए करता है।",
-  "desktop.desktopFolderUsage":
-    "OpenCode आपके Desktop की फ़ाइलों का उपयोग वहाँ खोले गए प्रोजेक्ट और वहाँ चलाए गए कमांड के लिए करता है।",
-  "desktop.downloadsFolderUsage":
-    "OpenCode आपके Downloads फ़ोल्डर की फ़ाइलों का उपयोग वहाँ खोले गए प्रोजेक्ट और वहाँ चलाए गए कमांड के लिए करता है।",
-  "desktop.networkVolumesUsage":
-    "OpenCode नेटवर्क वॉल्यूम की फ़ाइलों का उपयोग वहाँ खोले गए प्रोजेक्ट और वहाँ चलाए गए कमांड के लिए करता है।",
-  "desktop.removableVolumesUsage":
-    "OpenCode रिमूवेबल वॉल्यूम की फ़ाइलों का उपयोग वहाँ खोले गए प्रोजेक्ट और वहाँ चलाए गए कमांड के लिए करता है।",
-  "desktop.contextMenu.spellcheck": "वर्तनी जाँच",
-  "desktop.contextMenu.spellcheckLanguages": "वर्तनी जाँच की भाषाएँ",
   "session.location.unavailable": "सेशन का स्थान उपलब्ध नहीं है",
   "session.location.description": "इस सेशन को जारी रखने के लिए कोई दूसरी निर्देशिका चुनें।",
   "session.location.choose": "निर्देशिका चुनें",
@@ -1294,19 +1251,6 @@ export const dict = {
   "sidebar.view.resetFilters": "फ़िल्टर रीसेट करें",
   "sidebar.view.markAllRead": "सभी को पढ़ा हुआ चिह्नित करें",
   "sidebar.view.noMatch": "कोई अन्य सेशन मेल नहीं खाता",
-  "settings.plugins.reload": "पुनः लोड करें",
-  "settings.plugins.status.loading": "लोड हो रहा है",
-  "settings.plugins.status.failed": "विफल",
-  "settings.plugins.error.notFound": "प्लग-इन नहीं मिला",
-  "settings.plugins.error.show": "विवरण दिखाएँ",
-  "settings.plugins.error.hide": "विवरण छिपाएँ",
-  "settings.plugins.builtin": "अंतर्निहित",
-  "settings.plugins.reserved": "लोड नहीं हुआ। एक अंतर्निहित प्लग-इन पहले से ही इस ID का उपयोग करता है।",
-  "settings.plugins.unsupported": "इस सिस्टम पर उपलब्ध नहीं है।",
-  "settings.plugins.part.server": "सर्वर",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'स्विच केवल प्लग-इन का डेस्कटॉप UI बंद करते हैं। इसका सर्वर भाग बंद करने के लिए अपनी ग्लोबल opencode.json में plugins में "-<id>" जोड़ें, या इसका TUI भाग बंद करने के लिए cli.json में plugins में "-" और इसके TUI प्लग-इन की ID जोड़ें।',
   "settings.about.copyVersionFailed": "संस्करण कॉपी करने में विफल",
   "settings.about.notices.title": "तृतीय-पक्ष सूचनाएँ",
   "settings.about.notices.description": "OpenCode में निम्नलिखित ओपन-सोर्स सॉफ़्टवेयर शामिल है।",

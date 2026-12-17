@@ -194,7 +194,6 @@ export const dict = {
   "toast.migration.progress.clearingOldEvents": "Suppression des anciens événements",
   "toast.migration.progress.migratingSessions": "Migration des sessions",
   "session.new.workspace.existingLabel": "Arbre de travail",
-  "desktop.onboarding.defaultProject": "Projet par défaut",
   "dialog.server.menu.hide": "Masquer de la liste des projets",
   "dialog.server.menu.show": "Afficher dans la liste des projets",
   "session.queue.count.one": "{{count}} en attente",
@@ -260,27 +259,6 @@ export const dict = {
   "desktop.menu.shareFeedback": "Envoyer des commentaires",
   "desktop.menu.reportBug": "Signaler un bogue",
   "desktop.menu.ariaLabel": "Menu OpenCode",
-
-  "desktop.recovery.action.relaunch": "Relancer",
-  "desktop.recovery.action.exportLogs": "Exporter les journaux",
-  "desktop.recovery.action.keepWaiting": "Continuer d'attendre",
-  "desktop.recovery.action.quit": "Quitter",
-  "desktop.recovery.loadFailed": "Échec du chargement d'OpenCode",
-  "desktop.recovery.terminated": "La fenêtre OpenCode s'est arrêtée de manière inattendue",
-  "desktop.recovery.unresponsive": "OpenCode ne répond pas",
-  "desktop.recovery.unresponsive.detail":
-    "Vous pouvez relancer l'application, ouvrir les journaux ou continuer d'attendre.",
-  "desktop.recovery.loadFailed.detail": "Fenêtre : {{window}}\nURL : {{url}}\nErreur : {{code}} {{description}}",
-  "desktop.recovery.terminated.detail": "Fenêtre : {{window}}\nMotif : {{reason}}\nCode : {{code}}",
-  "desktop.recovery.unknown": "<inconnu>",
-
-  "desktop.dialog.chooseFolder": "Sélectionner un dossier",
-  "desktop.dialog.chooseFile": "Sélectionner un fichier",
-  "desktop.dialog.saveFile": "Enregistrer le fichier",
-  "desktop.dialog.files": "Fichiers",
-
-  "desktop.picker.error.notSelected": "Aucun fichier n'a été sélectionné dans le sélecteur",
-  "desktop.picker.error.sizeLimit": "Les pièces jointes sélectionnées dépassent la limite de {{limit}} Mo",
 
   "command.category.suggested": "Suggéré",
   "command.category.view": "Affichage",
@@ -484,9 +462,6 @@ export const dict = {
   "error.page.action.report": "Signaler l'erreur",
   "error.page.action.reported": "Erreur signalée",
   "error.page.action.exportLogs": "Exporter les journaux",
-  "error.page.action.checking": "Vérification…",
-  "error.page.action.checkUpdates": "Vérifier les mises à jour",
-  "error.page.action.updateTo": "Mettre à jour vers {{version}}",
   "error.page.report.prefix": "Veuillez signaler cette erreur à l'équipe OpenCode",
   "error.page.report.discord": "sur Discord",
   "error.page.version": "Version : {{version}}",
@@ -836,11 +811,6 @@ export const dict = {
   "settings.workspaces.count.many": "{{count}} espaces de travail",
   "settings.workspaces.sessions.many": "{{count}} sessions dans {{project}}",
   "desktop.menu.installCli": "Installer la CLI...",
-  "desktop.cli.installed.title": "CLI installée",
-  "desktop.cli.installed.message":
-    "La CLI a été installée dans {{path}}.\n\nRedémarrez votre terminal pour utiliser la commande 'opencode2'.",
-  "desktop.cli.failed.title": "Échec de l'installation",
-  "desktop.cli.failed.message": "Échec de l'installation de la CLI : {{error}}",
   "command.project.copyID": "Copier l'ID du projet",
   "command.session.copyID": "Copier l'ID de la session",
   "server.row.incompatible":
@@ -879,19 +849,6 @@ export const dict = {
   "voice.failure.microphone": "L’accès au microphone est nécessaire pour appeler.",
   "voice.failure.dropped": "L’appel a été interrompu.",
   "voice.failure.connection": "Impossible de connecter l’appel.",
-  "desktop.microphoneUsage": "OpenCode utilise votre microphone pour les appels vocaux.",
-  "desktop.documentsFolderUsage":
-    "OpenCode utilise les fichiers de votre dossier Documents pour les projets que vous y ouvrez et les commandes que vous y exécutez.",
-  "desktop.desktopFolderUsage":
-    "OpenCode utilise les fichiers de votre Bureau pour les projets que vous y ouvrez et les commandes que vous y exécutez.",
-  "desktop.downloadsFolderUsage":
-    "OpenCode utilise les fichiers de votre dossier Téléchargements pour les projets que vous y ouvrez et les commandes que vous y exécutez.",
-  "desktop.networkVolumesUsage":
-    "OpenCode utilise les fichiers des volumes réseau pour les projets que vous y ouvrez et les commandes que vous y exécutez.",
-  "desktop.removableVolumesUsage":
-    "OpenCode utilise les fichiers des volumes amovibles pour les projets que vous y ouvrez et les commandes que vous y exécutez.",
-  "desktop.contextMenu.spellcheck": "Vérification orthographique",
-  "desktop.contextMenu.spellcheckLanguages": "Langues de vérification orthographique",
   "session.location.unavailable": "Emplacement de la session indisponible",
   "session.location.description": "Choisissez un autre répertoire pour poursuivre cette session.",
   "session.location.choose": "Choisir un répertoire",
@@ -1348,19 +1305,6 @@ export const dict = {
   "sidebar.view.resetFilters": "Réinitialiser les filtres",
   "sidebar.view.markAllRead": "Tout marquer comme lu",
   "sidebar.view.noMatch": "Aucune autre session ne correspond",
-  "settings.plugins.reload": "Recharger",
-  "settings.plugins.status.loading": "Chargement",
-  "settings.plugins.status.failed": "Échec",
-  "settings.plugins.error.notFound": "Plugin introuvable",
-  "settings.plugins.error.show": "Afficher les détails",
-  "settings.plugins.error.hide": "Masquer les détails",
-  "settings.plugins.builtin": "Intégré",
-  "settings.plugins.reserved": "Non chargé. Un plugin intégré utilise déjà cet ID.",
-  "settings.plugins.unsupported": "Non disponible sur ce système.",
-  "settings.plugins.part.server": "Serveur",
-  "settings.plugins.part.tui": "TUI",
-  "settings.plugins.parts.note":
-    'Les interrupteurs désactivent uniquement l’interface de bureau d’un plugin. Ajoutez "-<id>" à plugins dans votre opencode.json global pour désactiver sa partie serveur, ou "-" suivi de l’ID de son plugin TUI à plugins dans cli.json pour désactiver sa partie TUI.',
   "settings.about.copyVersionFailed": "Échec de la copie de la version",
   "settings.about.notices.title": "Mentions tierces",
   "settings.about.notices.description": "OpenCode inclut les logiciels open source suivants.",
