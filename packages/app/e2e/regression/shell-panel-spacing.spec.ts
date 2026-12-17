@@ -172,9 +172,17 @@ for (const direction of ["ltr", "rtl"] as const) {
 
           return bounds && { x: bounds.x, width: bounds.width }
         })
-        .toEqual(
-          screen.name === "session" || screen.name === "new-session" ? { x: 0, width: 390 } : { x: 2, width: 386 },
-        )
+        .toEqual(screen.name === "settings" ? { x: 2, width: 386 } : { x: 0, width: 390 })
+
+      if (screen.name === "home") {
+        const cdp = await page.context().newCDPSession(page)
+        const button = panel.getByRole("button", { name: "New session", exact: true })
+        for (const bottom of [0, 34]) {
+          await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { bottom } })
+          await expect.poll(() => panel.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(844)
+          await expect.poll(() => button.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(844 - bottom)
+        }
+      }
 
       // The existing desktop gutter must return at the responsive breakpoint.
       await page.setViewportSize({ width: 768, height: 900 })

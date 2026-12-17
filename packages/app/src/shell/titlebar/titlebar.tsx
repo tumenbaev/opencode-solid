@@ -3,6 +3,7 @@ import { Portal } from "solid-js/web"
 import { useLocation, useNavigate } from "@solidjs/router"
 import { uuid } from "@opencode/util/uuid"
 import { Icon } from "@opencode/ui/icon"
+import { Logo } from "@opencode/ui/logo"
 import { useDialog } from "@opencode/ui/context/dialog"
 
 import { useLayout } from "@/shell/state/layout"
@@ -449,8 +450,8 @@ export function Titlebar(props: { sidebarMount?: HTMLElement }) {
           <SidebarToggle />
         </Show>
         <Show when={mobileHome()}>
-          <h1 class="flex-1 px-2 text-[14px] font-medium leading-[var(--line-height-base)]">
-            {language.t("sidebar.sessions")}
+          <h1 class="min-w-0 flex-1 px-2" aria-label={language.t("sidebar.sessions")}>
+            <Logo class="w-[156px] max-w-full opacity-40 [--icon-strong-base:var(--icon-base)]" />
           </h1>
         </Show>
         <Show when={showDrawer()}>

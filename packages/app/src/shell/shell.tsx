@@ -299,6 +299,7 @@ function MainShell(props: ParentProps) {
     <div
       class="relative bg-v2-background-bg-deep flex-1 min-h-0 min-w-0 flex flex-col max-md:pl-[env(safe-area-inset-left,0px)] max-md:pr-[env(safe-area-inset-right,0px)] select-none [&_input]:select-text [&_textarea]:select-text [&_[contenteditable]]:select-text"
       data-mobile-session={mobileSession()}
+      data-mobile-home={navigation.surface() === "home" ? "" : undefined}
       style={{
         // Mobile panels only need clearance for their outer border.
         "--shell-inline-inset": mobile() ? "1px" : "8px",

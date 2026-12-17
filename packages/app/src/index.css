@@ -248,15 +248,30 @@
   max-height: calc(100dvh + env(safe-area-inset-top, 0px));
 }
 
-/* The web root reserves a pixel around raised panels. Mobile sessions run to the edges instead. */
-#root.p-px > [data-mobile-session] {
+/* The web root reserves a pixel around raised panels. Mobile Home and sessions run to the edges instead. */
+#root.p-px > :is([data-mobile-home], [data-mobile-session]) {
   margin-inline: -1px;
   margin-bottom: -1px;
 }
 
-[data-mobile-session] main {
+:is([data-mobile-home], [data-mobile-session]) main {
   --shell-inline-inset: 0px;
   --shell-bottom-inset: 0px;
+}
+
+/* Keep the home indicator clearance inside the panel so its background reaches the bottom edge. */
+[data-mobile-home] main {
+  --shell-safe-area-bottom: 0px;
+}
+
+[data-mobile-home] [data-slot="home-panel"] {
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: none;
+}
+
+[data-mobile-session] main {
   background: var(--v2-background-bg-base);
 }
 
