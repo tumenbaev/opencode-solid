@@ -1964,7 +1964,7 @@ test("keeps the review state a session stored before plugins", async ({ page }) 
   await expect(trigger("gamma.ts")).toBeVisible()
 })
 
-test("desktop review waits for the session's stored mode before it loads changes", async ({ page }) => {
+test("review restores the session's stored mode before it loads changes", async ({ page }) => {
   const directory = "C:/OpenCode/ReviewDesktop"
   const id = "ses_review_desktop"
   const title = "Desktop review"
@@ -1984,20 +1984,11 @@ test("desktop review waits for the session's stored mode before it loads changes
     if (url.pathname.endsWith("/vcs/diff") && url.searchParams.get("mode") === "working") working.push(request.url())
   })
 
-  const desktop = (hold?: string) =>
-    `/e2e/utils/settings-wsl.html?${new URLSearchParams({
-      server: SERVER,
-      mode: "stopped",
-      storage: "async",
-      path: `/server/${base64Encode("sidecar")}/session/${id}`,
-      ...(hold && { hold }),
-    })}`
-
   const mode = (name: string) => page.getByRole("button", { name, exact: true })
   const file = page.locator('[data-slot="session-review-v2-file-name"]')
   const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
 
-  await page.goto(desktop())
+  await page.goto(`/server/${base64Encode(SERVER)}/session/${id}`)
   await expectSessionTitle(page, title)
   await toggle.click()
   await openReviewLauncher(page.locator("#review-panel"))
@@ -2014,14 +2005,11 @@ test("desktop review waits for the session's stored mode before it loads changes
     )
     .toBe(true)
 
-  // The reopened window's review mounts before its session store has loaded.
+  // A reload restores the chosen mode without requesting working-tree changes.
   working.length = 0
-  await page.goto(desktop("plugin.review.session"))
+  await page.reload()
   await expectSessionTitle(page, title)
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await expect(page.locator("#review-panel").getByText("Loading changes…", { exact: true })).toBeVisible()
-  await expect(mode("Git changes")).toHaveCount(0)
-  await page.getByRole("button", { name: "Load held storage" }).click()
   await expect(mode("Branch changes")).toBeVisible()
   await expect(file).toHaveText("beta.ts")
   expect(working).toEqual([])

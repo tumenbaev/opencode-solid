@@ -10,8 +10,6 @@ export const keybindRenames = {
   // Home's session search focus now follows Find; a custom binding of it keeps searching sessions.
   "home.sessions.search.focus": "sessions.search",
   "app.checkForUpdates": "updater.check",
-  "server.pair": "pairing.open",
-  "server.ssh.add": "ssh.add",
   "debugBar.toggle": "debug.toggle",
   "session.btw": "btw.ask",
   // The details plugin's earlier id, then the command before plugins.

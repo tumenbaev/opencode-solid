@@ -7,7 +7,6 @@
   "license": "MIT",
   "exports": {
     "./renderer": "./src/renderer.ts",
-    "./main": "./src/main.ts",
     "./terminal": "./src/terminal/index.ts"
   },
   "scripts": {

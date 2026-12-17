@@ -151,7 +151,8 @@ test("choosing Customize replaces Home with Settings in desktop side tabs", asyn
   await page.getByRole("option", { name: "Customize", exact: true }).click()
   await expect(sidebar.getByRole("button", { name: "Home", exact: true })).toHaveCount(0)
   await main.getByRole("button", { name: "Back to app", exact: true }).click()
-  await expect(main.getByRole("button", { name: "New session", exact: true })).toBeVisible()
+  const recent = main.getByLabel("Recent sessions", { exact: true })
+  await expect(recent.getByRole("button", { name: "New session", exact: true })).toBeVisible()
   await expect(sidebar.getByRole("button", { name: "View options", exact: true })).toBeVisible()
   await sidebar.getByRole("button", { name: "Settings", exact: true }).click()
   await expect(page.getByTestId("settings-screen")).toBeVisible()
@@ -591,7 +592,7 @@ test("selecting a Home project lists its worktrees once, however often the proje
   expect(lists).toEqual(["proj_alpha", "proj_beta"])
 })
 
-test("Home keeps a restored remote selection while the desktop server list loads", async ({ page }) => {
+test("Home restores a remote project selection", async ({ page }) => {
   const local = session({ id: "ses_home_local", directory: "/repo", title: "Local session" })
   const remote = session({ id: "ses_home_remote", directory: "/remote/project", title: "Remote session" })
   const selection = { server: REMOTE_SERVER, directory: "/remote/project" }
@@ -617,15 +618,7 @@ test("Home keeps a restored remote selection while the desktop server list loads
     usedProjects: { [REMOTE_SERVER]: ["proj_remote"] },
     storage: { "opencode.global.dat:layout": { home: { selection } } },
   })
-  // Desktop storage is asynchronous; the stored servers load after the layout here.
-  await page.goto(
-    `/e2e/utils/settings-wsl.html?${new URLSearchParams({ server: SERVER, mode: "stopped", storage: "async", hold: "^server$", path: "/" })}`,
-  )
-
-  // Until then Home shows this computer's sessions, not filtered by the remote server's directory.
-  await expect(row(page, local.title)).toBeVisible()
-  await page.getByRole("button", { name: "Load held storage", exact: true }).click()
-
+  await page.goto("/")
   await expect(row(page, remote.title)).toBeVisible()
   await expect(
     page.locator('[data-component="home-project-row"]').filter({ hasText: "remote-project" }),
