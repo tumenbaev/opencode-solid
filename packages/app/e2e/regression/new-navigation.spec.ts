@@ -60,6 +60,22 @@ test("desktop defaults to the Sessions sidebar without a layout selector", async
   await expect(settings.locator('[data-action="settings-navigation-tab-position"]')).toHaveCount(0)
 })
 
+test("discarding the last draft keeps the Sessions sidebar usable", async ({ page }) => {
+  await mockWorkspace(page, { name: "NavDraft", sessions: [a, b, c] })
+  await page.goto("/")
+  const list = page.locator('[data-component="navigation-list"]')
+  await list.getByRole("button", { name: "New session", exact: true }).click()
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable()
+  await editor.pressSequentially("Draft")
+  const draft = list.locator("[data-draft]")
+  await expect(draft.getByText("Draft", { exact: true })).toBeVisible()
+  await draft.hover()
+  await draft.getByRole("button", { name: "Discard draft" }).click()
+  await expect(draft).toHaveCount(0)
+  await expect(list.locator("[data-row][data-selected]")).toContainText(c.title)
+})
+
 test("the mobile Sessions drawer opens a session that is not an open tab and closes", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 })
   await mockWorkspace(page, {

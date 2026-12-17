@@ -11,6 +11,7 @@ import {
   Switch,
   type JSX,
 } from "solid-js"
+import { Key } from "@solid-primitives/keyed"
 import { ActivityRing } from "@opencode/ui/activity-ring"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Button } from "@opencode/ui/button"
@@ -128,8 +129,6 @@ export function NavigationList(props: NavigationListProps) {
 
     return map
   })
-
-  const sections = createMemo(() => new Map(props.view.sections.map((section) => [section.id, section])))
 
   const shelf = () => props.view.sections.find((section) => section.kind === "working")
 
@@ -350,23 +349,18 @@ export function NavigationList(props: NavigationListProps) {
               </div>
             </Match>
           </Switch>
-          {/* Keyed by id so a new view doesn't remount sections and their rows. */}
-          <For each={props.view.sections.flatMap((section) => (section.kind === "working" ? [] : [section.id]))}>
-            {(id) => (
-              <Show when={sections().get(id)}>
-                {(section) => (
-                  <SectionView
-                    ctx={ctx}
-                    section={section()}
-                    rows={rows()}
-                    groupActions={props}
-                    onToggle={() => props.onToggleSection(id)}
-                    onMore={() => props.onShowMore(id)}
-                  />
-                )}
-              </Show>
+          {/* Keep each section and row's data until it unmounts, even if the next view already dropped its key. */}
+          <Key each={props.view.sections.filter((section) => section.kind !== "working")} by="id">
+            {(section) => (
+              <SectionView
+                ctx={ctx}
+                section={section()}
+                groupActions={props}
+                onToggle={() => props.onToggleSection(section().id)}
+                onMore={() => props.onShowMore(section().id)}
+              />
             )}
-          </For>
+          </Key>
         </div>
       </div>
       <Show when={shelf()}>
@@ -377,7 +371,6 @@ export function NavigationList(props: NavigationListProps) {
               <SectionView
                 ctx={ctx}
                 section={section()}
-                rows={rows()}
                 groupActions={props}
                 onToggle={() => props.onToggleSection(section().id)}
                 onMore={() => props.onShowMore(section().id)}
@@ -393,7 +386,6 @@ export function NavigationList(props: NavigationListProps) {
 function SectionView(props: {
   ctx: NavigationRowContext
   section: Section
-  rows: Map<RowKey, Row>
   groupActions: NavigationGroupActions
   onToggle: () => void
   onMore: () => void
@@ -551,10 +543,10 @@ function SectionView(props: {
           }
           class="flex w-full min-w-0 flex-col"
         >
-          <For each={props.section.rows.map((row) => row.key)}>
-            {(key) => (
+          <Key each={props.section.rows} by="key">
+            {(item) => (
               <Switch>
-                <Match when={sessionRow(props.rows.get(key))}>
+                <Match when={sessionRow(item())}>
                   {(row) => (
                     <>
                       <NavigationSessionRow ctx={props.ctx} row={row()} section={props.section} />
@@ -564,12 +556,10 @@ function SectionView(props: {
                     </>
                   )}
                 </Match>
-                <Match when={draftRow(props.rows.get(key))}>
-                  {(row) => <NavigationDraftRow ctx={props.ctx} row={row()} />}
-                </Match>
+                <Match when={draftRow(item())}>{(row) => <NavigationDraftRow ctx={props.ctx} row={row()} />}</Match>
               </Switch>
             )}
-          </For>
+          </Key>
         </div>
       </Show>
       <Show when={props.section.more > 0 && !props.section.collapsed}>
@@ -586,9 +576,9 @@ function SectionView(props: {
   )
 }
 
-const sessionRow = (row: Row | undefined) => (row?.kind === "session" ? row : undefined)
+const sessionRow = (row: Row) => (row.kind === "session" ? row : undefined)
 
-const draftRow = (row: Row | undefined) => (row?.kind === "draft" ? row : undefined)
+const draftRow = (row: Row) => (row.kind === "draft" ? row : undefined)
 
 type HeadingKey =
   | "navigation.section.pinned"
