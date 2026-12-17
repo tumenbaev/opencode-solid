@@ -506,7 +506,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "Połączono ze zmiennymi środowiskowymi",
 
   "dialog.server.add.passwordPlaceholder": "hasło",
-  "session.question.progress": "{{current}} z {{total}} pytań",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "Eksplorator plików",
   "session.header.reveal.finder": "Pokaż w Finderze",
@@ -1190,7 +1189,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "Podagenci",
   "session.activity.section.shells": "Powłoki",
-  "session.question.title": "Pytanie",
   "session.elicitation.selectPlaceholder": "Wybierz opcję",
   "session.websearch.unavailable": "Ten dostawca wyszukiwania nie jest już dostępny. Wybierz innego.",
   "session.new.project.trigger.tooltip": "Wybierz projekt",

@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "שאלות שנענו: {{count}}",
   "ui.question.answer.none": "(אין תשובה)",
   "ui.question.review.notAnswered": "(ללא תשובה)",
-  "ui.question.multiHint": "בחר את כל התשובות המתאימות",
   "ui.question.custom.placeholder": "הקלד את תשובתך…",
   "ui.sessionTurn.diffs.changed.two": "{{count}} קבצים השתנו",
   "ui.messagePart.context.read.two": "{{count}} קריאות",
@@ -436,7 +435,4 @@ export const dict = {
   "ui.sources.openFailed": "לא ניתן לפתוח את הדף",
   "ui.sessionTimeline.notice.variantSwitched": "הגרסה הוחלפה ל-{{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "הגרסה הוחלפה לברירת המחדל",
-  "ui.question.singleHint": "בחר תשובה אחת",
-  "ui.question.classic.multiHint": "בחר את כל התשובות המתאימות",
-  "ui.question.custom.answerPlaceholder": "הקלד תשובה משלך…",
 }

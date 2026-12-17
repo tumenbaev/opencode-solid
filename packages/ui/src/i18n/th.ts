@@ -201,7 +201,6 @@ export const dict = {
   "ui.question.subtitle.answered": "ตอบแล้ว {{count}} ข้อ",
   "ui.question.answer.none": "(ไม่มีคำตอบ)",
   "ui.question.review.notAnswered": "(ไม่ได้ตอบ)",
-  "ui.question.multiHint": "เลือกคำตอบที่เกี่ยวข้องทั้งหมด",
   "ui.question.custom.placeholder": "พิมพ์คำตอบของคุณ…",
 
   "ui.fileSearch.placeholder": "ค้นหา",
@@ -421,7 +420,4 @@ export const dict = {
   "ui.sources.openFailed": "เปิดหน้าไม่ได้",
   "ui.sessionTimeline.notice.variantSwitched": "เปลี่ยนรูปแบบเป็น {{variant}} แล้ว",
   "ui.sessionTimeline.notice.variantDefault": "เปลี่ยนรูปแบบเป็นค่าเริ่มต้นแล้ว",
-  "ui.question.singleHint": "เลือกหนึ่งคำตอบ",
-  "ui.question.classic.multiHint": "เลือกคำตอบที่เกี่ยวข้องทั้งหมด",
-  "ui.question.custom.answerPlaceholder": "พิมพ์คำตอบของคุณเอง…",
 }

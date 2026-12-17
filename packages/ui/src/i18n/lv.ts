@@ -196,7 +196,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} atbildēts",
   "ui.question.answer.none": "(nav atbildes)",
   "ui.question.review.notAnswered": "(nav atbildēts)",
-  "ui.question.multiHint": "Izvēlies visas atbilstošās atbildes",
   "ui.question.custom.placeholder": "Ieraksti savu atbildi…",
   "ui.tool.loadedFile": "Ielādēts {{path}}",
   "ui.tool.loadedSkill": "Ielādēta prasme {{name}}",
@@ -435,7 +434,4 @@ export const dict = {
   "ui.sources.openFailed": "Neizdevās atvērt lapu",
   "ui.sessionTimeline.notice.variantSwitched": "Variants pārslēgts uz {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Variants pārslēgts uz noklusējumu",
-  "ui.question.singleHint": "Izvēlieties vienu atbildi",
-  "ui.question.classic.multiHint": "Izvēlieties visas atbilstošās atbildes",
-  "ui.question.custom.answerPlaceholder": "Ierakstiet savu atbildi…",
 }

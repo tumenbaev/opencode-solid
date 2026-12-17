@@ -18,8 +18,6 @@ export type WorkspaceLastUsed = Settings["workspaces"]["lastUsed"][string]
 
 export type FollowUpBehavior = Settings["general"]["followUpBehavior"]
 
-export type QuestionSubmitKey = Settings["general"]["questionSubmitKey"]
-
 export type BackgroundActivity = Settings["general"]["backgroundActivity"]
 
 export type TimelineWidth = Settings["general"]["timelineWidth"]
@@ -132,8 +130,6 @@ const generalSchema = Persistence.struct({
   timelineWidth: Schema.Literals(["focused", "comfortable", "wide"]),
   foldUserMessages: Schema.Boolean,
   wrapCodeBlocks: Schema.Boolean,
-  // The question dock that answers from the composer. Only local and dev builds offer it, on by default there.
-  questionComposer: Persistence.optional(Schema.Boolean),
   // Media a reply names in inline code shows in the timeline.
   transcriptMedia: Persistence.optional(Schema.Boolean),
   // The model preset menu in the composer, and how it shows the provider behind each preset. Off until it ships.
@@ -151,9 +147,6 @@ const generalSchema = Persistence.struct({
   // Owned by the review plugin, which copies it out once; kept so settings rewrites cannot drop it first.
   mobileDiffWrap: Persistence.optional(Schema.Boolean),
   followUpBehavior: Schema.Literals(["queue", "steer"]),
-  // The key that moves a question dock on, or submits it on the last question. The other Enter selects an answer or
-  // starts a new line in the custom answer.
-  questionSubmitKey: Schema.Literals(["enter", "mod+enter"]),
 })
 
 const appearanceSchema = Persistence.struct({
@@ -328,7 +321,6 @@ export const defaultSettings: Settings = {
     mobileTitlebarPosition: "top",
     immersiveReading: true,
     followUpBehavior: "steer",
-    questionSubmitKey: "enter",
   },
   appearance: { fontSize: 14, mono: "", sans: "", terminal: "", reduceMotion: "system" },
   keybinds: {},
@@ -462,10 +454,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setModelPresets(value: ModelPresetStyle) {
           setStore("general", "modelPresets", value)
         },
-        questionComposer: withFallback(() => store.general?.questionComposer, true),
-        setQuestionComposer(value: boolean) {
-          setStore("general", "questionComposer", value)
-        },
         mobileTitlebarPosition: withFallback(
           () => store.general?.mobileTitlebarPosition,
           defaultSettings.general.mobileTitlebarPosition,
@@ -480,13 +468,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         followUpBehavior: withFallback(() => store.general?.followUpBehavior, defaultSettings.general.followUpBehavior),
         setFollowUpBehavior(value: FollowUpBehavior) {
           setStore("general", "followUpBehavior", value)
-        },
-        questionSubmitKey: withFallback(
-          () => store.general?.questionSubmitKey,
-          defaultSettings.general.questionSubmitKey,
-        ),
-        setQuestionSubmitKey(value: QuestionSubmitKey) {
-          setStore("general", "questionSubmitKey", value)
         },
       },
       visibility: {

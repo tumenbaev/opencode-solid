@@ -218,7 +218,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} yanıtlandı",
   "ui.question.answer.none": "(yanıt yok)",
   "ui.question.review.notAnswered": "(yanıtlanmadı)",
-  "ui.question.multiHint": "Uygun olan tüm yanıtları seçin",
   "ui.question.custom.placeholder": "Yanıtınızı yazın…",
 
   "ui.fileSearch.placeholder": "Bul",
@@ -426,7 +425,4 @@ export const dict = {
   "ui.sources.openFailed": "Sayfa açılamadı",
   "ui.sessionTimeline.notice.variantSwitched": "Varyant {{variant}} olarak değiştirildi",
   "ui.sessionTimeline.notice.variantDefault": "Varyant Varsayılan olarak değiştirildi",
-  "ui.question.singleHint": "Bir yanıt seçin",
-  "ui.question.classic.multiHint": "Uygun olan tüm yanıtları seçin",
-  "ui.question.custom.answerPlaceholder": "Kendi yanıtınızı yazın…",
 } satisfies Partial<Record<Keys, string>>

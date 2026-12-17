@@ -239,7 +239,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} risposte",
   "ui.question.answer.none": "(nessuna risposta)",
   "ui.question.review.notAnswered": "(senza risposta)",
-  "ui.question.multiHint": "Seleziona tutte le risposte pertinenti",
   "ui.question.custom.placeholder": "Digita la tua risposta…",
 
   "ui.messagePart.context.match.one": "(corrispondenza {{count}})",
@@ -418,9 +417,6 @@ export const dict = {
   "ui.sources.openFailed": "Impossibile aprire la pagina",
   "ui.sessionTimeline.notice.variantSwitched": "Variante cambiata in {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Variante cambiata in Predefinita",
-  "ui.question.singleHint": "Seleziona una risposta",
-  "ui.question.classic.multiHint": "Seleziona tutte le risposte pertinenti",
-  "ui.question.custom.answerPlaceholder": "Scrivi la tua risposta…",
   "ui.messagePart.context.matchCount.many": "{{count}} corrispondenze",
   "ui.timeline.activity.files.many": "{{count}} file",
   "ui.timeline.activity.reads.many": "{{count}} letture",

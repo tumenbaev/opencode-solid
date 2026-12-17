@@ -510,7 +510,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "متصل من متغيرات البيئة الخاصة بك",
 
   "dialog.server.add.passwordPlaceholder": "كلمة المرور",
-  "session.question.progress": "{{current}} من {{total}} أسئلة",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "مستكشف الملفات",
   "session.header.reveal.finder": "إظهار في Finder",
@@ -1198,7 +1197,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "الوكلاء الفرعيون",
   "session.activity.section.shells": "عمليات shell",
-  "session.question.title": "سؤال",
   "session.elicitation.selectPlaceholder": "حدد خيارًا",
   "session.websearch.unavailable": "لم يعد موفر البحث هذا متاحًا. اختر موفرًا آخر.",
   "session.new.project.trigger.tooltip": "اختيار مشروع",

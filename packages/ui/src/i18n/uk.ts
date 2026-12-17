@@ -239,7 +239,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} відповідей",
   "ui.question.answer.none": "(немає відповіді)",
   "ui.question.review.notAnswered": "(не відповіли)",
-  "ui.question.multiHint": "Виберіть усі відповідні варіанти",
   "ui.question.custom.placeholder": "Введіть свою відповідь…",
   "ui.messagePart.context.match.one": "({{count}} збіг)",
   "ui.messagePart.context.match.other": "({{count}} збігу)",
@@ -494,7 +493,4 @@ export const dict = {
   "ui.sources.openFailed": "Не вдалося відкрити сторінку",
   "ui.sessionTimeline.notice.variantSwitched": "Варіант змінено на {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Варіант змінено на типовий",
-  "ui.question.singleHint": "Виберіть одну відповідь",
-  "ui.question.classic.multiHint": "Виберіть усі відповідні варіанти",
-  "ui.question.custom.answerPlaceholder": "Введіть власну відповідь…",
 }

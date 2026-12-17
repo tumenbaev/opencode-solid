@@ -204,7 +204,6 @@ export const dict = {
   "ui.question.subtitle.answered": "Liczba odpowiedzi: {{count}}",
   "ui.question.answer.none": "(brak odpowiedzi)",
   "ui.question.review.notAnswered": "(bez odpowiedzi)",
-  "ui.question.multiHint": "Zaznacz wszystkie pasujące",
   "ui.question.custom.placeholder": "Wpisz swoją odpowiedź…",
 
   "ui.fileSearch.placeholder": "Szukaj",
@@ -490,7 +489,4 @@ export const dict = {
   "ui.sources.openFailed": "Nie udało się otworzyć strony",
   "ui.sessionTimeline.notice.variantSwitched": "Przełączono wariant na {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Przełączono wariant na domyślny",
-  "ui.question.singleHint": "Wybierz jedną odpowiedź",
-  "ui.question.classic.multiHint": "Wybierz wszystkie pasujące odpowiedzi",
-  "ui.question.custom.answerPlaceholder": "Wpisz własną odpowiedź…",
 }

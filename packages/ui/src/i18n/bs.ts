@@ -204,7 +204,6 @@ export const dict = {
   "ui.question.subtitle.answered": "Odgovoreno: {{count}}",
   "ui.question.answer.none": "(nema odgovora)",
   "ui.question.review.notAnswered": "(nije odgovoreno)",
-  "ui.question.multiHint": "Odaberi sve primjenjive odgovore",
   "ui.question.custom.placeholder": "Unesi svoj odgovor…",
 
   "ui.fileSearch.placeholder": "Pronađi",
@@ -459,7 +458,4 @@ export const dict = {
   "ui.sources.openFailed": "Otvaranje stranice nije uspjelo",
   "ui.sessionTimeline.notice.variantSwitched": "Varijanta promijenjena u {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Varijanta promijenjena u zadanu",
-  "ui.question.singleHint": "Odaberite jedan odgovor",
-  "ui.question.classic.multiHint": "Odaberite sve primjenjive odgovore",
-  "ui.question.custom.answerPlaceholder": "Unesite svoj odgovor…",
 } satisfies Partial<Record<Keys, string>>

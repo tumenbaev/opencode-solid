@@ -359,7 +359,6 @@ export const dict = {
   "session.messages.loading": "Memuat pesan…",
   "session.messages.jumpToLatest": "Lompat ke pesan terbaru",
 
-  "session.question.progress": "{{current}} dari {{total}} pertanyaan",
   "session.question.minimize": "Minimalkan pertanyaan",
   "session.question.restore": "Pulihkan pertanyaan",
 
@@ -1205,7 +1204,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "Subagen",
   "session.activity.section.shells": "Shell",
-  "session.question.title": "Pertanyaan",
   "session.elicitation.selectPlaceholder": "Pilih opsi",
   "session.websearch.unavailable": "Penyedia pencarian tersebut tidak lagi tersedia. Pilih yang lain.",
   "session.new.project.trigger.tooltip": "Pilih proyek",

@@ -212,7 +212,6 @@ export const dict = {
   "ui.question.subtitle.answered": "تمت الإجابة عن {{count}}",
   "ui.question.answer.none": "(لا توجد إجابة)",
   "ui.question.review.notAnswered": "(لم تتم الإجابة)",
-  "ui.question.multiHint": "حدد كل ما ينطبق",
   "ui.question.custom.placeholder": "اكتب إجابتك…",
 
   "ui.fileSearch.placeholder": "بحث",
@@ -561,7 +560,4 @@ export const dict = {
   "ui.sources.openFailed": "تعذر فتح الصفحة",
   "ui.sessionTimeline.notice.variantSwitched": "تم تبديل المتغير إلى {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "تم تبديل المتغير إلى الافتراضي",
-  "ui.question.singleHint": "حدد إجابة واحدة",
-  "ui.question.classic.multiHint": "حدد كل الإجابات التي تنطبق",
-  "ui.question.custom.answerPlaceholder": "اكتب إجابتك الخاصة…",
 }

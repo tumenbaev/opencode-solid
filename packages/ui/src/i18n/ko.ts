@@ -177,7 +177,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}}개 답변됨",
   "ui.question.answer.none": "(답변 없음)",
   "ui.question.review.notAnswered": "(답변하지 않음)",
-  "ui.question.multiHint": "해당하는 항목 모두 선택",
   "ui.question.custom.placeholder": "답변 입력…",
 
   "ui.fileSearch.placeholder": "찾기",
@@ -422,7 +421,4 @@ export const dict = {
   "ui.sources.openFailed": "페이지를 열 수 없음",
   "ui.sessionTimeline.notice.variantSwitched": "Variant 전환됨: {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Variant 전환됨: 기본값",
-  "ui.question.singleHint": "답변을 하나 선택하세요",
-  "ui.question.classic.multiHint": "해당하는 답변을 모두 선택하세요",
-  "ui.question.custom.answerPlaceholder": "직접 답변 입력…",
 }

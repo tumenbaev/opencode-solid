@@ -21,7 +21,6 @@ function index(input: Partial<Parameters<typeof settingsSearchIndex>[0]> = {}) {
     linux: false,
     browser: false,
     mobile: false,
-    classicQuestions: false,
     translate: (key) => strings.get(key) ?? key,
     ...input,
   })
@@ -66,8 +65,6 @@ describe("settings search index", () => {
     expect(targets({ mobile: true })).toContain("settings-mobile-titlebar-bottom")
     expect(targets({})).not.toContain("settings-immersive-reading")
     expect(targets({ mobile: true })).toContain("settings-immersive-reading")
-    expect(targets({})).not.toContain("settings-question-submit-key")
-    expect(targets({ classicQuestions: true })).toContain("settings-question-submit-key")
   })
 
   test("finds Navigation under Preferences without retired layout controls", () => {

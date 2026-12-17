@@ -189,7 +189,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} کے جواب دیے گئے",
   "ui.question.answer.none": "(کوئی جواب نہیں)",
   "ui.question.review.notAnswered": "(جواب نہیں دیا گیا)",
-  "ui.question.multiHint": "لاگو ہونے والے تمام جوابات کو منتخب کریں۔",
   "ui.question.custom.placeholder": "اپنا جواب ٹائپ کریں…",
   "ui.messagePart.context.match.one": "({{count}} مماثلت)",
   "ui.messagePart.context.match.other": "({{count}} مماثلتیں)",
@@ -408,7 +407,4 @@ export const dict = {
   "ui.sources.openFailed": "صفحہ نہیں کھل سکا",
   "ui.sessionTimeline.notice.variantSwitched": "ماڈل کی قسم ⁨{{variant}}⁩ پر سوئچ کی گئی",
   "ui.sessionTimeline.notice.variantDefault": "ماڈل کی قسم ڈیفالٹ پر سوئچ کی گئی",
-  "ui.question.singleHint": "ایک جواب منتخب کریں",
-  "ui.question.classic.multiHint": "تمام لاگو جوابات منتخب کریں",
-  "ui.question.custom.answerPlaceholder": "اپنا جواب خود ٹائپ کریں…",
 }

@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} پاسخ داد",
   "ui.question.answer.none": "(بدون جواب)",
   "ui.question.review.notAnswered": "(پاسخ داده نشد)",
-  "ui.question.multiHint": "همه پاسخ هایی که اعمال می شوند را انتخاب کنید",
   "ui.question.custom.placeholder": "پاسخ خود را تایپ کنید…",
   "ui.messagePart.context.match.one": "({{count}} تطابق)",
   "ui.messagePart.context.match.other": "({{count}} تطابق)",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "باز کردن صفحه ممکن نشد",
   "ui.sessionTimeline.notice.variantSwitched": "نوع مدل به ⁨{{variant}}⁩ تغییر کرد",
   "ui.sessionTimeline.notice.variantDefault": "نوع مدل به پیش‌فرض تغییر کرد",
-  "ui.question.singleHint": "یک پاسخ انتخاب کنید",
-  "ui.question.classic.multiHint": "همه پاسخ‌های درست را انتخاب کنید",
-  "ui.question.custom.answerPlaceholder": "پاسخ خود را بنویسید…",
 }

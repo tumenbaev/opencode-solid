@@ -189,7 +189,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} ޖަވާބު ދިނެވެ",
   "ui.question.answer.none": "(ޖަވާބެއް ނެތް)",
   "ui.question.review.notAnswered": "(ޖަވާބެއް ނުލިބޭ)",
-  "ui.question.multiHint": "އެކަމާ ގުޅޭ ހުރިހާ ޖަވާބެއް ހޮވާށެވެ",
   "ui.question.custom.placeholder": "ޖަވާބު ޓައިޕް ކުރާށެވެ…",
   "ui.messagePart.context.match.one": "({{count}} މެޗެއް)",
   "ui.messagePart.context.match.other": "({{count}} މެޗްތައް)",
@@ -409,7 +408,4 @@ export const dict = {
   "ui.sources.openFailed": "ޕޭޖް ނުހުޅުވުނެވެ",
   "ui.sessionTimeline.notice.variantSwitched": "ވެރިއަންޓް ⁨{{variant}}⁩ އަށް ބަދަލުވެއްޖެ",
   "ui.sessionTimeline.notice.variantDefault": "ވެރިއަންޓް ޑިފޯލްޓަށް ބަދަލުވެއްޖެ",
-  "ui.question.singleHint": "އެއް ޖަވާބެއް ހޮވާށެވެ",
-  "ui.question.classic.multiHint": "ގުޅޭ ހުރިހާ ޖަވާބެއް ހޮވާށެވެ",
-  "ui.question.custom.answerPlaceholder": "އަމިއްލަ ޖަވާބު ޓައިޕް ކުރާ…",
 }

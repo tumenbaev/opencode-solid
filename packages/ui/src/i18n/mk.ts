@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} одговори",
   "ui.question.answer.none": "(без одговор)",
   "ui.question.review.notAnswered": "(не е одговорено)",
-  "ui.question.multiHint": "Изберете ги сите одговори што важат",
   "ui.question.custom.placeholder": "Напишете го вашиот одговор…",
   "ui.messagePart.context.match.one": "({{count}} совпаѓање)",
   "ui.messagePart.context.match.other": "({{count}} совпаѓања)",
@@ -401,7 +400,4 @@ export const dict = {
   "ui.sources.openFailed": "Страницата не можеше да се отвори",
   "ui.sessionTimeline.notice.variantSwitched": "Варијантата е сменета во {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Варијантата е сменета во Стандардна",
-  "ui.question.singleHint": "Изберете еден одговор",
-  "ui.question.classic.multiHint": "Изберете ги сите одговори што важат",
-  "ui.question.custom.answerPlaceholder": "Напишете свој одговор…",
 }

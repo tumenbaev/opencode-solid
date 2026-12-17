@@ -554,7 +554,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "Povezano s tvojim varijablama okruženja",
 
   "dialog.server.add.passwordPlaceholder": "lozinka",
-  "session.question.progress": "{{current}} od {{total}} pitanja",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "File Explorer",
   "session.header.reveal.finder": "Prikaži u Finderu",
@@ -1219,7 +1218,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "Podagenti",
   "session.activity.section.shells": "Shellovi",
-  "session.question.title": "Pitanje",
   "session.elicitation.selectPlaceholder": "Odaberite opciju",
   "session.websearch.unavailable": "Taj provajder pretraživanja više nije dostupan. Odaberite drugog.",
   "session.new.project.trigger.tooltip": "Odaberi projekat",

@@ -213,7 +213,6 @@ export const dict: Record<Keys, string> = {
   "ui.question.subtitle.answered": "{{count}} besvart",
   "ui.question.answer.none": "(ingen svar)",
   "ui.question.review.notAnswered": "(ikke besvart)",
-  "ui.question.multiHint": "Velg alle som gjelder",
   "ui.question.custom.placeholder": "Skriv svaret ditt…",
 
   "ui.fileSearch.placeholder": "Finn",
@@ -427,7 +426,4 @@ export const dict: Record<Keys, string> = {
   "ui.sources.openFailed": "Kunne ikke åpne siden",
   "ui.sessionTimeline.notice.variantSwitched": "Byttet variant til {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Byttet variant til Standard",
-  "ui.question.singleHint": "Velg ett svar",
-  "ui.question.classic.multiHint": "Velg alle svar som passer",
-  "ui.question.custom.answerPlaceholder": "Skriv ditt eget svar …",
 }

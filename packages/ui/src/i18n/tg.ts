@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} чавоб дод",
   "ui.question.answer.none": "(ҷавоб нест)",
   "ui.question.review.notAnswered": "(ҷавоб дода нашудааст)",
-  "ui.question.multiHint": "Ҳамаи ҷавобҳои мувофиқро интихоб кунед",
   "ui.question.custom.placeholder": "Ҷавоби худро нависед…",
   "ui.messagePart.context.match.one": "({{count}} мувофиқат)",
   "ui.messagePart.context.match.other": "({{count}} мувофиқат)",
@@ -404,7 +403,4 @@ export const dict = {
   "ui.sources.openFailed": "Саҳифаро кушода натавонист",
   "ui.sessionTimeline.notice.variantSwitched": "Вариант ба {{variant}} иваз шуд",
   "ui.sessionTimeline.notice.variantDefault": "Вариант ба Пешфарз иваз шуд",
-  "ui.question.singleHint": "Як ҷавобро интихоб кунед",
-  "ui.question.classic.multiHint": "Ҳамаи ҷавобҳои мувофиқро интихоб кунед",
-  "ui.question.custom.answerPlaceholder": "Ҷавоби худро нависед…",
 }

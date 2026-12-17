@@ -212,7 +212,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} besvaret",
   "ui.question.answer.none": "(intet svar)",
   "ui.question.review.notAnswered": "(ikke besvaret)",
-  "ui.question.multiHint": "Vælg alle der gælder",
   "ui.question.custom.placeholder": "Skriv dit svar…",
 
   "ui.fileSearch.placeholder": "Find",
@@ -421,7 +420,4 @@ export const dict = {
   "ui.sources.openFailed": "Kunne ikke åbne siden",
   "ui.sessionTimeline.notice.variantSwitched": "Skiftede variant til {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Skiftede variant til Standard",
-  "ui.question.singleHint": "Vælg ét svar",
-  "ui.question.classic.multiHint": "Vælg alle svar, der passer",
-  "ui.question.custom.answerPlaceholder": "Skriv dit eget svar…",
 }

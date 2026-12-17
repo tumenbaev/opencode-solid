@@ -196,7 +196,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} răspunsuri",
   "ui.question.answer.none": "(niciun răspuns)",
   "ui.question.review.notAnswered": "(fără răspuns)",
-  "ui.question.multiHint": "Selectează toate răspunsurile corecte",
   "ui.question.custom.placeholder": "Scrie răspunsul…",
   "ui.tool.loadedFile": "{{path}} a fost încărcat",
   "ui.tool.loadedSkill": "Abilitatea {{name}} a fost încărcată",
@@ -437,7 +436,4 @@ export const dict = {
   "ui.sources.openFailed": "Pagina nu a putut fi deschisă",
   "ui.sessionTimeline.notice.variantSwitched": "Varianta a fost schimbată la {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Varianta a fost schimbată la Implicit",
-  "ui.question.singleHint": "Selectează un răspuns",
-  "ui.question.classic.multiHint": "Selectează toate răspunsurile care se aplică",
-  "ui.question.custom.answerPlaceholder": "Scrie propriul răspuns…",
 }

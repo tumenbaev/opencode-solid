@@ -215,7 +215,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} dijawab",
   "ui.question.answer.none": "(tidak ada jawaban)",
   "ui.question.review.notAnswered": "(belum dijawab)",
-  "ui.question.multiHint": "Pilih semua jawaban yang sesuai",
   "ui.question.custom.placeholder": "Ketik jawaban Anda…",
   "ui.tool.loadedFile": "Memuat {{path}}",
   "ui.tool.loadedSkill": "Memuat keahlian {{name}}",
@@ -425,7 +424,4 @@ export const dict = {
   "ui.sources.openFailed": "Tidak dapat membuka halaman",
   "ui.sessionTimeline.notice.variantSwitched": "Varian diganti menjadi {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Varian diganti menjadi Bawaan",
-  "ui.question.singleHint": "Pilih satu jawaban",
-  "ui.question.classic.multiHint": "Pilih semua jawaban yang sesuai",
-  "ui.question.custom.answerPlaceholder": "Ketik jawaban Anda sendiri…",
 }

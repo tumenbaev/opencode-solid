@@ -95,14 +95,6 @@
     user-select: text;
   }
 
-  [data-slot="question-hint"] {
-    font-size: 13px;
-    font-weight: 440;
-    line-height: var(--line-height-base);
-    color: var(--v2-text-text-faint);
-    overflow-wrap: anywhere;
-  }
-
   [data-slot="question-progress"] {
     display: flex;
     align-items: center;
@@ -180,23 +172,14 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 6px;
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
-    /* Room for the picked answer's shadow, which the scroll box would clip. */
-    margin: -4px;
-    padding: 4px;
     overflow-y: auto;
     scrollbar-width: none;
 
     &::-webkit-scrollbar {
       display: none;
-    }
-
-    &[inert] {
-      margin: 0;
-      padding: 0;
     }
   }
 
@@ -205,15 +188,13 @@
     isolation: isolate;
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: 10px;
     flex-shrink: 0;
     box-sizing: border-box;
     inline-size: 100%;
-    padding: 10px;
     border: 0;
     border-radius: 6px;
     background-color: var(--v2-background-bg-base);
-    box-shadow: inset 0 0 0 0.5px var(--v2-border-border-base);
     color: var(--v2-text-text-base);
     text-align: start;
     cursor: pointer;
@@ -232,12 +213,8 @@
       transition: opacity var(--question-feedback-duration) ease;
     }
 
-    &[data-picked="true"] {
-      box-shadow: var(--v2-elevation-raised);
-
-      &::before {
-        opacity: 1;
-      }
+    &[data-picked="true"]::before {
+      opacity: 1;
     }
 
     &:focus-visible {
@@ -321,7 +298,7 @@
     user-select: text;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
     min-inline-size: 0;
     flex: 1;
   }
@@ -359,54 +336,18 @@
     white-space: normal;
   }
 
-  [data-slot="question-option"][data-custom="true"] {
-    align-items: flex-start;
-    min-block-size: 40px;
-    padding-block: 6px;
-    padding-inline: 10px;
-
-    &[data-editing="true"] [data-slot="question-custom-input"]::placeholder {
-      color: var(--v2-text-text-faint);
-    }
-  }
-
-  [data-slot="question-custom-toggle"] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 16px;
-    block-size: 20px;
-    flex: 0 0 16px;
-    margin: 4px 0 0;
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    cursor: pointer;
-    touch-action: manipulation;
-
-    &:focus-visible {
-      outline: 2px solid var(--v2-border-border-focus);
-      outline-offset: 2px;
-    }
-
-    &:disabled {
-      cursor: not-allowed;
-    }
-  }
-
-  /* The custom answer grows a line at a time as it wraps or takes Shift+Enter, up to six lines, then scrolls. */
+  /* The custom answer grows as it wraps or takes Shift+Enter, then scrolls. */
   [data-slot="question-custom-input"] {
     box-sizing: border-box;
     display: block;
-    flex: 1;
-    inline-size: 100%;
+    flex: 1 1 12rem;
+    inline-size: auto;
     min-inline-size: 0;
     min-block-size: 28px;
     max-block-size: 118px;
     margin: 0;
-    padding-block: 5px;
-    padding-inline: 0;
+    padding: 4px 0;
+    padding-inline-start: 8px;
     border: 0;
     border-radius: 6px;
     background: transparent;
@@ -417,15 +358,16 @@
     font-family: var(--v2-font-family-sans);
     font-size: 13px;
     font-weight: 440;
-    line-height: 18px;
+    line-height: var(--line-height-base);
     color: var(--v2-text-text-base);
     text-align: start;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     cursor: text;
 
+    &[data-unchosen],
     &::placeholder {
-      color: var(--v2-text-text-base);
+      color: var(--v2-text-text-faint);
       opacity: 1;
     }
 

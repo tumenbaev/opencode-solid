@@ -194,7 +194,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} បានឆ្លើយ",
   "ui.question.answer.none": "(គ្មានចម្លើយ)",
   "ui.question.review.notAnswered": "(មិនបានឆ្លើយ)",
-  "ui.question.multiHint": "ជ្រើសរើសចម្លើយទាំងអស់ដែលអនុវត្ត",
   "ui.question.custom.placeholder": "វាយបញ្ចូលចម្លើយរបស់អ្នក…",
   "ui.tool.loadedFile": "បានផ្ទុក {{path}}",
   "ui.tool.loadedSkill": "បានផ្ទុកជំនាញ {{name}}",
@@ -403,7 +402,4 @@ export const dict = {
   "ui.sources.openFailed": "មិនអាចបើកទំព័របានទេ",
   "ui.sessionTimeline.notice.variantSwitched": "បានប្តូរវ៉ារ្យ៉ង់ទៅ {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "បានប្តូរវ៉ារ្យ៉ង់ទៅលំនាំដើម",
-  "ui.question.singleHint": "ជ្រើសចម្លើយមួយ",
-  "ui.question.classic.multiHint": "ជ្រើសចម្លើយទាំងអស់ដែលត្រូវ",
-  "ui.question.custom.answerPlaceholder": "វាយបញ្ចូលចម្លើយផ្ទាល់ខ្លួនរបស់អ្នក…",
 }

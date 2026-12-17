@@ -207,7 +207,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} ལན་བཏབ།",
   "ui.question.answer.none": "།ལན་མེད་དོ།",
   "ui.question.review.notAnswered": "།ལན་མ་བཏབ་པར།",
-  "ui.question.multiHint": "འཇུག་སྤྱོད་འབད་མི་ལན་ཚུ་ཆ་མཉམ་སེལ་འཐུ་འབད།",
   "ui.question.custom.placeholder": "ཁྱོད་རའི་ལན་ཡིག་དཔར་རྐྱབས།",
   "ui.promptInput.placeholder.followUp":
     "འཕྲོ་མཐུད་འཕྲིན་དོན་ཁ་སྐོང་རྐྱབས་ བརྡ་བཀོད་ཀྱི་དོན་ལུ་ {{slash}} སྐབས་དོན་གྱི་དོན་ལུ་ {{at}}...",
@@ -407,7 +406,4 @@ export const dict = {
   "ui.sources.openFailed": "ཤོག་ལེབ་ཁ་ཕྱེ་མ་ཚུགས།",
   "ui.sessionTimeline.notice.variantSwitched": "འགྱུར་ཅན་ {{variant}} ལུ་སོར་ཡོདཔ།",
   "ui.sessionTimeline.notice.variantDefault": "འགྱུར་ཅན་ སྔོན་སྒྲིག་ལུ་སོར་ཡོདཔ།",
-  "ui.question.singleHint": "ལན་གཅིག་སེལ་འཐུ་འབད།",
-  "ui.question.classic.multiHint": "འཇུག་མི་ལན་ཚུ་ ཆ་མཉམ་སེལ་འཐུ་འབད།",
-  "ui.question.custom.answerPlaceholder": "ཁྱོད་རའི་ལན་ ཡིག་དཔར་རྐྱབས…",
 }

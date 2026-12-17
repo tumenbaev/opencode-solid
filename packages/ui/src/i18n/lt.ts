@@ -201,7 +201,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} atsakė",
   "ui.question.answer.none": "(nėra atsakymo)",
   "ui.question.review.notAnswered": "(neatsakyta)",
-  "ui.question.multiHint": "Pasirinkite visus tinkamus atsakymus",
   "ui.question.custom.placeholder": "Įveskite savo atsakymą…",
   "ui.tool.loadedFile": "Įkelta {{path}}",
   "ui.tool.loadedSkill": "Įkeltas įgūdis {{name}}",
@@ -471,7 +470,4 @@ export const dict = {
   "ui.sources.openFailed": "Nepavyko atverti puslapio",
   "ui.sessionTimeline.notice.variantSwitched": "Variantas pakeistas į {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Variantas pakeistas į numatytąjį",
-  "ui.question.singleHint": "Pasirinkite vieną atsakymą",
-  "ui.question.classic.multiHint": "Pasirinkite visus tinkamus atsakymus",
-  "ui.question.custom.answerPlaceholder": "Įveskite savo atsakymą…",
 }

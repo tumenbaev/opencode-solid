@@ -225,7 +225,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} besvarade",
   "ui.question.answer.none": "(inget svar)",
   "ui.question.review.notAnswered": "(ej besvarad)",
-  "ui.question.multiHint": "Välj alla svar som gäller",
   "ui.question.custom.placeholder": "Skriv ditt svar…",
 
   "ui.messagePart.context.match.one": "({{count}} träff)",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "Det gick inte att öppna sidan",
   "ui.sessionTimeline.notice.variantSwitched": "Bytte variant till {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Bytte variant till Standard",
-  "ui.question.singleHint": "Välj ett svar",
-  "ui.question.classic.multiHint": "Välj alla svar som stämmer",
-  "ui.question.custom.answerPlaceholder": "Skriv ett eget svar…",
 }

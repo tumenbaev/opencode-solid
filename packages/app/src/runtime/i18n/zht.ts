@@ -548,7 +548,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "已從環境變數連線",
 
   "dialog.server.add.passwordPlaceholder": "密碼",
-  "session.question.progress": "{{current}}/{{total}} 個問題",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "檔案總管",
   "session.header.reveal.finder": "在 Finder 中顯示",
@@ -1152,7 +1151,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "子代理程式",
   "session.activity.section.shells": "Shell",
-  "session.question.title": "問題",
   "session.elicitation.selectPlaceholder": "選取一個選項",
   "session.websearch.unavailable": "該搜尋提供者已無法使用。請選擇其他提供者。",
   "session.new.project.trigger.tooltip": "選擇專案",

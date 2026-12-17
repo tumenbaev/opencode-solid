@@ -193,7 +193,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} je odgovorio",
   "ui.question.answer.none": "(bez odgovora)",
   "ui.question.review.notAnswered": "(bez odgovora)",
-  "ui.question.multiHint": "Odaberite sve primjenjive odgovore",
   "ui.question.custom.placeholder": "Upišite svoj odgovor…",
   "ui.messagePart.context.match.one": "({{count}} podudaranje)",
   "ui.messagePart.context.match.other": "({{count}} podudaranja)",
@@ -436,7 +435,4 @@ export const dict = {
   "ui.sources.openFailed": "Otvaranje stranice nije uspjelo",
   "ui.sessionTimeline.notice.variantSwitched": "Varijanta promijenjena u {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Varijanta promijenjena u zadanu",
-  "ui.question.singleHint": "Odaberite jedan odgovor",
-  "ui.question.classic.multiHint": "Odaberite sve primjenjive odgovore",
-  "ui.question.custom.answerPlaceholder": "Upišite svoj odgovor…",
 }

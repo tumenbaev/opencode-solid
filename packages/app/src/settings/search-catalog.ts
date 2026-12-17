@@ -12,7 +12,7 @@ type Entry<Tab> = {
   description?: Label
   section?: Label
   subtab?: "mcps" | "plugins" | "skills" | "lsps"
-  available?: "desktop" | "linux" | "browser" | "mobile" | "classic-questions" | "model-roles" | "no-model-roles"
+  available?: "desktop" | "linux" | "browser" | "mobile" | "model-roles" | "no-model-roles"
 }
 
 export const clientSettings: Entry<SettingsRootTab>[] = [
@@ -99,13 +99,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     label: "settings.general.row.followUpBehavior.title",
     target: "settings-follow-up-behavior",
     keywords: "queue steer follow up",
-  },
-  {
-    tab: "general",
-    label: "settings.general.row.questionSubmitKey.title",
-    target: "settings-question-submit-key",
-    keywords: "question answer enter shift submit send keyboard newline multiline custom",
-    available: "classic-questions",
   },
   {
     tab: "general",
@@ -210,13 +203,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     target: "settings-transcript-media",
     description: "settings.experimental.row.transcriptMedia.description",
     keywords: "media images video audio gallery screenshots timeline transcript",
-  },
-  {
-    tab: "experimental",
-    label: "settings.experimental.row.questionComposer.title",
-    target: "settings-question-composer",
-    description: "settings.experimental.row.questionComposer.description",
-    keywords: "question answers keyboard dock composer custom answer",
   },
   {
     tab: "experimental",

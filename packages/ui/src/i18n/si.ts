@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} පිළිතුරු දෙන ලදී",
   "ui.question.answer.none": "(පිළිතුරක් නැත)",
   "ui.question.review.notAnswered": "(පිළිතුරු නොදී)",
-  "ui.question.multiHint": "අදාළ සියලු පිළිතුරු තෝරන්න",
   "ui.question.custom.placeholder": "ඔබේ පිළිතුර ටයිප් කරන්න…",
   "ui.messagePart.context.match.one": "(ගැළපීම {{count}}ක්)",
   "ui.messagePart.context.match.other": "(ගැළපීම් {{count}}ක්)",
@@ -404,7 +403,4 @@ export const dict = {
   "ui.sources.openFailed": "පිටුව විවෘත කළ නොහැකි විය",
   "ui.sessionTimeline.notice.variantSwitched": "ප්‍රභේදය {{variant}} වෙත මාරු විය",
   "ui.sessionTimeline.notice.variantDefault": "ප්‍රභේදය පෙරනිමිය වෙත මාරු විය",
-  "ui.question.singleHint": "එක් පිළිතුරක් තෝරන්න",
-  "ui.question.classic.multiHint": "අදාළ සියලු පිළිතුරු තෝරන්න",
-  "ui.question.custom.answerPlaceholder": "ඔබගේම පිළිතුර ටයිප් කරන්න…",
 }

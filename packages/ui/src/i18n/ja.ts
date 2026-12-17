@@ -200,7 +200,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}}件回答済み",
   "ui.question.answer.none": "(回答なし)",
   "ui.question.review.notAnswered": "(未回答)",
-  "ui.question.multiHint": "該当するものをすべて選択",
   "ui.question.custom.placeholder": "回答を入力…",
 
   "ui.fileSearch.placeholder": "検索",
@@ -420,7 +419,4 @@ export const dict = {
   "ui.sources.openFailed": "ページを開けませんでした",
   "ui.sessionTimeline.notice.variantSwitched": "バリアントを{{variant}}に切り替えました",
   "ui.sessionTimeline.notice.variantDefault": "バリアントをデフォルトに切り替えました",
-  "ui.question.singleHint": "回答を1つ選択",
-  "ui.question.classic.multiHint": "該当する回答をすべて選択",
-  "ui.question.custom.answerPlaceholder": "自分の回答を入力…",
 }

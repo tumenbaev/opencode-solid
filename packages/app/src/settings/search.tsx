@@ -287,7 +287,6 @@ export function createSettingsSearchCatalog() {
       linux: platform.platform === "desktop" && platform.os === "linux",
       browser: platform.platform === "desktop",
       mobile: mobile(),
-      classicQuestions: !settings.general.questionComposer(),
       modelRoles: settings.general.modelRoles(),
       envSecrets: envSecrets(),
       translate: language.t,

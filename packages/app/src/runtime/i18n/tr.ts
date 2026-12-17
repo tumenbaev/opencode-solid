@@ -563,7 +563,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "Ortam değişkenlerinizden bağlandı",
 
   "dialog.server.add.passwordPlaceholder": "parola",
-  "session.question.progress": "{{total}} sorunun {{current}} tanesi",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "Dosya Gezgini",
   "session.header.open.fileManager": "Dosya Yöneticisi",
@@ -1213,7 +1212,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "Alt ajanlar",
   "session.activity.section.shells": "Kabuklar",
-  "session.question.title": "Soru",
   "session.elicitation.selectPlaceholder": "Bir seçenek seçin",
   "session.websearch.unavailable": "Bu arama sağlayıcısı artık kullanılamıyor. Başka birini seçin.",
   "session.new.project.trigger.tooltip": "Proje seç",

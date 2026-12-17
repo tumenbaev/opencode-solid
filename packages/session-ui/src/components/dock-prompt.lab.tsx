@@ -9,15 +9,15 @@ export default {
     docs: {
       description: {
         component:
-          "The shared production frame for active questions and permission requests. Its question example is the classic dock's layout; the New question UI, the default, fills the same frame from the app (Session/Question switch). Complete interactive examples live under Session/Complete workspace.",
+          "The shared frame for questions, MCP forms and permission requests. See Session/Question dock for interactive questions and Session/Complete workspace for full examples.",
       },
     },
   },
 }
 
 export const Question = {
-  args: { prompt: "Which Session layout should I implement?", hint: "Select one answer" },
-  render: (args: { prompt: string; hint: string }) => (
+  args: { prompt: "Which Session layout should I implement?" },
+  render: (args: { prompt: string }) => (
     <DockPrompt
       kind="question"
       header={
@@ -27,7 +27,6 @@ export const Question = {
           </div>
           <div data-slot="question-details">
             <div data-slot="question-text">{args.prompt}</div>
-            <div data-slot="question-hint">{args.hint}</div>
           </div>
         </>
       }

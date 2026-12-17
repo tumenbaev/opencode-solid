@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} хариулав",
   "ui.question.answer.none": "(хариу байхгүй)",
   "ui.question.review.notAnswered": "(хариулаагүй)",
-  "ui.question.multiHint": "Холбогдох бүх хариултыг сонгоно уу",
   "ui.question.custom.placeholder": "Хариугаа бичнэ үү…",
   "ui.messagePart.context.match.one": "({{count}} тохирол)",
   "ui.messagePart.context.match.other": "({{count}} тохирол)",
@@ -400,7 +399,4 @@ export const dict = {
   "ui.sources.openFailed": "Хуудсыг нээж чадсангүй",
   "ui.sessionTimeline.notice.variantSwitched": "Хувилбарыг {{variant}} болгож солилоо",
   "ui.sessionTimeline.notice.variantDefault": "Хувилбарыг Өгөгдмөл болгож солилоо",
-  "ui.question.singleHint": "Нэг хариулт сонгоно уу",
-  "ui.question.classic.multiHint": "Тохирох бүх хариултыг сонгоно уу",
-  "ui.question.custom.answerPlaceholder": "Өөрийн хариултыг бичнэ үү…",
 }

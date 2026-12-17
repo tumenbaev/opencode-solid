@@ -609,7 +609,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "เชื่อมต่อจากตัวแปรสภาพแวดล้อมของคุณ",
 
   "dialog.server.add.passwordPlaceholder": "รหัสผ่าน",
-  "session.question.progress": "{{current}} จาก {{total}} คำถาม",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "File Explorer",
   "session.header.reveal.finder": "แสดงใน Finder",
@@ -1175,7 +1174,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "เอเจนต์ย่อย",
   "session.activity.section.shells": "เชลล์",
-  "session.question.title": "คำถาม",
   "session.elicitation.selectPlaceholder": "เลือกตัวเลือก",
   "session.websearch.unavailable": "ผู้ให้บริการค้นหานั้นไม่พร้อมใช้งานแล้ว เลือกผู้ให้บริการอื่น",
   "session.new.project.trigger.tooltip": "เลือกโปรเจกต์",

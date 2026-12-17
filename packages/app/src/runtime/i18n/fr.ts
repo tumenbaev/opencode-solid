@@ -721,7 +721,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "Connecté à partir de vos variables d'environnement",
 
   "dialog.server.add.passwordPlaceholder": "mot de passe",
-  "session.question.progress": "{{current}} questions sur {{total}}",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "Explorateur de fichiers",
   "session.header.reveal.finder": "Afficher dans le Finder",
@@ -1192,7 +1191,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "Sous-agents",
   "session.activity.section.shells": "Shells",
-  "session.question.title": "Question",
   "session.elicitation.selectPlaceholder": "Sélectionnez une option",
   "session.websearch.unavailable": "Ce fournisseur de recherche n’est plus disponible. Choisissez-en un autre.",
   "session.new.project.trigger.tooltip": "Choisir un projet",

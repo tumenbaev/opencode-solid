@@ -225,7 +225,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} beantwoord",
   "ui.question.answer.none": "(geen antwoord)",
   "ui.question.review.notAnswered": "(niet beantwoord)",
-  "ui.question.multiHint": "Selecteer alle antwoorden die van toepassing zijn",
   "ui.question.custom.placeholder": "Typ je antwoord…",
 
   "ui.messagePart.context.match.one": "({{count}}-overeenkomst)",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "Kan pagina niet openen",
   "ui.sessionTimeline.notice.variantSwitched": "Variant gewijzigd naar {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Variant gewijzigd naar Standaard",
-  "ui.question.singleHint": "Selecteer één antwoord",
-  "ui.question.classic.multiHint": "Selecteer alle antwoorden die van toepassing zijn",
-  "ui.question.custom.answerPlaceholder": "Typ je eigen antwoord…",
 }

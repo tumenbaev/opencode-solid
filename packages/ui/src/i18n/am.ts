@@ -187,7 +187,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} መልስ",
   "ui.question.answer.none": "(መልስ የለም)",
   "ui.question.review.notAnswered": "(አልተመለሰም)",
-  "ui.question.multiHint": "የሚመለከተውን ሁሉንም መልሶች ይምረጡ",
   "ui.question.custom.placeholder": "መልስዎን ይተይቡ…",
   "ui.messagePart.context.match.one": "({{count}} ተዛማጅ)",
   "ui.messagePart.context.match.other": "({{count}} ተዛማጆች)",
@@ -398,7 +397,4 @@ export const dict = {
   "ui.sources.openFailed": "ገጹን መክፈት አልተቻለም",
   "ui.sessionTimeline.notice.variantSwitched": "ልዩነቱ ወደ {{variant}} ተቀይሯል",
   "ui.sessionTimeline.notice.variantDefault": "ልዩነቱ ወደ ነባሪ ተቀይሯል",
-  "ui.question.singleHint": "አንድ መልስ ይምረጡ",
-  "ui.question.classic.multiHint": "የሚመለከቱትን ሁሉንም መልሶች ይምረጡ",
-  "ui.question.custom.answerPlaceholder": "የራስዎን መልስ ይተይቡ…",
 }

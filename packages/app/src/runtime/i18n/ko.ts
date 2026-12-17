@@ -402,7 +402,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "환경 변수에서 연결됨",
 
   "dialog.server.add.passwordPlaceholder": "비밀번호",
-  "session.question.progress": "질문 {{current}}/{{total}}",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "파일 탐색기",
   "session.header.reveal.finder": "Finder에서 보기",
@@ -1136,7 +1135,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "서브에이전트",
   "session.activity.section.shells": "Shell",
-  "session.question.title": "질문",
   "session.elicitation.selectPlaceholder": "옵션 선택",
   "session.websearch.unavailable": "해당 검색 프로바이더를 더 이상 사용할 수 없습니다. 다른 프로바이더를 선택하세요.",
   "session.new.project.trigger.tooltip": "프로젝트 선택",

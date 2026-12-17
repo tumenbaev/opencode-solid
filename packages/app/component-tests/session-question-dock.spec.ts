@@ -1,24 +1,20 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Locator } from "@playwright/test"
 import { expect, test } from "../../lab/playwright/test"
 
-// The classic dock shows only with the New question UI switched off, which is on by default.
-const classicDock = (page: Page) =>
-  page.addInitScript(() => localStorage.setItem("settings.v3", JSON.stringify({ general: { questionComposer: false } })))
+const questionDock = (component: Locator) => component.locator('[data-component="session-question-dock"]')
 
-test("answer cards allow text selection without changing answers", async ({ mount, page }) => {
-  await classicDock(page)
-  const component = await mount("app-current-session-surface--question-request")
+test("selects answer text without picking or sending the answer", async ({ mount, page }) => {
+  const component = await mount("session-question-dock--composer-fold", { args: { series: false } })
+  const dock = questionDock(component)
+  const wide = dock.getByRole("option", { name: /Wide/ })
 
-  const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')
-
-  const wide = question.getByRole("radio", { name: /Wide/ })
-
-  await expect(question.getByRole("radio", { name: /Focused/ })).toBeFocused()
+  await expect(dock.getByRole("listbox")).toBeFocused()
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 
-  const drag = async (text: Locator) => {
+  for (const slot of ["option-label", "option-description"]) {
+    const text = wide.locator(`[data-slot="${slot}"] bdi`)
     await text.scrollIntoViewIfNeeded()
-
+    const expected = await text.innerText()
     const box = await text.boundingBox()
 
     expect(box).not.toBeNull()
@@ -26,51 +22,29 @@ test("answer cards allow text selection without changing answers", async ({ moun
     await page.mouse.down()
     await page.mouse.move(box!.x + box!.width - 1, box!.y + box!.height / 2, { steps: 12 })
     await page.mouse.up()
-    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim())).toBe(await text.innerText())
-  }
-
-  for (const slot of ["option-label", "option-description"]) {
-    await drag(wide.locator(`[data-slot="${slot}"] bdi`))
-    await expect(wide).not.toBeChecked()
+    await expect(component.locator("output")).toHaveText("Ready")
+    await expect(wide).toHaveAttribute("aria-selected", "false")
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim())).toBe(expected)
   }
 
   await wide.locator('[data-slot="option-description"] bdi').click({ modifiers: ["Shift"] })
-  await expect(wide).not.toBeChecked()
-  await wide.click({ position: { x: 4, y: 4 } })
-  await expect(wide).toBeChecked()
-  await question.getByRole("radio", { name: /Focused/ }).click()
-  await drag(wide.locator('[data-slot="option-description"] bdi'))
-  await expect(wide).not.toBeChecked()
-
-  const mark = await wide.locator('[data-slot="question-option-check"]').boundingBox()
-
-  expect(mark).not.toBeNull()
-  await page.mouse.move(mark!.x + mark!.width / 2, mark!.y + mark!.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(mark!.x + mark!.width / 2 + 1, mark!.y + mark!.height / 2)
-  await page.mouse.up()
-  await expect(wide).toBeChecked()
-  await question.getByRole("button", { name: "Next", exact: true }).click()
-
-  const files = question.getByRole("checkbox", { name: "Changed files", exact: true })
-
-  await expect(files).toBeFocused()
-  await files.click()
-  await expect(files).toBeChecked()
-  await drag(files.locator('[data-slot="option-label"] bdi'))
-  await expect(files).toBeChecked()
-  await files.click({ position: { x: 4, y: 4 } })
-  await expect(files).not.toBeChecked()
+  await expect(wide).toHaveAttribute("aria-selected", "false")
+  await wide.locator('[data-slot="question-option-check"]').click()
+  await expect(component.locator("output")).toHaveText('Answered locally: {"layout":"wide"}')
 })
 
-test("question text links URLs", async ({ mount }) => {
-  const component = await mount("session-question-switch--link-prompt")
-  const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')
+test("opens a URL in the question text without folding the dock", async ({ mount, page, context }) => {
   const url = "https://example.com/auth/cli/example"
-  const link = question.locator('[data-slot="question-text"]').getByRole("link", { name: url, exact: true })
+  await context.route(url, (route) => route.fulfill({ body: "Package approval" }))
+  const component = await mount("session-question-dock--link-prompt")
+  const dock = questionDock(component)
+  const link = dock.getByRole("link", { name: url, exact: true })
 
   await expect(link).toHaveAttribute("href", url)
-  await expect(link).toHaveAttribute("target", "_blank")
+  const popup = page.waitForEvent("popup")
+  await link.click()
+  await expect(await popup).toHaveURL(url)
+  await expect(dock.getByRole("listbox")).toBeVisible()
 })
 
 test("MCP elicitation message and field descriptions link URLs", async ({ mount }) => {
@@ -81,236 +55,103 @@ test("MCP elicitation message and field descriptions link URLs", async ({ mount 
     await expect(dock.getByRole("link", { name: url, exact: true })).toHaveAttribute("href", url)
 })
 
-test(
-  "uses the original question cards when the New question UI is off and submits selected and custom answers",
-  async ({ mount, page }) => {
-    await classicDock(page)
-    const component = await mount("app-current-session-surface--question-request")
-    const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')
-    const focused = question.getByRole("radio", { name: /Focused/ })
-    const wide = question.getByRole("radio", { name: /Wide/ })
-    await expect(focused).toBeFocused()
-    const shortcuts = question.locator('[data-slot="question-option-shortcut"] [data-slot="keybind-v2-label"]')
-    await expect(shortcuts).toHaveText(["1", "2", "3"])
-    await expect(question.getByText("Select one answer", { exact: true })).toBeVisible()
-    await page.keyboard.press("ArrowRight")
-    await expect(wide).toBeFocused()
-    await page.keyboard.press(" ")
-    await expect(wide).toBeChecked()
-    await expect(shortcuts).toHaveText(["1", "2", "3"])
-    await expect(focused).not.toBeChecked()
+test("reveals the ends of a long answer list without moving the dock offscreen", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 960, height: 640 })
+  const component = await mount("session-question-dock--long-list")
+  const dock = questionDock(component)
+  const list = dock.getByRole("listbox")
+  const first = list.getByRole("option", { name: /All typography/ })
+  const last = list.getByRole("option", { name: /Footer/ })
+  const next = dock.getByRole("button", { name: "Next", exact: true })
 
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    const next = question.getByRole("button", { name: "Next", exact: true })
-    const width = await next.evaluate((button) => button.getBoundingClientRect().width)
-    await next.click()
-    const files = question.getByRole("checkbox", { name: "Changed files", exact: true })
-    const terminal = question.getByRole("checkbox", { name: "Terminal", exact: true })
-    const input = question.getByRole("textbox", { name: "Type your own answer…", exact: true })
-    const custom = question.getByRole("checkbox", { name: "Type your own answer…", exact: true })
-    await expect(files).toBeFocused()
-    const submit = question.getByRole("button", { name: "Submit", exact: true })
-    expect(await submit.evaluate((button) => button.getBoundingClientRect().width)).toBe(width)
-    await expect(shortcuts).toHaveText(["1", "2", "3", "4"])
-    await page.keyboard.down(" ")
-    await page.keyboard.down(" ")
-    await page.keyboard.up(" ")
-    await terminal.click()
-    await expect(files).toBeChecked()
-    await expect(terminal).toBeChecked()
-    await expect(shortcuts).toHaveText(["1", "2", "3", "4"])
-    await terminal.click()
-    await expect(terminal).not.toBeChecked()
-    await terminal.click()
-    await input.fill("Diagnostics")
-    await expect(custom).toBeChecked()
-    await expect(input).toHaveValue("Diagnostics")
-    await question.getByRole("button", { name: "Back", exact: true }).click()
-    await expect(wide).toBeChecked()
-    await next.click()
-    await expect(files).toBeChecked()
-    await expect(terminal).toBeChecked()
-    await expect(custom).toBeChecked()
-    await submit.click()
-    await expect(question).toBeHidden()
-  },
-)
-
-test("keeps classic long answer lists inside the panel and scrolls them", async ({ mount, page }) => {
-  await classicDock(page)
-  const component = await mount("session-question-switch--long-list")
-  const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')
-  const first = question.getByRole("checkbox", { name: /All typography/ })
-  await expect(first).toBeFocused()
+  await expect(list).toBeFocused()
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  await expect
-    .poll(() =>
-      question.evaluate((root) => {
-        const options = root.querySelector<HTMLElement>('[data-slot="question-options"]')!
-        const box = root.getBoundingClientRect()
+  await expect.poll(() => list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  await expect(last).not.toBeInViewport({ ratio: 1 })
 
-        return { fits: box.top >= 0 && box.bottom <= innerHeight, scrolls: options.scrollHeight > options.clientHeight }
-      }),
-    )
-    .toEqual({ fits: true, scrolls: true })
+  await list.press("End")
+  await expect(list).toHaveAttribute("aria-activedescendant", (await last.getAttribute("id"))!)
+  await expect(last).toBeInViewport({ ratio: 1 })
+  await expect(dock).toBeInViewport({ ratio: 1 })
 
-  await first.press("End")
-  await expect(question.getByRole("textbox", { name: "Type your own answer…", exact: true })).toBeFocused()
-  await expect(question.locator('[data-slot="question-option"][data-custom="true"]')).toBeInViewport({ ratio: 1 })
-  await question.getByRole("button", { name: "Next", exact: true }).click()
-  await expect(question.getByRole("radio", { name: "One pull request", exact: true })).toBeFocused()
+  await list.press("Home")
+  await expect(list).toHaveAttribute("aria-activedescendant", (await first.getAttribute("id"))!)
+  await expect(first).toBeInViewport({ ratio: 1 })
+
+  const width = await next.evaluate((button) => button.getBoundingClientRect().width)
+  await next.click()
+  await expect(dock.getByRole("option", { name: "One pull request", exact: true })).toBeVisible()
+  expect(
+    await dock.getByRole("button", { name: "Send", exact: true }).evaluate((el) => el.getBoundingClientRect().width),
+  ).toBe(width)
 })
-
-test(
-  "classic arrow keys land in the custom answer's field and Up from its start leaves it",
-  async ({ mount, page }) => {
-    await classicDock(page)
-    const component = await mount("app-current-session-surface--question-request")
-    const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')
-    const focused = question.getByRole("radio", { name: /Focused/ })
-    const wide = question.getByRole("radio", { name: /Wide/ })
-    const custom = question.getByRole("radio", { name: "Type your own answer…", exact: true })
-    const input = question.getByRole("textbox", { name: "Type your own answer…", exact: true })
-    await expect(focused).toBeFocused()
-    await page.keyboard.press("1")
-    await expect(focused).toBeChecked()
-
-    await page.keyboard.press("ArrowDown")
-    await page.keyboard.press("ArrowDown")
-    await expect(input).toBeFocused()
-    await expect(custom).not.toBeChecked()
-    await expect(focused).toBeChecked()
-
-    await page.keyboard.press("ArrowUp")
-    await expect(wide).toBeFocused()
-    await expect(focused).toBeChecked()
-
-    await page.keyboard.press("End")
-    await expect(input).toBeFocused()
-    await page.keyboard.type("S")
-    await expect(custom).toBeChecked()
-    await expect(focused).not.toBeChecked()
-
-    await page.keyboard.press("ArrowUp")
-    await expect(input).toBeFocused()
-    await page.keyboard.press("ArrowUp")
-    await expect(wide).toBeFocused()
-    await expect(custom).toBeChecked()
-  },
-)
 
 test.describe("on a 393x852 mobile viewport", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 393, height: 852 } })
 
   test("keeps navigation visible and scrolls long prompts and 12 options", async ({ mount, page }) => {
-    await classicDock(page)
-    const component = await mount("session-question-switch--long-prompt")
-    expect(await page.evaluate(() => matchMedia("(hover: none)").matches)).toBe(true)
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    const component = await mount("session-question-dock--long-prompt")
+    const dock = questionDock(component)
+    const dismiss = dock.getByRole("button", { name: "Dismiss", exact: true })
+    const next = dock.getByRole("button", { name: "Next", exact: true })
+    const list = dock.getByRole("listbox")
+    const twelfth = list.getByRole("option", { name: /12\. Clean slate rebuild/ })
 
-    const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')
-    const dismiss = question.getByRole("button", { name: "Dismiss", exact: true })
-    const next = question.getByRole("button", { name: "Next", exact: true })
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await expect(dismiss).toBeInViewport({ ratio: 1 })
+    await expect(next).toBeInViewport({ ratio: 1 })
+    await expect(list.getByRole("option")).toHaveCount(12)
+    await expect(twelfth).not.toBeInViewport()
+    await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    await expect(twelfth).toBeInViewport({ ratio: 1 })
     await expect(dismiss).toBeInViewport({ ratio: 1 })
     await expect(next).toBeInViewport({ ratio: 1 })
 
-    const twelfth = question.getByRole("radio", { name: /12\. Clean slate rebuild/ })
-    await twelfth.scrollIntoViewIfNeeded()
-    await expect(twelfth).toBeInViewport({ ratio: 1 })
+    // Tapping a single-choice answer advances without needing the Next button.
     await twelfth.tap()
-    await expect(twelfth).toBeChecked()
-    await expect(next).toBeInViewport({ ratio: 1 })
+    const send = dock.getByRole("button", { name: "Send", exact: true })
+    const details = dock.locator('[data-slot="question-details"]')
+    await expect(dock.getByRole("button", { name: "Question 2", exact: true })).toHaveAttribute("aria-current", "step")
+    await expect.poll(() => details.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await details.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    await expect.poll(() => details.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await expect(dismiss).toBeInViewport({ ratio: 1 })
+    await expect(send).toBeInViewport({ ratio: 1 })
 
-    await next.tap()
-
-    const back = question.getByRole("button", { name: "Back", exact: true })
-    const submit = question.getByRole("button", { name: "Submit", exact: true })
-    await expect(back).toBeInViewport({ ratio: 1 })
-    await expect(submit).toBeInViewport({ ratio: 1 })
-
-    const layout = await question.evaluate((root) => {
-      const details = root.querySelector<HTMLElement>('[data-slot="question-details"]')!
-      const options = root.querySelector<HTMLElement>('[data-slot="question-options"]')!
-      const footer = root.querySelector<HTMLElement>('[data-slot="question-footer"]')!
-      const detailsRect = details.getBoundingClientRect()
-      const optionsRect = options.getBoundingClientRect()
-      const footerRect = footer.getBoundingClientRect()
-
-      details.scrollTop = details.scrollHeight
-      const scrolledPrompt = details.scrollTop > 0
-
-      return {
-        promptScrollHeight: details.scrollHeight,
-        promptClientHeight: details.clientHeight,
-        scrolledPrompt,
-        optionsHeight: optionsRect.height,
-        optionsBelowPrompt: optionsRect.top >= detailsRect.bottom - 0.5,
-        footerBelowOptions: footerRect.top >= optionsRect.bottom - 9.5,
-        dockFitsViewport: root.getBoundingClientRect().bottom <= innerHeight + 0.5,
-      }
-    })
-
-    expect(layout.promptScrollHeight).toBeGreaterThan(852)
-    expect(layout.promptClientHeight).toBeGreaterThan(48)
-    expect(layout.promptScrollHeight).toBeGreaterThan(layout.promptClientHeight)
-    expect(layout.scrolledPrompt).toBe(true)
-    expect(layout.optionsHeight).toBeGreaterThan(80)
-    expect(layout.optionsBelowPrompt).toBe(true)
-    expect(layout.footerBelowOptions).toBe(true)
-    expect(layout.dockFitsViewport).toBe(true)
-
-    const lastOption = question.getByRole("radio", { name: /Export a diagnostic bundle/ })
-    await lastOption.scrollIntoViewIfNeeded()
-    await expect(lastOption).toBeInViewport({ ratio: 1 })
-    await lastOption.tap()
-    await expect(lastOption).toBeChecked()
-    await expect(submit).toBeInViewport({ ratio: 1 })
-
-    await submit.tap()
-    await expect(question).toBeHidden()
+    const last = list.getByRole("option", { name: /Export a diagnostic bundle/ })
+    await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    // Fractional prompt heights can leave a fraction of a pixel of the row's bottom padding clipped.
+    await expect(last).toBeInViewport({ ratio: 0.99 })
+    await expect(send).toBeInViewport({ ratio: 1 })
   })
 })
 
-test(
-  "minimizes and restores classic questions immediately for reduced motion and keyboard actions",
-  async ({ mount, page }) => {
-    await classicDock(page)
-    const component = await mount("app-current-session-surface--question-request")
-    const question = component.locator('[data-component="dock-prompt"][data-kind="question"]')
-    await expect(question.getByRole("radio", { name: /Focused/ })).toBeFocused()
-    await question.getByRole("button", { name: "Minimize question", exact: true }).press("Enter")
-    expect(
-      await question
-        .locator('[data-slot="question-options"]')
-        .evaluate((options) => options.getBoundingClientRect().height),
-    ).toBe(0)
-    await question.getByRole("button", { name: "Restore question", exact: true }).press("Enter")
-    await expect(question.getByRole("radio", { name: /Focused/ })).toBeFocused()
+test("folds and unfolds immediately with reduced motion", async ({ mount, page }) => {
+  const component = await mount("session-question-dock--composer-fold", { args: { series: false } })
+  const dock = questionDock(component)
+  await expect(dock.getByRole("listbox")).toBeFocused()
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce")
 
-    await page.emulateMedia({ reducedMotion: "reduce" })
-    await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce")
-    await question.getByRole("radio", { name: /Focused/ }).click()
+  // Read both heights in the same turn so an animated collapse can't satisfy this assertion after the fact.
+  const heights = await dock.evaluate((root) => {
+    const list = root.querySelector('[role="listbox"]')!
+    const before = list.getBoundingClientRect().height
+    root.querySelector<HTMLButtonElement>('button[aria-label="Minimize question"]')!.click()
+    const folded = list.getBoundingClientRect().height
+    root.querySelector<HTMLButtonElement>('button[aria-label="Restore question"]')!.click()
+    return { before, folded, restored: list.getBoundingClientRect().height }
+  })
+  expect(heights.before).toBeGreaterThan(0)
+  expect(heights.folded).toBe(0)
+  expect(heights.restored).toBe(heights.before)
+  await expect(dock.getByRole("listbox")).toBeFocused()
+})
 
-    const heights = await question.evaluate((root) => {
-      const options = root.querySelector<HTMLElement>('[data-slot="question-options"]')!
-      const before = options.getBoundingClientRect().height
-      root.querySelector<HTMLButtonElement>('button[aria-label="Minimize question"]')!.click()
-      const minimized = options.getBoundingClientRect().height
-      root.querySelector<HTMLButtonElement>('button[aria-label="Restore question"]')!.click()
-
-      return { before, minimized, restored: options.getBoundingClientRect().height }
-    })
-
-    expect(heights.before).toBeGreaterThan(0)
-    expect(heights.minimized).toBe(0)
-    expect(heights.restored).toBe(heights.before)
-  },
-)
-
-test.describe("New question UI", () => {
+test.describe("question composer", () => {
   const mountComposer = async (mount: (id: string) => Promise<Locator>) => {
-    const component = await mount("session-question-switch--composer-answer")
-    const dock = component.locator('[data-component="session-question-dock"][data-composer]')
+    const component = await mount("session-question-dock--composer-answer")
+    const dock = questionDock(component)
 
     return {
       component,
@@ -342,7 +183,10 @@ test.describe("New question UI", () => {
 
     await page.keyboard.press("Enter")
     await highlighted("Changed files")
-    await page.keyboard.press("Space")
+    // Holding Space must not toggle the marked answer off again.
+    await page.keyboard.down("Space")
+    await page.keyboard.down("Space")
+    await page.keyboard.up("Space")
 
     const terminal = await option("Terminal").boundingBox()
 
@@ -487,9 +331,9 @@ test.describe("New question UI", () => {
   })
 
   test("checks required and fixed answers before moving on and sending", async ({ mount, page }) => {
-    const component = await mount("session-question-switch--composer-checks")
+    const component = await mount("session-question-dock--composer-checks")
 
-    const dock = component.locator('[data-component="session-question-dock"][data-composer]')
+    const dock = questionDock(component)
 
     const field = dock.getByRole("textbox", { name: "Type your answer…", exact: true })
 
@@ -546,9 +390,9 @@ test.describe("New question UI", () => {
     mount,
     page,
   }) => {
-    const component = await mount("session-question-switch--composer-fold")
+    const component = await mount("session-question-dock--composer-fold")
 
-    const dock = component.locator('[data-component="session-question-dock"][data-composer]')
+    const dock = questionDock(component)
 
     const list = dock.getByRole("listbox")
 
@@ -606,9 +450,9 @@ test.describe("New question UI", () => {
   })
 
   test("folds a single question from its chevron, and a button beside × unfolds it", async ({ mount }) => {
-    const component = await mount("session-question-switch--composer-fold", { args: { series: false } })
+    const component = await mount("session-question-dock--composer-fold", { args: { series: false } })
 
-    const dock = component.locator('[data-component="session-question-dock"][data-composer]')
+    const dock = questionDock(component)
 
     const fold = dock.locator('[data-slot="question-fold-toggle"]')
 

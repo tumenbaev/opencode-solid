@@ -193,7 +193,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} đã trả lời",
   "ui.question.answer.none": "(không có câu trả lời)",
   "ui.question.review.notAnswered": "(chưa trả lời)",
-  "ui.question.multiHint": "Chọn tất cả các câu trả lời phù hợp",
   "ui.question.custom.placeholder": "Nhập câu trả lời của bạn…",
   "ui.tool.loadedFile": "Đã tải {{path}}",
   "ui.tool.loadedSkill": "Đã tải kỹ năng {{name}}",
@@ -401,7 +400,4 @@ export const dict = {
   "ui.sources.openFailed": "Không thể mở trang",
   "ui.sessionTimeline.notice.variantSwitched": "Đã chuyển biến thể sang {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Đã chuyển biến thể sang Mặc định",
-  "ui.question.singleHint": "Chọn một câu trả lời",
-  "ui.question.classic.multiHint": "Chọn tất cả các câu trả lời phù hợp",
-  "ui.question.custom.answerPlaceholder": "Nhập câu trả lời của riêng bạn…",
 }

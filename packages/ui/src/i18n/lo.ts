@@ -193,7 +193,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} ຕອບ",
   "ui.question.answer.none": "(ບໍ່​ມີ​ຄໍາ​ຕອບ​)",
   "ui.question.review.notAnswered": "(ບໍ່ຕອບ)",
-  "ui.question.multiHint": "ເລືອກຄຳຕອບທັງໝົດທີ່ນຳໃຊ້",
   "ui.question.custom.placeholder": "ພິມຄຳຕອບຂອງເຈົ້າ…",
   "ui.tool.loadedFile": "ໂຫຼດ {{path}} ແລ້ວ",
   "ui.tool.loadedSkill": "ໂຫຼດທັກສະ {{name}} ແລ້ວ",
@@ -401,7 +400,4 @@ export const dict = {
   "ui.sources.openFailed": "ບໍ່ສາມາດເປີດໜ້າໄດ້",
   "ui.sessionTimeline.notice.variantSwitched": "ປ່ຽນຕົວແປເປັນ {{variant}} ແລ້ວ",
   "ui.sessionTimeline.notice.variantDefault": "ປ່ຽນຕົວແປເປັນຄ່າເລີ່ມຕົ້ນແລ້ວ",
-  "ui.question.singleHint": "ເລືອກໜຶ່ງຄຳຕອບ",
-  "ui.question.classic.multiHint": "ເລືອກທຸກຄຳຕອບທີ່ກ່ຽວຂ້ອງ",
-  "ui.question.custom.answerPlaceholder": "ພິມຄຳຕອບຂອງທ່ານເອງ…",
 }

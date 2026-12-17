@@ -190,7 +190,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} javob berdi",
   "ui.question.answer.none": "(javob yo'q)",
   "ui.question.review.notAnswered": "(javob berilmagan)",
-  "ui.question.multiHint": "Barcha tegishli javoblarni tanlang",
   "ui.question.custom.placeholder": "Javobingizni yozing…",
   "ui.messagePart.context.match.one": "({{count}} moslik)",
   "ui.messagePart.context.match.other": "({{count}} moslik)",
@@ -404,7 +403,4 @@ export const dict = {
   "ui.sources.openFailed": "Sahifani ochib bo‘lmadi",
   "ui.sessionTimeline.notice.variantSwitched": "Variant {{variant}} ga almashtirildi",
   "ui.sessionTimeline.notice.variantDefault": "Variant standartga almashtirildi",
-  "ui.question.singleHint": "Bitta javobni tanlang",
-  "ui.question.classic.multiHint": "Barcha mos javoblarni tanlang",
-  "ui.question.custom.answerPlaceholder": "O‘z javobingizni yozing…",
 }

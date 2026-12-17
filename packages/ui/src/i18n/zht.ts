@@ -201,7 +201,6 @@ export const dict = {
   "ui.question.subtitle.answered": "已回答 {{count}} 題",
   "ui.question.answer.none": "（無答案）",
   "ui.question.review.notAnswered": "（未回答）",
-  "ui.question.multiHint": "可多選",
   "ui.question.custom.placeholder": "輸入你的答案…",
 
   "ui.fileSearch.placeholder": "搜尋",
@@ -422,7 +421,4 @@ export const dict = {
   "ui.sources.openFailed": "無法開啟頁面",
   "ui.sessionTimeline.notice.variantSwitched": "已將變體切換為 {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "已將變體切換為預設",
-  "ui.question.singleHint": "選取一個答案",
-  "ui.question.classic.multiHint": "選取所有適用的答案",
-  "ui.question.custom.answerPlaceholder": "輸入你自己的答案…",
 } satisfies Partial<Record<Keys, string>>

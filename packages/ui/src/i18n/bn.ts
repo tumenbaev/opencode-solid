@@ -190,7 +190,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} উত্তর দেওয়া হয়েছে",
   "ui.question.answer.none": "(কোন উত্তর নেই)",
   "ui.question.review.notAnswered": "(উত্তর দেওয়া হয়নি)",
-  "ui.question.multiHint": "প্রযোজ্য সমস্ত উত্তর নির্বাচন করুন",
   "ui.question.custom.placeholder": "আপনার উত্তর টাইপ করুন…",
   "ui.messagePart.context.match.one": "({{count}}টি মিল)",
   "ui.messagePart.context.match.other": "({{count}}টি মিল)",
@@ -407,7 +406,4 @@ export const dict = {
   "ui.sources.openFailed": "পৃষ্ঠা খোলা যায়নি",
   "ui.sessionTimeline.notice.variantSwitched": "ভ্যারিয়েন্ট {{variant}}-এ পরিবর্তন করা হয়েছে",
   "ui.sessionTimeline.notice.variantDefault": "ভ্যারিয়েন্ট ডিফল্টে পরিবর্তন করা হয়েছে",
-  "ui.question.singleHint": "একটি উত্তর নির্বাচন করুন",
-  "ui.question.classic.multiHint": "প্রযোজ্য সমস্ত উত্তর নির্বাচন করুন",
-  "ui.question.custom.answerPlaceholder": "আপনার নিজের উত্তর লিখুন…",
 }

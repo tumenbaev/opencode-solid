@@ -203,7 +203,6 @@ export const dict = {
   "ui.question.subtitle.answered": "Получено ответов: {{count}}",
   "ui.question.answer.none": "(нет ответа)",
   "ui.question.review.notAnswered": "(не отвечено)",
-  "ui.question.multiHint": "Выберите все подходящие",
   "ui.question.custom.placeholder": "Введите свой ответ…",
 
   "ui.fileSearch.placeholder": "Найти",
@@ -489,7 +488,4 @@ export const dict = {
   "ui.sources.openFailed": "Не удалось открыть страницу",
   "ui.sessionTimeline.notice.variantSwitched": "Вариант изменён на {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Вариант изменён на «По умолчанию»",
-  "ui.question.singleHint": "Выберите один ответ",
-  "ui.question.classic.multiHint": "Выберите все подходящие ответы",
-  "ui.question.custom.answerPlaceholder": "Введите свой ответ…",
 }

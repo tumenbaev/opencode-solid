@@ -557,7 +557,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "Подключено из ваших переменных окружения",
 
   "dialog.server.add.passwordPlaceholder": "пароль",
-  "session.question.progress": "{{current}} из {{total}} вопросов",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "Проводник",
   "session.header.reveal.finder": "Показать в Finder",
@@ -1244,7 +1243,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "Субагенты",
   "session.activity.section.shells": "Оболочки",
-  "session.question.title": "Вопрос",
   "session.elicitation.selectPlaceholder": "Выберите вариант",
   "session.websearch.unavailable": "Этот поисковый провайдер больше недоступен. Выберите другой.",
   "session.new.project.trigger.tooltip": "Выбрать проект",

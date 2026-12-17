@@ -191,7 +191,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} u përgjigj",
   "ui.question.answer.none": "(pa përgjigje)",
   "ui.question.review.notAnswered": "(nuk u përgjigj)",
-  "ui.question.multiHint": "Zgjidh të gjitha përgjigjet që zbatohen",
   "ui.question.custom.placeholder": "Shkruani përgjigjen tuaj…",
   "ui.tool.loadedFile": "U ngarkua {{path}}",
   "ui.tool.loadedSkill": "U ngarkua aftësia {{name}}",
@@ -401,7 +400,4 @@ export const dict = {
   "ui.sources.openFailed": "Faqja nuk mund të hapej",
   "ui.sessionTimeline.notice.variantSwitched": "Varianti u ndërrua në {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Varianti u ndërrua në të paracaktuarin",
-  "ui.question.singleHint": "Zgjidhni një përgjigje",
-  "ui.question.classic.multiHint": "Zgjidhni të gjitha përgjigjet që zbatohen",
-  "ui.question.custom.answerPlaceholder": "Shkruani përgjigjen tuaj…",
 }

@@ -191,7 +191,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} vastas",
   "ui.question.answer.none": "(pole vastust)",
   "ui.question.review.notAnswered": "(ei vastanud)",
-  "ui.question.multiHint": "Valige kõik sobivad vastused",
   "ui.question.custom.placeholder": "Sisesta oma vastus…",
   "ui.tool.loadedFile": "Laaditi {{path}}",
   "ui.tool.loadedSkill": "Laaditi oskus {{name}}",
@@ -400,7 +399,4 @@ export const dict = {
   "ui.sources.openFailed": "Lehte ei õnnestunud avada",
   "ui.sessionTimeline.notice.variantSwitched": "Variant vahetati: {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Variant vahetati: vaikimisi",
-  "ui.question.singleHint": "Vali üks vastus",
-  "ui.question.classic.multiHint": "Vali kõik sobivad vastused",
-  "ui.question.custom.answerPlaceholder": "Sisesta oma vastus…",
 }

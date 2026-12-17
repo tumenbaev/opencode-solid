@@ -1,5 +1,5 @@
 /* The question dock that answers from the composer: preset answers in a card, the custom answer and actions below. */
-[data-component="session-question-dock"][data-composer] > [data-component="dock-prompt"][data-kind="question"] {
+[data-component="session-question-dock"] > [data-component="dock-prompt"][data-kind="question"] {
   --question-custom-mark-duration: 180ms;
 
   gap: 8px;
@@ -92,29 +92,20 @@
 
   [data-slot="question-options"] {
     --option-inset: 10px;
-    --option-gap: 10px;
     --option-row-gap: 1px;
 
     gap: var(--option-row-gap);
-    margin: 0;
     /* The list holds focus while its highlighted answer shows where the keys act, as in the model picker. */
     outline: none;
     /* The highlight reaches 6px from the card's edges; the answers inside stay on the 16px line. */
     margin-inline: calc(-1 * var(--option-inset)) -6px;
-    padding: 0;
   }
 
   /* 7px + 20px label + 2px gap + 16px description + 7px = 52px. Without a description, 34px keeps the same 9px above
      the box. */
   [data-slot="question-option"] {
-    gap: var(--option-gap);
     min-block-size: 34px;
     padding: 6px var(--option-inset);
-
-    &,
-    &[data-picked="true"] {
-      box-shadow: none;
-    }
 
     &:has([data-slot="option-description"]) {
       padding-block: 7px;
@@ -122,10 +113,6 @@
 
     &:not(:has([data-slot="option-description"])) {
       align-items: center;
-    }
-
-    [data-slot="question-option-main"] {
-      gap: 2px;
     }
   }
 
@@ -244,47 +231,30 @@
       outline-offset: 2px;
     }
 
-    &[data-shown] {
-      inline-size: 16px;
-      margin-inline-start: 8px;
-      opacity: 1;
-      scale: 1;
-    }
-
     & + [data-slot="question-custom-input"] {
       padding-inline-start: 4px;
       transition: padding-inline-start var(--question-custom-mark-duration) cubic-bezier(0.2, 0, 0, 1);
     }
 
-    &[data-shown] + [data-slot="question-custom-input"] {
-      padding-inline-start: 6px;
-    }
-  }
+    &[data-shown],
+    &:has(+ [data-slot="question-custom-input"]:focus) {
+      inline-size: 16px;
+      margin-inline-start: 8px;
+      opacity: 1;
+      scale: 1;
 
-  [data-slot="question-custom-input"] {
-    flex: 1 1 12rem;
-    inline-size: auto;
-    min-inline-size: 0;
-    min-block-size: 28px;
-    padding: 4px 0;
-    padding-inline-start: 8px;
-    line-height: var(--line-height-base);
-
-    &::placeholder {
-      color: var(--v2-text-text-faint);
-    }
-
-    &[data-unchosen] {
-      color: var(--v2-text-text-faint);
+      & + [data-slot="question-custom-input"] {
+        padding-inline-start: 6px;
+      }
     }
   }
 }
 
-/* Folded, the New question UI keeps only its header. Clicking the header folds and unfolds it, and the header shows
+/* Folded, the dock keeps only its header. Clicking the header folds and unfolds it, and the header shows
    that on hover with a tint, keeping the default desktop cursor. Open, its fold button shows on hover where there are no
    progress dashes, and in their place on keyboard focus, so the header's right side gains nothing at rest; folded, a
    restore button sits beside ×. */
-[data-component="session-question-dock"][data-composer] > [data-component="dock-prompt"] {
+[data-component="session-question-dock"] > [data-component="dock-prompt"] {
   [data-slot="question-header"] {
     position: relative;
     isolation: isolate;
@@ -356,14 +326,21 @@
 }
 
 /* The dashes take the pointer, folded or not, so the chevron beneath them never catches a hover or a click. */
-[data-component="session-question-dock"][data-composer]
+[data-component="session-question-dock"]
   > [data-component="dock-prompt"]
   [data-slot="question-fold-swap"]:has([data-slot="question-progress"])
   > [data-slot="question-fold-toggle"] {
   pointer-events: none;
 }
 
-[data-component="session-question-dock"][data-composer][data-minimized] > [data-component="dock-prompt"] {
+[data-component="session-question-dock"][data-minimized] > [data-component="dock-prompt"] {
+  [data-slot="question-text"] {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
   [data-slot="question-footer"] {
     display: none;
   }
@@ -383,9 +360,7 @@
 
 /* The dashes and × keep their own clicks, so the header reads as one target away from them, and on the fold button. */
 @media (hover: hover) {
-  [data-component="session-question-dock"][data-composer]
-    > [data-component="dock-prompt"]
-    [data-slot="question-header"] {
+  [data-component="session-question-dock"] > [data-component="dock-prompt"] [data-slot="question-header"] {
     &:hover:not(:has([data-slot="question-header-actions"]:hover)),
     &:has([data-slot="question-fold-toggle"]:hover) {
       &::before {
@@ -402,7 +377,7 @@
 
   /* While the header is the hover target, the keyboard's highlighted answer steps back, so only one thing reads as
      hovered. The keyboard position is unchanged. */
-  [data-component="session-question-dock"][data-composer]
+  [data-component="session-question-dock"]
     > [data-component="dock-prompt"]
     [data-slot="question-body"]:is(
       :has([data-slot="question-header"]:hover):not(:has([data-slot="question-header-actions"]:hover)),

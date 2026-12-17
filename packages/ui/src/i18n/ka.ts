@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} უპასუხა",
   "ui.question.answer.none": "(პასუხი არ არის)",
   "ui.question.review.notAnswered": "(უპასუხა)",
-  "ui.question.multiHint": "აირჩიეთ ყველა შესაბამისი პასუხი",
   "ui.question.custom.placeholder": "აკრიფეთ თქვენი პასუხი…",
   "ui.messagePart.context.match.one": "({{count}} დამთხვევა)",
   "ui.messagePart.context.match.other": "({{count}} დამთხვევა)",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "გვერდის გახსნა ვერ მოხერხდა",
   "ui.sessionTimeline.notice.variantSwitched": "ვარიანტი შეიცვალა: {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "ვარიანტი შეიცვალა: ნაგულისხმევი",
-  "ui.question.singleHint": "აირჩიეთ ერთი პასუხი",
-  "ui.question.classic.multiHint": "აირჩიეთ ყველა შესაბამისი პასუხი",
-  "ui.question.custom.answerPlaceholder": "აკრიფეთ საკუთარი პასუხი…",
 }

@@ -135,7 +135,7 @@ export const iconUsageByFile = {
   "packages/app/src/session/header/session-header-actions.tsx": ["layout-right", "layout-right-full"],
   "packages/app/src/session/lab-model.tsx": ["folder"],
   "packages/app/src/session/requests/session-permission-dock.tsx": ["warning"],
-  "packages/app/src/session/requests/session-question-dock-classic.tsx": ["check", "chevron-down", "close"],
+  "packages/app/src/session/requests/session-question-dock.tsx": ["check", "chevron-down", "close"],
   "packages/app/src/session/requests/session-secret-dock.tsx": ["eye", "lock", "outline-eye-slash"],
   "packages/app/src/session/route-error.tsx": ["close"],
   "packages/app/src/session/screen.tsx": ["chevron-down"],

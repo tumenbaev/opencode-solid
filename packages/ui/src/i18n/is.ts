@@ -191,7 +191,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} svaraði",
   "ui.question.answer.none": "(ekkert svar)",
   "ui.question.review.notAnswered": "(ekki svarað)",
-  "ui.question.multiHint": "Veldu öll svör sem eiga við",
   "ui.question.custom.placeholder": "Sláðu inn svarið þitt…",
   "ui.tool.loadedFile": "{{path}} hlaðið",
   "ui.tool.loadedSkill": "Færninni {{name}} hlaðið",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "Ekki tókst að opna síðu",
   "ui.sessionTimeline.notice.variantSwitched": "Skipti um afbrigði í {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Skipti um afbrigði í Sjálfgefið",
-  "ui.question.singleHint": "Veldu eitt svar",
-  "ui.question.classic.multiHint": "Veldu öll svör sem eiga við",
-  "ui.question.custom.answerPlaceholder": "Sláðu inn þitt eigið svar…",
 }

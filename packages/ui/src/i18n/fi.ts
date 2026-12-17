@@ -207,7 +207,6 @@ export const dict = {
   "ui.question.subtitle.answered": "Vastatut kysymykset: {{count}}",
   "ui.question.answer.none": "(ei vastausta)",
   "ui.question.review.notAnswered": "(ei vastattu)",
-  "ui.question.multiHint": "Valitse kaikki sopivat vastaukset",
   "ui.question.custom.placeholder": "Kirjoita vastauksesi…",
   "ui.lineComment.contextPlaceholder": "Lisää tämän muutoksen konteksti",
   "ui.promptInput.noMatchingItems": "Ei vastaavia kohteita",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "Sivua ei voitu avata",
   "ui.sessionTimeline.notice.variantSwitched": "Variantiksi vaihdettiin {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Variantiksi vaihdettiin oletus",
-  "ui.question.singleHint": "Valitse yksi vastaus",
-  "ui.question.classic.multiHint": "Valitse kaikki sopivat vastaukset",
-  "ui.question.custom.answerPlaceholder": "Kirjoita oma vastauksesi…",
 }

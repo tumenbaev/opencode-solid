@@ -108,7 +108,6 @@ describe("settings schema", () => {
         mobileTitlebarPosition: "top",
         immersiveReading: true,
         followUpBehavior: "steer",
-        questionSubmitKey: "enter",
       },
       appearance: {
         fontSize: 14,
@@ -141,6 +140,16 @@ describe("settings schema", () => {
     expect(decode(encode(settings)).general.immersiveReading).toBe(false)
   })
 
+  test("ignores retired question preferences while preserving other settings", () => {
+    const settings = decode({
+      general: { questionComposer: false, questionSubmitKey: "mod+enter", autoSave: false },
+    })
+    expect(settings.general.autoSave).toBe(false)
+    expect(settings.general).not.toHaveProperty("questionComposer")
+    expect(settings.general).not.toHaveProperty("questionSubmitKey")
+    expect(decode(encode(settings))).toEqual(settings)
+  })
+
   test("defaults invalid preferences locally while retaining valid siblings", () => {
     const settings = decode({
       general: {
@@ -149,10 +158,8 @@ describe("settings schema", () => {
         releaseNotes: undefined,
         reasoningMode: 3,
         followUpBehavior: "invalid",
-        questionSubmitKey: "invalid",
         backgroundActivity: "invalid",
         timelineWidth: "invalid",
-        questionComposer: "invalid",
         sidebarOrganize: "off",
       },
       appearance: { fontSize: "large", mono: "Custom Mono", tabLayout: "vertical", showProjectName: true },
@@ -168,7 +175,6 @@ describe("settings schema", () => {
       autoSave: false,
       timelineDetail: timelinePresets[2].value,
       followUpBehavior: "steer",
-      questionSubmitKey: "enter",
       backgroundActivity: "left",
       timelineWidth: "comfortable",
     })

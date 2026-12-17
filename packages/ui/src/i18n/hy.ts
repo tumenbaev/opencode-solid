@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} պատասխանել է",
   "ui.question.answer.none": "(պատասխան չկա)",
   "ui.question.review.notAnswered": "(պատասխանված չէ)",
-  "ui.question.multiHint": "Ընտրեք բոլոր համապատասխան պատասխանները",
   "ui.question.custom.placeholder": "Մուտքագրեք ձեր պատասխանը…",
   "ui.messagePart.context.match.one": "({{count}} համընկնում)",
   "ui.messagePart.context.match.other": "({{count}} համընկնում)",
@@ -403,7 +402,4 @@ export const dict = {
   "ui.sources.openFailed": "Չհաջողվեց բացել էջը",
   "ui.sessionTimeline.notice.variantSwitched": "Տարբերակը փոխվեց՝ {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Տարբերակը փոխվեց՝ Լռելյայն",
-  "ui.question.singleHint": "Ընտրեք մեկ պատասխան",
-  "ui.question.classic.multiHint": "Ընտրեք բոլոր համապատասխան պատասխանները",
-  "ui.question.custom.answerPlaceholder": "Մուտքագրեք ձեր սեփական պատասխանը…",
 }

@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} jogap berdi",
   "ui.question.answer.none": "(jogap ýok)",
   "ui.question.review.notAnswered": "(jogap berilmedi)",
-  "ui.question.multiHint": "Appliceshli jogaplary saýlaň",
   "ui.question.custom.placeholder": "Jogabyňyzy ýazyň …",
   "ui.messagePart.context.match.one": "({{count}} gabat gelme)",
   "ui.messagePart.context.match.other": "({{count}} gabat gelme)",
@@ -400,7 +399,4 @@ export const dict = {
   "ui.sources.openFailed": "Sahypany açyp bolmady",
   "ui.sessionTimeline.notice.variantSwitched": "Wariant {{variant}} görnüşine çalşyldy",
   "ui.sessionTimeline.notice.variantDefault": "Wariant bellenen görnüşe çalşyldy",
-  "ui.question.singleHint": "Bir jogap saýlaň",
-  "ui.question.classic.multiHint": "Laýyk gelýän ähli jogaplary saýlaň",
-  "ui.question.custom.answerPlaceholder": "Öz jogabyňyzy ýazyň…",
 }

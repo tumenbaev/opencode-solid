@@ -189,7 +189,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} جواب دتا گیا",
   "ui.question.answer.none": "(کوئی جواب نئیں)",
   "ui.question.review.notAnswered": "(جواب نئیں دتا گیا)",
-  "ui.question.multiHint": "لاگو ہون آلے سارے جواباں نوں چنو",
   "ui.question.custom.placeholder": "اپنا جواب ٹائپ کرو…",
   "ui.messagePart.context.match.one": "({{count}} میل)",
   "ui.messagePart.context.match.other": "({{count}} میل)",
@@ -408,7 +407,4 @@ export const dict = {
   "ui.sources.openFailed": "صفحہ نئیں کھل سکیا",
   "ui.sessionTimeline.notice.variantSwitched": "قسم ⁨{{variant}}⁩ تے بدلی گئی",
   "ui.sessionTimeline.notice.variantDefault": "قسم ڈیفالٹ تے بدلی گئی",
-  "ui.question.singleHint": "اک جواب چنو",
-  "ui.question.classic.multiHint": "لاگو ہون آلے سارے جواب چنو",
-  "ui.question.custom.answerPlaceholder": "اپنا جواب ٹائپ کرو…",
 }

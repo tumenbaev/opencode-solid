@@ -190,7 +190,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} जवाफ दिइयो",
   "ui.question.answer.none": "(कुनै जवाफ छैन)",
   "ui.question.review.notAnswered": "(उत्तर दिइएन)",
-  "ui.question.multiHint": "लागू हुने सबै उत्तरहरू चयन गर्नुहोस्",
   "ui.question.custom.placeholder": "आफ्नो उत्तर टाइप गर्नुहोस्…",
   "ui.messagePart.context.match.one": "({{count}} मिलान)",
   "ui.messagePart.context.match.other": "({{count}} मिलानहरू)",
@@ -407,7 +406,4 @@ export const dict = {
   "ui.sources.openFailed": "पृष्ठ खोल्न सकिएन",
   "ui.sessionTimeline.notice.variantSwitched": "भेरियन्ट {{variant}} मा बदलियो",
   "ui.sessionTimeline.notice.variantDefault": "भेरियन्ट पूर्वनिर्धारितमा बदलियो",
-  "ui.question.singleHint": "एउटा उत्तर चयन गर्नुहोस्",
-  "ui.question.classic.multiHint": "लागू हुने सबै उत्तरहरू चयन गर्नुहोस्",
-  "ui.question.custom.answerPlaceholder": "आफ्नै उत्तर टाइप गर्नुहोस्…",
 }

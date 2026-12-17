@@ -219,7 +219,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} beantwortet",
   "ui.question.answer.none": "(keine Antwort)",
   "ui.question.review.notAnswered": "(nicht beantwortet)",
-  "ui.question.multiHint": "Alle zutreffenden auswählen",
   "ui.question.custom.placeholder": "Eigene Antwort eingeben…",
 
   "ui.fileSearch.placeholder": "Suchen",
@@ -428,7 +427,4 @@ export const dict = {
   "ui.sources.openFailed": "Seite konnte nicht geöffnet werden",
   "ui.sessionTimeline.notice.variantSwitched": "Variante zu {{variant}} gewechselt",
   "ui.sessionTimeline.notice.variantDefault": "Variante zu Standard gewechselt",
-  "ui.question.singleHint": "Wählen Sie eine Antwort",
-  "ui.question.classic.multiHint": "Wählen Sie alle zutreffenden Antworten",
-  "ui.question.custom.answerPlaceholder": "Eigene Antwort eingeben…",
 } satisfies Partial<Record<Keys, string>>

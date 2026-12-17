@@ -8,22 +8,34 @@ import {
 import type { FormInfo } from "@opencode/client/promise"
 import { Show } from "solid-js"
 import { SessionPreview } from "./lab-model"
-import { SessionQuestionDockClassic } from "./requests/session-question-dock-classic"
+import { SessionQuestionDock } from "./requests/session-question-dock"
 
 export default {
-  title: "OpenCode/Session/Question switch",
-  id: "session-question-switch",
+  title: "OpenCode/Session/Question dock",
+  id: "session-question-dock",
   component: SessionPreview,
   parameters: {
     layout: "fullscreen",
     docs: {
       description: {
-        component:
-          "The question dock: the New question UI, which answers from the composer and is on by default, and the classic dock, which Settings › Experimental › New question UI switches back to.",
+        component: "Answer a session question by picking an option or typing a custom answer when allowed.",
       },
     },
   },
 }
+
+const previewQuestion = (request: FormInfo) => (finish: (activity: string) => void) => (
+  <SessionQuestionDock
+    request={request}
+    respond={(action) =>
+      finish(
+        action.type === "reply"
+          ? `Answered locally: ${JSON.stringify(action.answer)}`
+          : "Dismissed the question locally",
+      )
+    }
+  />
+)
 
 // Questions of different lengths, with and without answer descriptions, ending in a text-only one.
 const composerAnswerRequest = {
@@ -97,13 +109,12 @@ const composerAnswerRequest = {
 } satisfies FormInfo
 
 export const ComposerAnswer = {
-  name: "New question UI",
+  name: "Answer in the composer",
   globals: { theme: "dark" },
   parameters: {
     docs: {
       description: {
-        page:
-          "Focus stays in the composer: ↑ and ↓ highlight an answer, Space or its number marks it, and typing writes a custom answer. Clicking the question's header folds the question to its header, and the chevron beside × unfolds it. Answering or dismissing restores the chat draft. Use Reset to try again.",
+        page: "Use ↑ and ↓ to highlight a choice and Space to mark it. A number key answers a single-choice question or marks a choice in a multiselect. Enter advances or sends; Shift+Enter adds a line when typing a custom answer. Answering or dismissing restores the chat draft. Use Reset to try again.",
       },
     },
   },
@@ -113,19 +124,7 @@ export const ComposerAnswer = {
       description="opencode · question composer"
       document={questionPendingDocument}
       draft="Keep the review panel compact on smaller screens."
-      composerPreview={(finish) => (
-        <SessionQuestionDockClassic
-          request={composerAnswerRequest}
-          composer
-          respond={(action) =>
-            finish(
-              action.type === "reply"
-                ? `Answered locally: ${JSON.stringify(action.answer)}`
-                : "Dismissed the question locally",
-            )
-          }
-        />
-      )}
+      composerPreview={previewQuestion(composerAnswerRequest)}
     />
   ),
 }
@@ -170,26 +169,14 @@ const composerChecksRequest = {
 } satisfies FormInfo
 
 export const ComposerChecks = {
-  name: "New question UI, required and fixed answers",
+  name: "Required and fixed answers",
   render: () => (
     <SessionPreview
       title="Add the Session review panel"
       description="opencode · question composer"
       document={questionPendingDocument}
       draft="Keep the review panel compact on smaller screens."
-      composerPreview={(finish) => (
-        <SessionQuestionDockClassic
-          request={composerChecksRequest}
-          composer
-          respond={(action) =>
-            finish(
-              action.type === "reply"
-                ? `Answered locally: ${JSON.stringify(action.answer)}`
-                : "Dismissed the question locally",
-            )
-          }
-        />
-      )}
+      composerPreview={previewQuestion(composerChecksRequest)}
     />
   ),
 }
@@ -223,13 +210,12 @@ Which layout should I implement?`,
 // Clicking the question's header folds it to the header and back, to read the conversation behind it. Folded, it stays
 // pending and still blocks a new prompt.
 export const ComposerFold = {
-  name: "New question UI, fold",
+  name: "Fold the question",
   globals: { theme: "dark" },
   parameters: {
     docs: {
       description: {
-        page:
-          "Click the question's header to fold it to the header, and click it again, or the chevron beside ×, to unfold it. Hovering the header tints it; with a single question its chevron also shows on hover, and Tab reaches it as a button. The dashes and × keep their own clicks, and folded, a dash switches the question the header shows. Switching questions animates the card's height. Folded, the question still blocks a new prompt.",
+        page: "Click the header to fold or unfold the question, or use the chevron, which Tab can reach. The progress dashes can switch questions while folded, and × dismisses the request. A folded question still blocks a new chat prompt.",
       },
     },
   },
@@ -251,101 +237,17 @@ export const ComposerFold = {
           description="opencode · question composer"
           document={foldDocument}
           draft="Keep the review panel compact on smaller screens."
-          composerPreview={(finish) => (
-            <SessionQuestionDockClassic
-              request={{
-                ...composerAnswerRequest,
-                id: "form_fold",
-                fields: [
-                  { ...composerAnswerRequest.fields[0], description: foldQuestions[args.question] },
-                  ...(args.series ? composerAnswerRequest.fields.slice(1) : []),
-                ],
-              }}
-              composer
-              respond={(action) =>
-                finish(
-                  action.type === "reply"
-                    ? `Answered locally: ${JSON.stringify(action.answer)}`
-                    : "Dismissed the question locally",
-                )
-              }
-            />
-          )}
+          composerPreview={previewQuestion({
+            ...composerAnswerRequest,
+            id: "form_fold",
+            fields: [
+              { ...composerAnswerRequest.fields[0], description: foldQuestions[args.question] },
+              ...(args.series ? composerAnswerRequest.fields.slice(1) : []),
+            ],
+          })}
         />
       )}
     </Show>
-  ),
-}
-
-// Several questions of different lengths and kinds in a row.
-export const QuestionSeries = {
-  render: () => (
-    <SessionPreview
-      title="Decide what to build next"
-      description="opencode · modular-session-ui"
-      document={questionPendingDocument}
-      request={{
-        type: "question",
-        value: {
-          ...activeQuestionRequest,
-          fields: [
-            activeQuestionRequest.fields[0],
-            {
-              key: "eval",
-              type: "string",
-              title: "Eval",
-              description: "Build the skill-trigger eval: the full list against a budgeted one, on real prompts?",
-              options: [
-                {
-                  value: "build",
-                  label: "Build the eval (Recommended)",
-                  description: "Measurement only. No change to the product.",
-                },
-                {
-                  value: "trim",
-                  label: "Also trim our skills",
-                  description: "Eval, plus shorten skill descriptions over 1,024 characters.",
-                },
-                { value: "later", label: "Not now", description: "Park it." },
-              ],
-              custom: true,
-            },
-            {
-              ...activeQuestionRequest.fields[1],
-              options: [...activeQuestionRequest.fields[1].options, { value: "diagnostics", label: "Diagnostics" }],
-            },
-            {
-              key: "backup",
-              type: "string",
-              title: "Backup",
-              description:
-                "motion-lint has five unpushed commits on main, plus other branches and uncommitted edits. Push it to the private repo as a backup?",
-              options: [
-                {
-                  value: "push",
-                  label: "Push it (Recommended)",
-                  description: "Commit the work in progress to a branch and push everything.",
-                },
-                { value: "local", label: "Leave local", description: "Don't push." },
-              ],
-              custom: true,
-            },
-            {
-              key: "levers",
-              type: "multiselect",
-              title: "Levers",
-              description: "Which levers should I build now?",
-              options: [
-                { value: "sweep", label: "Stale PR sweep" },
-                { value: "diet", label: "Review diet" },
-                { value: "ladder", label: "Resume ladder" },
-                { value: "none", label: "None for now" },
-              ],
-            },
-          ],
-        },
-      }}
-    />
   ),
 }
 

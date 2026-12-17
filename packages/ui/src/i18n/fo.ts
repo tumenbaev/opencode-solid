@@ -191,7 +191,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} svarað",
   "ui.question.answer.none": "(einki svar)",
   "ui.question.review.notAnswered": "(ikki svarað)",
-  "ui.question.multiHint": "Vel øll svar, sum eru galdandi",
   "ui.question.custom.placeholder": "Skriva títt svar…",
   "ui.tool.loadedFile": "{{path}} varð lisið inn",
   "ui.tool.loadedSkill": "Førleikin {{name}} varð lisin inn",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "Kundi ikki lata síðuna upp",
   "ui.sessionTimeline.notice.variantSwitched": "Skifti variant til {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Skifti variant til Forsett",
-  "ui.question.singleHint": "Vel eitt svar",
-  "ui.question.classic.multiHint": "Vel øll svar, sum hóska",
-  "ui.question.custom.answerPlaceholder": "Skriva títt egna svar…",
 }

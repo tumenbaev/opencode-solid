@@ -191,7 +191,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} απάντησε",
   "ui.question.answer.none": "(καμία απάντηση)",
   "ui.question.review.notAnswered": "(δεν απαντήθηκε)",
-  "ui.question.multiHint": "Επιλογή όλων των απαντήσεων που ισχύουν",
   "ui.question.custom.placeholder": "Πληκτρολογήστε την απάντησή σας…",
   "ui.tool.loadedFile": "Φορτώθηκε το {{path}}",
   "ui.tool.loadedSkill": "Φορτώθηκε η δεξιότητα {{name}}",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "Δεν ήταν δυνατό το άνοιγμα της σελίδας",
   "ui.sessionTimeline.notice.variantSwitched": "Η παραλλαγή άλλαξε σε {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Η παραλλαγή άλλαξε σε Προεπιλογή",
-  "ui.question.singleHint": "Επιλέξτε μία απάντηση",
-  "ui.question.classic.multiHint": "Επιλέξτε όλες τις απαντήσεις που ισχύουν",
-  "ui.question.custom.answerPlaceholder": "Πληκτρολογήστε τη δική σας απάντηση…",
 }

@@ -309,7 +309,6 @@ export const dict = {
   "session.files.selectToOpen": "Нээх файлаа сонгоно уу",
   "session.messages.loading": "Мессежүүдийг ачаалж байна…",
   "session.messages.jumpToLatest": "Сүүлийнх рүү шилжих",
-  "session.question.progress": "{{total}} асуултын {{current}}",
   "session.question.minimize": "Асуултыг багасгах",
   "session.question.restore": "Асуултыг сэргээх",
   "session.new.project.new": "Шинэ төсөл",
@@ -1151,7 +1150,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "Дэд агентууд",
   "session.activity.section.shells": "Shell-үүд",
-  "session.question.title": "Асуулт",
   "session.elicitation.selectPlaceholder": "Сонголт хийнэ үү",
   "session.websearch.unavailable":
     "Тэр хайлтын үйлчилгээ үзүүлэгч боломжгүй болсон. Өөр үйлчилгээ үзүүлэгч сонгоно уу.",

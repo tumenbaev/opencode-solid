@@ -193,7 +193,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} válaszolt",
   "ui.question.answer.none": "(nincs válasz)",
   "ui.question.review.notAnswered": "(nem válaszolt)",
-  "ui.question.multiHint": "Válassza ki az összes megfelelő választ",
   "ui.question.custom.placeholder": "Írja be a választ…",
   "ui.tool.loadedFile": "{{path}} betöltve",
   "ui.tool.loadedSkill": "A(z) {{name}} készség betöltve",
@@ -402,7 +401,4 @@ export const dict = {
   "ui.sources.openFailed": "Nem sikerült megnyitni az oldalt",
   "ui.sessionTimeline.notice.variantSwitched": "Változat átváltva erre: {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Változat átváltva erre: Alapértelmezett",
-  "ui.question.singleHint": "Válasszon egy választ",
-  "ui.question.classic.multiHint": "Válassza ki az összes megfelelő választ",
-  "ui.question.custom.answerPlaceholder": "Írja be a saját válaszát…",
 }

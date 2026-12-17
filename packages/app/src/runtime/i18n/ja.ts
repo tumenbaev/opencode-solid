@@ -561,7 +561,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "環境変数から接続されました",
 
   "dialog.server.add.passwordPlaceholder": "パスワード",
-  "session.question.progress": "{{total}} 問中 {{current}} 問",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "エクスプローラー",
   "session.header.reveal.finder": "Finderで表示",
@@ -1151,7 +1150,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "サブエージェント",
   "session.activity.section.shells": "シェル",
-  "session.question.title": "質問",
   "session.elicitation.selectPlaceholder": "オプションを選択",
   "session.websearch.unavailable": "その検索プロバイダーは利用できなくなりました。別のプロバイダーを選択してください。",
   "session.new.project.trigger.tooltip": "プロジェクトを選択",

@@ -194,7 +194,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} ဖြေဆိုခဲ့သည်။",
   "ui.question.answer.none": "(အဖြေမရှိ)",
   "ui.question.review.notAnswered": "(မဖြေပါ)",
-  "ui.question.multiHint": "သက်ဆိုင်သည့် အဖြေအားလုံးကို ရွေးပါ။",
   "ui.question.custom.placeholder": "သင့်အဖြေကို ရိုက်ထည့်ပါ…",
   "ui.tool.loadedFile": "{{path}} ကို ဖွင့်ပြီးပါပြီ",
   "ui.tool.loadedSkill": "{{name}} ကျွမ်းကျင်မှုကို ဖွင့်ပြီးပါပြီ",
@@ -403,7 +402,4 @@ export const dict = {
   "ui.sources.openFailed": "စာမျက်နှာကို ဖွင့်၍ မရပါ",
   "ui.sessionTimeline.notice.variantSwitched": "မော်ဒယ်အမျိုးအစားကို {{variant}} သို့ ပြောင်းခဲ့သည်",
   "ui.sessionTimeline.notice.variantDefault": "မော်ဒယ်အမျိုးအစားကို မူရင်းသို့ ပြောင်းခဲ့သည်",
-  "ui.question.singleHint": "အဖြေတစ်ခု ရွေးပါ",
-  "ui.question.classic.multiHint": "သက်ဆိုင်သော အဖြေအားလုံးကို ရွေးပါ",
-  "ui.question.custom.answerPlaceholder": "သင့်ကိုယ်ပိုင်အဖြေကို ရိုက်ထည့်ပါ…",
 }

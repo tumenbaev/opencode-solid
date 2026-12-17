@@ -245,7 +245,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} respondidas",
   "ui.question.answer.none": "(sin respuesta)",
   "ui.question.review.notAnswered": "(no respondida)",
-  "ui.question.multiHint": "Selecciona todas las que correspondan",
   "ui.question.custom.placeholder": "Escribe tu respuesta…",
 
   "ui.fileSearch.placeholder": "Buscar",
@@ -436,9 +435,6 @@ export const dict = {
   "ui.sources.openFailed": "No se pudo abrir la página",
   "ui.sessionTimeline.notice.variantSwitched": "Se cambió la variante a {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Se cambió la variante a Predeterminada",
-  "ui.question.singleHint": "Selecciona una respuesta",
-  "ui.question.classic.multiHint": "Selecciona todas las respuestas que correspondan",
-  "ui.question.custom.answerPlaceholder": "Escribe tu propia respuesta…",
   "ui.messagePart.context.matchCount.many": "{{count}} coincidencias",
   "ui.timeline.activity.files.many": "{{count}} archivos",
   "ui.timeline.activity.reads.many": "{{count}} lecturas",

@@ -216,7 +216,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} zodpovedaných",
   "ui.question.answer.none": "(žiadna odpoveď)",
   "ui.question.review.notAnswered": "(nezodpovedané)",
-  "ui.question.multiHint": "Vyberte všetky platné odpovede",
   "ui.question.custom.placeholder": "Napíšte svoju odpoveď…",
   "ui.messagePart.context.match.one": "({{count}} zhoda)",
   "ui.messagePart.context.match.other": "({{count}} zhôd)",
@@ -471,7 +470,4 @@ export const dict = {
   "ui.sources.openFailed": "Stránku sa nepodarilo otvoriť",
   "ui.sessionTimeline.notice.variantSwitched": "Variant prepnutý na {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Variant prepnutý na predvolený",
-  "ui.question.singleHint": "Vyberte jednu odpoveď",
-  "ui.question.classic.multiHint": "Vyberte všetky vhodné odpovede",
-  "ui.question.custom.answerPlaceholder": "Napíšte vlastnú odpoveď…",
 }

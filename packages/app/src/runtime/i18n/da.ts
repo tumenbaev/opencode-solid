@@ -700,7 +700,6 @@ export const dict = {
   "settings.providers.connected.environmentDescription": "Tilsluttet fra dine miljøvariabler",
 
   "dialog.server.add.passwordPlaceholder": "adgangskode",
-  "session.question.progress": "{{current}} af {{total}} spørgsmål",
   "session.header.open.finder": "Finder",
   "session.header.open.fileExplorer": "Stifinder",
   "session.header.reveal.finder": "Vis i Finder",
@@ -1194,7 +1193,6 @@ export const dict = {
   "session.activity.summary": "{{subagents}} · {{shells}}",
   "session.activity.section.subagents": "Underagenter",
   "session.activity.section.shells": "Shells",
-  "session.question.title": "Spørgsmål",
   "session.elicitation.selectPlaceholder": "Vælg en mulighed",
   "session.websearch.unavailable": "Den søgeudbyder er ikke længere tilgængelig. Vælg en anden.",
   "session.new.project.trigger.tooltip": "Vælg projekt",

@@ -188,7 +188,6 @@ export const dict = {
   "ui.question.subtitle.answered": "{{count}} отговори",
   "ui.question.answer.none": "(без отговор)",
   "ui.question.review.notAnswered": "(без отговор)",
-  "ui.question.multiHint": "Изберете всички приложими отговори",
   "ui.question.custom.placeholder": "Въведете вашия отговор…",
   "ui.messagePart.context.match.one": "({{count}} съвпадение)",
   "ui.messagePart.context.match.other": "({{count}} съвпадения)",
@@ -400,7 +399,4 @@ export const dict = {
   "ui.sources.openFailed": "Страницата не можа да бъде отворена",
   "ui.sessionTimeline.notice.variantSwitched": "Вариантът е сменен на {{variant}}",
   "ui.sessionTimeline.notice.variantDefault": "Вариантът е сменен на „По подразбиране“",
-  "ui.question.singleHint": "Изберете един отговор",
-  "ui.question.classic.multiHint": "Изберете всички подходящи отговори",
-  "ui.question.custom.answerPlaceholder": "Въведете свой отговор…",
 }
