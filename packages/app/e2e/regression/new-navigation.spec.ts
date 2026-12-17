@@ -81,25 +81,41 @@ test("discarding the last draft keeps the Sessions sidebar usable", async ({ pag
   await expect(list.locator("[data-row][data-selected]")).toContainText(c.title)
 })
 
-test("the mobile Sessions drawer opens a session that is not an open tab and closes", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 720 })
-  await mockWorkspace(page, {
-    name: "NavMobile",
-    sessions: dated,
-    seed: { tabs: [a.id] },
-  })
-  await page.goto(sessionHref(a.id))
-  await expectSessionTitle(page, a.title)
-  await page.locator('[data-slot="mobile-tabs-trigger"]').click()
+test.describe("Mobile Sessions", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 720 } })
 
-  const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
-  const list = drawer.locator('[data-component="navigation-list"]')
-  const target = list.locator('[data-slot="navigation-row"]').filter({ hasText: b.title })
-  await expect(target).toBeVisible()
-  await target.click()
-  await expectSessionTitle(page, b.title)
-  await expect(drawer).toBeHidden()
-  await expect(page.locator('[data-slot="mobile-tab-title"]')).toHaveText(b.title)
+  test("a long press offers actions and one tap opens a session from Home or the drawer", async ({ page }) => {
+    await mockWorkspace(page, { name: "NavMobile", sessions: dated, seed: { tabs: [a.id] } })
+    await page.goto("/")
+    const home = page.locator('[data-slot="mobile-sessions-home"]')
+    const target = home.getByText(a.title, { exact: true })
+    await target.tap({ trial: true })
+    const { x, y, width, height } = (await target.boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    // Hold until the menu opens, then release so the browser can send compatibility mouse events.
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    })
+    const pin = page.getByRole("menuitem", { name: "Pin", exact: true })
+    await expect(pin).toBeVisible()
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await pin.tap()
+    const pinned = home.locator('[data-section="pinned"]').getByText(a.title, { exact: true })
+    await expect(pinned).toBeVisible()
+    await pinned.tap()
+    await expectSessionTitle(page, a.title)
+
+    await page.locator('[data-slot="mobile-tabs-trigger"]').tap()
+    const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
+    const row = drawer.locator('[data-slot="navigation-row"]').filter({ hasText: b.title })
+    await expect(row).toBeVisible()
+    await expect(row.getByRole("button", { name: "Pin", exact: true })).toBeHidden()
+    await row.tap()
+    await expectSessionTitle(page, b.title)
+    await expect(drawer).toBeHidden()
+    await expect(page.locator('[data-slot="mobile-tab-title"]')).toHaveText(b.title)
+  })
 })
 
 test("mobile Home and drawer persist grouping independently, sharing Home grouping with desktop", async ({ page }) => {

@@ -301,6 +301,12 @@ export function NavigationList(props: NavigationListProps) {
       class="flex size-full min-h-0 flex-col [app-region:no-drag]"
       onKeyDown={onKeyDown}
       onFocusIn={onFocusIn}
+      onTouchEnd={(event) => {
+        // After a long press, don't let the release synthesize a mousedown or click through the open menu.
+        if (event.target instanceof Element && event.target.closest(ROW_LINK)?.hasAttribute("data-expanded")) {
+          event.preventDefault()
+        }
+      }}
     >
       <div class="flex w-full shrink-0 flex-col gap-[3px]">
         <Show when={props.onNewSession} keyed>

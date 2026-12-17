@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, startTransition, type JSX } from "solid-js"
+import { createMediaQuery } from "@solid-primitives/media"
 import { useLocation, useNavigate } from "@solidjs/router"
 import { Schema } from "effect"
 import { Menu } from "@opencode/ui/menu"
@@ -231,6 +232,23 @@ export function NavigationSessions(props: {
     )
   }
 
+  // Touch browsers can spend the first tap revealing hover controls. Keep actions in the long-press menu instead.
+  const hover = createMediaQuery("(hover: hover)")
+  const rowActions = (row: SessionRow) => (
+    <NavigationRowActionButtons
+      row={row}
+      // Pinned rows show no pin icon, so they always offer Unpin.
+      actions={(row.pinned
+        ? toggleRowAction(settings.navigation.get().rowActions, "pin", true)
+        : settings.navigation.get().rowActions
+      ).filter((action) => action !== "archive" || canArchive(row))}
+      onArchive={setArchived}
+      onPin={pin}
+      onMarkRead={markRead}
+      onHide={archive.hideSession}
+    />
+  )
+
   return (
     <NavigationList
       exporter={props.navigation.exporter}
@@ -260,20 +278,7 @@ export function NavigationSessions(props: {
       onArchive={setArchived}
       onHide={archive.hideSession}
       onMarkRead={markRead}
-      rowActions={(row) => (
-        <NavigationRowActionButtons
-          row={row}
-          // Pinned rows show no pin icon, so they always offer Unpin.
-          actions={(row.pinned
-            ? toggleRowAction(settings.navigation.get().rowActions, "pin", true)
-            : settings.navigation.get().rowActions
-          ).filter((action) => action !== "archive" || canArchive(row))}
-          onArchive={setArchived}
-          onPin={pin}
-          onMarkRead={markRead}
-          onHide={archive.hideSession}
-        />
-      )}
+      rowActions={!props.navigation.mobile() && hover() ? rowActions : undefined}
       rowMenu={(row, item) =>
         item === "archive" ? (
           <Show when={canArchive(row)}>

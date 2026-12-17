@@ -562,6 +562,10 @@ function MenuContextContent(props: ComponentProps<typeof ContextMenu.Content>) {
   return (
     <ContextMenu.Content
       {...r}
+      on:touchend={(event: TouchEvent) => {
+        // A selection on pointerup can remove this menu before touchend. Don't click whatever is now underneath.
+        if (event.target instanceof Element && !event.target.isConnected) event.preventDefault()
+      }}
       onCloseAutoFocus={(event) => {
         s.onCloseAutoFocus?.(event)
         ctx.restoreFocus?.(event)
