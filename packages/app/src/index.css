@@ -282,9 +282,9 @@
   }
 
   [data-mobile-session="session"] {
-    /* Count the timeline's px-2 toward the safe area instead of adding it twice. */
-    padding-left: max(0px, env(safe-area-inset-left, 0px) - 8px);
-    padding-right: max(0px, env(safe-area-inset-right, 0px) - 8px);
+    /* Account for the timeline's 8px padding and extend reading 3px into each safe area. */
+    padding-left: max(0px, env(safe-area-inset-left, 0px) - 11px);
+    padding-right: max(0px, env(safe-area-inset-right, 0px) - 11px);
 
     main:not(:has([data-immersive])) {
       --shell-top-inset: 0px;

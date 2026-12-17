@@ -10,7 +10,7 @@ test.describe("landscape phone", () => {
   const landscape = { width: portrait.height, height: portrait.width }
   test.use({ viewport: portrait, hasTouch: true, isMobile: true })
 
-  test("rotation gives the active session view the full safe area and preserves the draft", async ({ page }) => {
+  test("rotation extends reading 3px into each side inset and preserves the draft", async ({ page }) => {
     const { editor, push, session, directory } = await openSession(page, {
       name: "Reader",
       seed: { settings: { general: { immersiveReading: false } } },
@@ -42,10 +42,10 @@ test.describe("landscape phone", () => {
     await expect(bar).toBeHidden()
     await expect(message).toBeInViewport()
     const timeline = page.locator('[data-slot="session-timeline-visible"]')
-    const width = landscape.width - insets.left - insets.right
+    const width = landscape.width - insets.left - insets.right + 6
     const height = landscape.height - insets.bottom
     await expect.poll(() => timeline.boundingBox()).toMatchObject({ y: 0, height })
-    await expect.poll(() => content.boundingBox()).toMatchObject({ x: insets.left, width })
+    await expect.poll(() => content.boundingBox()).toMatchObject({ x: insets.left - 3, width })
 
     await push([
       {
