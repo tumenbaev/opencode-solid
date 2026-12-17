@@ -8,7 +8,7 @@ const HOME_SESSION_HEADER_TEXT_HEIGHT = 16
 
 const HOME_SESSION_HEADER_FADE_DISTANCE = 16
 
-export function createHomeScrollController(groups: Accessor<HomeSessionGroup[]>) {
+export function createHomeScrollController(groups: Accessor<HomeSessionGroup[]>, initialScroll = 0) {
   const [thumbTrack, setThumbTrack] = createSignal<HTMLDivElement>()
   const [hoverTarget, setHoverTarget] = createSignal<HTMLElement>()
 
@@ -19,6 +19,7 @@ export function createHomeScrollController(groups: Accessor<HomeSessionGroup[]>)
   const headerRefs = new Map<HomeSessionGroup["id"], HTMLDivElement>()
   const headerOffsets = new Map<HomeSessionGroup["id"], number>()
   let viewport: HTMLDivElement | undefined
+  let position = initialScroll
   let content: HTMLDivElement | undefined
   let positionFrame: number | undefined
   let resizeObserver: ResizeObserver | undefined
@@ -63,6 +64,9 @@ export function createHomeScrollController(groups: Accessor<HomeSessionGroup[]>)
 
   function updatePositionCache() {
     if (!viewport) return
+
+    // Remote search results can fill the viewport after mount. Restore once the list exists.
+    if (content && position && !viewport.scrollTop) viewport.scrollTop = position
 
     const header = groups()
       .map((group) => headerRefs.get(group.id))
@@ -155,7 +159,11 @@ export function createHomeScrollController(groups: Accessor<HomeSessionGroup[]>)
         bindResizeObserver()
         queuePositionUpdate()
       },
-      update,
+      position: () => position,
+      update(top: number) {
+        position = top
+        update(top)
+      },
       containWheel,
     },
     header: {

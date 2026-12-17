@@ -10,12 +10,13 @@ import { parentsOf } from "@/shell/routes/history-machine"
 import { createProviderTip, ProviderTip } from "@/providers/connect/tip"
 import { ServerProvider } from "@/runtime/server/current"
 import { useServers } from "@/runtime/server/registry"
+import { sameHomeSelection } from "./machine"
 import { ProjectLanding } from "./projects/landing"
 import { createHomeController } from "./model"
 import { createHomeProjectsController } from "./projects/controller"
 import { HomeUtilityNav } from "./projects/view"
 import { HomeProjects } from "./projects/region"
-import { createHomeScrollController } from "./scroll"
+import { createHomeScrollController, type HomeScrollController } from "./scroll"
 import { createHomeSessionSearchController } from "./sessions/search"
 import { createHomeSessionsController } from "./sessions/controller"
 import { HomeSessions } from "./sessions/region"
@@ -47,22 +48,21 @@ function HomeOverview() {
     automations: { open: () => navigate("/automations") },
   })
 
-  const selection = home.selection.value()
   const saved = layout.home.overview.get()
-  const restore = saved?.server === selection.server && saved?.directory === selection.directory ? saved : undefined
-  let scrollTop = restore?.scroll ?? 0
-
+  const restore = sameHomeSelection(saved, home.selection.value()) ? saved : undefined
   const sessions = createHomeSessionsController(home)
   const search = createHomeSessionSearchController(home, sessions, settings.appearance.homeSearch)
 
   if (restore && settings.appearance.homeSearch()) search.query.input(restore.search)
+
+  const scroll = createHomeScrollController(search.result.groups, restore?.scroll)
 
   // Registered last so this runs before the controllers dispose their state.
   onCleanup(() => {
     layout.home.overview.set({
       ...home.selection.value(),
       search: settings.appearance.homeSearch() ? search.query.value() : "",
-      scroll: scrollTop,
+      scroll: scroll.viewport.position(),
     })
   })
 
@@ -77,8 +77,7 @@ function HomeOverview() {
       sessions={sessions}
       search={search}
       searchInline={settings.appearance.homeSearch()}
-      initialScroll={scrollTop}
-      onScroll={(value) => (scrollTop = value)}
+      scroll={scroll}
       // The sidebar already lists sessions in side tabs, List and Sessions, so Home drops its project column and picks
       // the project from the search field instead. Top tabs have no sidebar and keep Home's column.
       projectScope={settings.appearance.homeSearch() && settings.appearance.tabLayout() === "vertical"}
@@ -91,25 +90,19 @@ export function HomeView(props: {
   projects: ReturnType<typeof createHomeProjectsController>
   sessions: ReturnType<typeof createHomeSessionsController>
   search: ReturnType<typeof createHomeSessionSearchController>
+  scroll: HomeScrollController
   /** The navigation prototype's project picker, at the end of the search field in place of the projects column. */
   projectScope?: boolean
   /** Search filters the list in place rather than opening a results panel. */
   searchInline?: boolean
   providerTip?: boolean
-  initialScroll?: number
-  onScroll?: (value: number) => void
 }) {
   const mobile = createMobile()
   // Between md and lg the projects column has no room beside the sessions, so the picker moves into the search field.
   const compact = createMediaQuery("(max-width: 1023px)")
   const scoped = () => props.projectScope || (!mobile() && compact())
 
-  const scroll = createHomeScrollController(props.search.result.groups)
-  let viewport: HTMLDivElement | undefined
-
-  onMount(() => {
-    if (viewport && props.initialScroll) viewport.scrollTop = props.initialScroll
-  })
+  const scroll = props.scroll
 
   return (
     <div
@@ -129,15 +122,8 @@ export function HomeView(props: {
           class="isolate min-h-0 flex-1 [container-type:size]"
           thumbContainer={scroll.viewport.thumbTrack()}
           thumbHoverTarget={scroll.viewport.hoverTarget()}
-          viewportRef={(element) => {
-            viewport = element
-            scroll.viewport.setViewport(element)
-          }}
-          onScroll={(event) => {
-            const top = event.currentTarget.scrollTop
-            scroll.viewport.update(top)
-            props.onScroll?.(top)
-          }}
+          viewportRef={scroll.viewport.setViewport}
+          onScroll={(event) => scroll.viewport.update(event.currentTarget.scrollTop)}
         >
           <div
             class={

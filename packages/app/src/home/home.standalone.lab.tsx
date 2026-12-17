@@ -9,6 +9,7 @@ import { SettingsSurfaceProvider } from "@/settings/surface"
 import type { HomeController } from "./model"
 import { createHomeProjectsController } from "./projects/controller"
 import { HomeView } from "./route"
+import { createHomeScrollController } from "./scroll"
 import { groupSessions, type HomeSessionsController } from "./sessions/controller"
 import type { HomeSessionsListView } from "./sessions/load-machine"
 import { buildHomeSessionRecords, homeSessionLocation } from "./sessions/records"
@@ -184,6 +185,7 @@ function HomeLab(props: HomeArgs) {
   }
 
   const search = createHomeSessionSearchController(home, recent)
+  const scroll = createHomeScrollController(search.result.groups)
 
   createEffect(
     on(
@@ -223,6 +225,7 @@ function HomeLab(props: HomeArgs) {
         }}
         sessions={recent}
         search={search}
+        scroll={scroll}
       />
       <Show when={state.activity}>
         <output class="absolute inset-x-4 bottom-4 text-center text-12-regular text-text-weak">{state.activity}</output>

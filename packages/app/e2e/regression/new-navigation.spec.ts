@@ -378,7 +378,17 @@ test("Show is a time window: a stored count reads as Last 7 days, and All lists 
 })
 
 test("Sessions search lives on All sessions, which opens Home with its search field focused", async ({ page }) => {
-  await mockWorkspace(page, { name: "NavHomeSearch", sessions: dated, seed: sessionsMode() })
+  // Archived matches arrive from the server, after Home renders its local matches.
+  const archived = Array.from({ length: 30 }, (_, index) => ({
+    id: `ses_nav_archived_${index}`,
+    title: `Archived match ${index}`,
+    time: { created: index + 1, updated: index + 1, archived: index + 2 },
+  }))
+  await mockWorkspace(page, {
+    name: "NavHomeSearch",
+    sessions: [...dated, ...archived],
+    seed: { ...sessionsMode({ archived: true }), tabs: [a.id, b.id] },
+  })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)
   const list = page.locator('[data-component="navigation-list"]')
@@ -401,4 +411,14 @@ test("Sessions search lives on All sessions, which opens Home with its search fi
   await expect(search).toHaveValue(b.title)
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText(b.title)
+
+  await search.fill("Archived match")
+  const match = rows.filter({ hasText: "Archived match 10" })
+  await match.scrollIntoViewIfNeeded()
+  await expect(match).toBeInViewport()
+  await match.click()
+  await expectSessionTitle(page, "Archived match 10")
+  await page.goBack()
+  await expect(search).toHaveValue("Archived match")
+  await expect(match).toBeInViewport()
 })

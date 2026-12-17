@@ -13,6 +13,7 @@ import { LayoutProvider } from "@/shell/state/layout"
 import { SettingsSurfaceProvider } from "@/settings/surface"
 import Shell from "@/shell/shell"
 import { useTabs } from "@/shell/tabs/tabs"
+import { isSessionPath } from "./history-machine"
 import { requireServerKey } from "./session"
 import { PluginAttachment } from "@/runtime/plugin/root"
 
@@ -52,8 +53,7 @@ export function preloadRoute(url: string) {
 
   if (pathname === "/automations") return AutomationsScreen.preload().then(() => undefined)
 
-  if (/^\/server\/[^/]+\/session\/[^/]+$/.test(pathname))
-    return TargetSessionRouteContent.preload().then(() => undefined)
+  if (isSessionPath(pathname)) return TargetSessionRouteContent.preload().then(() => undefined)
 
   return Promise.resolve()
 }
