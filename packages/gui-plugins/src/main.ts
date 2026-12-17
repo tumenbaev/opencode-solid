@@ -20,7 +20,7 @@ import mcpApp from "./mcp-app"
 export const builtins = compose({
   context,
   btw,
-  debug: { ...debug, mainEntry: () => import("./debug/main") },
+  debug,
   terminal,
   file,
   review,

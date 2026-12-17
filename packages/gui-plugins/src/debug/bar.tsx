@@ -1,4 +1,4 @@
-import { createMemo, createSignal, onCleanup, Show, untrack } from "solid-js"
+import { createMemo, createSignal, onCleanup, Show } from "solid-js"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { showToast } from "@opencode/ui/toast"
@@ -8,12 +8,6 @@ import { motionGlobals, motionTuning } from "@opencode/ui/motion-tuning"
 import { duration } from "@opencode/util/duration"
 import { SessionTurn } from "@opencode/util/session-turn"
 import { builtinContext } from "@opencode/plugin/gui/builtin"
-import {
-  initialFocusToggleState,
-  isFocusToggleActive,
-  transitionFocusToggle,
-  type FocusToggleEvent,
-} from "./focus-machine"
 
 const fixed = (n?: number, digits = 0) => {
   if (n === undefined || Number.isNaN(n)) return
@@ -157,19 +151,16 @@ function CopyCell(props: { inline?: boolean; label: string; onClick?: () => void
 }
 
 export default function DebugBar(props: {
-  /** The dev server's layout tools: the direction and focus toggles. */
+  /** The dev server's layout direction toggle. */
   devTools?: boolean
   inline?: boolean
-  memory?: { on: boolean; env: boolean; toggle: () => void }
   motion?: { open: boolean; toggle: () => void }
   onClose?: () => void
 }) {
   const ctx = builtinContext(usePlugin())
   const router = ctx.router
   const locale = ctx.locale
-  const desktop = ctx.desktop
   const sessions = ctx.sessions
-  const [focus, setFocus] = createSignal(initialFocusToggleState)
 
   const target = createMemo(
     () => {
@@ -216,27 +207,6 @@ export default function DebugBar(props: {
   )
 
   const na = () => ctx.t("na").toUpperCase()
-
-  const dispatchFocus = (event: FocusToggleEvent) => {
-    if (!desktop) return
-    const next = transitionFocusToggle(untrack(focus), event)
-    setFocus(next.state)
-    next.effects.forEach((effect) => {
-      switch (effect.type) {
-        case "set":
-          return void desktop.forceFocus(effect.enabled).then(
-            () => dispatchFocus({ type: "set.succeeded", attempt: effect.attempt }),
-            () => dispatchFocus({ type: "set.failed", attempt: effect.attempt }),
-          )
-        case "reset":
-          return void desktop.forceFocus(false).catch(() => undefined)
-        case "notify-failed":
-          return void showToast({ title: ctx.t("common.requestFailed") })
-      }
-    })
-  }
-
-  onCleanup(() => dispatchFocus({ type: "disposed" }))
 
   const sessionID = () => target()?.id
 
@@ -322,28 +292,6 @@ export default function DebugBar(props: {
             value={ctx.t(`direction.${locale.direction()}`)}
             onClick={() => locale.setDirection(locale.direction() === "rtl" ? "ltr" : "rtl")}
           />
-          <Show when={desktop}>
-            <ToggleCell
-              active={isFocusToggleActive(focus())}
-              inline={props.inline}
-              label={ctx.t("focus.label")}
-              tip={ctx.t("focus.tip")}
-              value={ctx.t(isFocusToggleActive(focus()) ? "focus.on" : "focus.off")}
-              onClick={() => dispatchFocus({ type: "toggle" })}
-            />
-          </Show>
-        </Show>
-        <Show when={props.memory}>
-          {(memory) => (
-            <ToggleCell
-              active={memory().on}
-              inline={props.inline}
-              label={ctx.t("memory.label")}
-              tip={ctx.t(memory().env ? "memory.tipEnv" : "memory.tip")}
-              value={ctx.t(memory().env ? "memory.env" : memory().on ? "focus.on" : "focus.off")}
-              onClick={() => memory().toggle()}
-            />
-          )}
         </Show>
         <Show when={props.motion}>
           <div class="ms-auto flex items-center gap-[9px]">
