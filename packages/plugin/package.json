@@ -48,10 +48,7 @@
     "@opencode/theme": "workspace:*",
     "@opentui/core": ">=0.8.0",
     "@opentui/solid": ">=0.8.0",
-    "electron": "*",
-    "solid-js": ">=1.9.0",
-    "vite": ">=6",
-    "vite-plugin-solid": ">=2.11"
+    "solid-js": ">=1.9.0"
   },
   "peerDependenciesMeta": {
     "@opencode/theme": {
@@ -63,16 +60,7 @@
     "@opentui/solid": {
       "optional": true
     },
-    "electron": {
-      "optional": true
-    },
     "solid-js": {
-      "optional": true
-    },
-    "vite": {
-      "optional": true
-    },
-    "vite-plugin-solid": {
       "optional": true
     }
   },
@@ -83,11 +71,8 @@
     "@tsconfig/bun": "catalog:",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
-    "electron": "44.9.1",
     "solid-js": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vite-plugin-solid": "catalog:",
     "@typescript/native": "catalog:"
   },
   "repository": {
