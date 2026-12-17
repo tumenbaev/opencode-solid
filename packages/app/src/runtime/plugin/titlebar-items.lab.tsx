@@ -2,7 +2,7 @@ import { createEffect, createSignal, For, Show } from "solid-js"
 import type { TitlebarItem } from "@opencode/plugin/gui"
 import { TitlebarItems } from "./titlebar-items"
 
-type Labels = { "status.label": string; "action.installRestart": string; "action.installing": string }
+type Labels = { "status.label": string; "action.reload": string; "action.reloading": string }
 
 const catalogs = import.meta.glob<{ default: Labels }>("../../../../gui-plugins/src/updater/i18n/*.ts", { eager: true })
 
@@ -15,7 +15,7 @@ const locales = Object.entries(catalogs)
   }))
   .sort((a, b) => a.locale.localeCompare(b.locale))
 
-const actions = ["label only", "install", "installing", "toggle off", "toggle on"] as const
+const actions = ["label only", "reload", "reloading", "toggle off", "toggle on"] as const
 
 type Args = { locale: string; layout: string; action: (typeof actions)[number]; label: string }
 
@@ -42,15 +42,15 @@ export default {
             id: "update",
             label: args.label || entry.labels["status.label"],
             get title() {
-              if (action() === "installing") return entry.labels["action.installing"]
+              if (action() === "reloading") return entry.labels["action.reloading"]
 
-              if (action() === "install") return entry.labels["action.installRestart"]
+              if (action() === "reload") return entry.labels["action.reload"]
             },
-            busy: action() === "installing",
+            busy: action() === "reloading",
             icon: toggle() ? "terminal" : undefined,
             pressed: toggle() ? action() === "toggle on" : undefined,
             run: () => {
-              if (action() === "install") return setAction("installing")
+              if (action() === "reload") return setAction("reloading")
 
               if (toggle()) setAction(action() === "toggle on" ? "toggle off" : "toggle on")
             },

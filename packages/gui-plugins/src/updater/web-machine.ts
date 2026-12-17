@@ -76,8 +76,8 @@ export type WebUpdateTransition = { readonly state: WebUpdateState; readonly eff
 export const AUTO_CHECK_SPACING_MS = 60_000
 
 /**
- * How long a check waits for the browser's update request, as the desktop updater does. The service worker's request
- * has no deadline of its own, and a check in flight holds every later one.
+ * How long a check waits for the browser's update request. The service worker's request has no deadline of its own,
+ * and a check in flight holds every later one.
  */
 export const CHECK_TIMEOUT_MS = 60_000
 

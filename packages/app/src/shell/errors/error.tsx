@@ -4,24 +4,17 @@ import { Logo } from "@opencode/ui/logo"
 import { Button } from "@opencode/ui/button"
 import { Component, createEffect, createSignal, on, onCleanup, onMount, Show, untrack } from "solid-js"
 import { Predicate } from "effect"
-import { Updater } from "@opencode/plugin/gui/updater"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useLanguage } from "@/runtime/i18n/language"
-import { createIpcClients } from "@/runtime/plugin/ipc"
 import { Icon } from "@opencode/ui/icon"
 import { errorDescriptionKey, errorStatus } from "./description"
 import {
   INITIAL_ERROR_PAGE_STATE,
-  isUpdaterBusy,
   selectActionError,
   selectCanReport,
-  selectCheckingUpdates,
-  selectCheckUpdatesDisabled,
   selectExportDisabled,
-  selectInstallUpdateDisabled,
   selectReportDisabled,
   selectReported,
-  selectUpdateVersion,
   transitionErrorPage,
   type ErrorPageEffect,
   type ErrorPageEvent,
@@ -278,11 +271,6 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
   let recording: Promise<boolean> | undefined
   const timers = new Set<ReturnType<typeof setTimeout>>()
 
-  // A crash can take the plugin root down with the app, so the page reaches the updater's
-  // main-process Ipc over the bridge itself.
-  const ipcs = createIpcClients(platform.plugins)
-  const updater = () => ipcs.typed(Updater)
-
   const dispatch = (event: ErrorPageEvent) => {
     const previous = untrack(pageState)
     const next = transitionErrorPage(previous, event)
@@ -314,25 +302,13 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
         (cause) => dispatch({ type: "action.failed", attempt, error: formatError(cause, language.t) }),
       )
 
-    if (effect.type === "logs.export") {
-      const recorded = effect.recordFirst ? (recording ?? record(effect.fatalAttempt)) : Promise.resolve(true)
+    const recorded = effect.recordFirst ? (recording ?? record(effect.fatalAttempt)) : Promise.resolve(true)
 
-      // A crash that cannot be recorded still leaves the logs to export; the native save dialog has no time limit.
-      return settle(
-        within(recorded, effect.recordTimeoutMs)
-          .then(() => platform.exportDebugLogs?.())
-          .then(() => undefined),
-      )
-    }
-
-    later(effect.timeoutMs, () =>
-      dispatch({ type: "action.timed-out", attempt, error: language.t("common.requestFailed") }),
-    )
-
-    if (effect.type === "updater.install") return settle(Promise.try(() => updater()?.install()).then(() => undefined))
-
-    settle(
-      Promise.try(() => updater()?.check()).then((state) => (state?.status === "error" ? state.message : undefined)),
+    // A crash that cannot be recorded still leaves the logs to export; the save dialog has no time limit.
+    return settle(
+      within(recorded, effect.recordTimeoutMs)
+        .then(() => platform.exportDebugLogs?.())
+        .then(() => undefined),
     )
   }
 
@@ -394,7 +370,6 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
   })
 
   onCleanup(() => {
-    ipcs.dispose()
     timers.forEach(clearTimeout)
     dispatch({ type: "disposed" })
   })
@@ -447,45 +422,6 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
             >
               {language.t(selectReported(pageState()) ? "error.page.action.reported" : "error.page.action.report")}
             </Button>
-          </Show>
-          <Show when={updater()}>
-            <Show
-              when={selectUpdateVersion(updater()?.state())}
-              fallback={
-                <Button
-                  size="large"
-                  variant="ghost"
-                  onClick={() =>
-                    dispatch({
-                      type: "check.clicked",
-                      available: !!updater(),
-                      busy: isUpdaterBusy(updater()?.state()),
-                    })
-                  }
-                  disabled={selectCheckUpdatesDisabled(pageState(), updater()?.state())}
-                >
-                  {selectCheckingUpdates(pageState(), updater()?.state())
-                    ? language.t("error.page.action.checking")
-                    : language.t("error.page.action.checkUpdates")}
-                </Button>
-              }
-            >
-              {(version) => (
-                <Button
-                  size="large"
-                  disabled={selectInstallUpdateDisabled(pageState(), updater()?.state())}
-                  onClick={() =>
-                    dispatch({
-                      type: "install.clicked",
-                      available: !!updater(),
-                      busy: updater()?.state()?.status === "installing",
-                    })
-                  }
-                >
-                  {language.t("error.page.action.updateTo", { version: version() })}
-                </Button>
-              )}
-            </Show>
           </Show>
         </div>
         <Show when={selectActionError(pageState())}>

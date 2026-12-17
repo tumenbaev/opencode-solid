@@ -1,8 +1,3 @@
-import type { UpdaterState } from "@opencode/plugin/gui/updater"
-
-// Main bounds its own update check; this covers a bridge that never answers after the crash.
-export const ERROR_ACTION_TIMEOUT_MS = 30_000
-
 // Export Logs waits this long for the crash to reach the log before it exports anyway.
 export const FATAL_RECORD_TIMEOUT_MS = 2_000
 
@@ -25,8 +20,6 @@ type ErrorPageFields = {
  */
 export type ErrorPageState =
   | (ErrorPageFields & { readonly status: "idle" })
-  | (ErrorPageFields & { readonly status: "checking" })
-  | (ErrorPageFields & { readonly status: "installing" })
   | (ErrorPageFields & { readonly status: "exporting" })
   | (ErrorPageFields & { readonly status: "failed"; readonly error: string })
   | { readonly status: "disposed" }
@@ -37,20 +30,14 @@ export type ErrorPageEvent =
   | { readonly type: "fatal.settled"; readonly attempt: number; readonly recorded: boolean }
   | { readonly type: "sentry.loaded"; readonly enabled: boolean }
   | { readonly type: "report.clicked" }
-  /** `available` is false without an updater; `busy` while the updater itself checks, downloads or installs. */
-  | { readonly type: "check.clicked"; readonly available: boolean; readonly busy: boolean }
-  | { readonly type: "install.clicked"; readonly available: boolean; readonly busy: boolean }
   | { readonly type: "export.clicked"; readonly available: boolean }
   | { readonly type: "action.succeeded"; readonly attempt: number }
   | { readonly type: "action.failed"; readonly attempt: number; readonly error: string }
-  | { readonly type: "action.timed-out"; readonly attempt: number; readonly error: string }
   | { readonly type: "disposed" }
 
 export type ErrorPageEffect =
   | { readonly type: "fatal.record"; readonly attempt: number; readonly timeoutMs: number }
   | { readonly type: "sentry.capture" }
-  | { readonly type: "updater.check"; readonly attempt: number; readonly timeoutMs: number }
-  | { readonly type: "updater.install"; readonly attempt: number; readonly timeoutMs: number }
   /** `recordFirst` records the crash first, bounded by `recordTimeoutMs`, so the exported log holds it. */
   | {
       readonly type: "logs.export"
@@ -117,8 +104,7 @@ export function transitionErrorPage(state: ErrorPageState, event: ErrorPageEvent
       ? { state: { ...state, report: "reported" }, effects: [{ type: "sentry.capture" }] }
       : unchanged(state)
 
-  if (event.type === "check.clicked" || event.type === "install.clicked" || event.type === "export.clicked")
-    return start(state, event)
+  if (event.type === "export.clicked") return start(state, event)
 
   if (!isBusy(state) || event.attempt !== state.attempt) return unchanged(state)
 
@@ -143,52 +129,20 @@ export function selectExportDisabled(state: ErrorPageState) {
   return state.status === "disposed" || isBusy(state)
 }
 
-export function selectUpdateVersion(updater: UpdaterState | undefined) {
-  return updater?.status === "ready" || updater?.status === "download-required" ? updater.version : undefined
-}
-
-export function selectCheckingUpdates(state: ErrorPageState, updater: UpdaterState | undefined) {
-  return state.status === "checking" || updater?.status === "checking"
-}
-
-export function selectCheckUpdatesDisabled(state: ErrorPageState, updater: UpdaterState | undefined) {
-  return state.status === "disposed" || isBusy(state) || isUpdaterBusy(updater)
-}
-
-export function selectInstallUpdateDisabled(state: ErrorPageState, updater: UpdaterState | undefined) {
-  return state.status === "disposed" || isBusy(state) || updater?.status === "installing"
-}
-
 export function selectActionError(state: ErrorPageState) {
   return state.status === "failed" ? state.error : undefined
-}
-
-export function isUpdaterBusy(updater: UpdaterState | undefined) {
-  return updater?.status === "checking" || updater?.status === "downloading" || updater?.status === "installing"
 }
 
 type LiveState = Exclude<ErrorPageState, { status: "disposed" }>
 
 function start(
   state: LiveState,
-  event: Extract<ErrorPageEvent, { type: "check.clicked" | "install.clicked" | "export.clicked" }>,
+  event: Extract<ErrorPageEvent, { type: "export.clicked" }>,
 ): ErrorPageTransition {
   // The first click claims the action; a double click, or another action meanwhile, waits for it.
-  if (isBusy(state) || !event.available || (event.type !== "export.clicked" && event.busy)) return unchanged(state)
+  if (isBusy(state) || !event.available) return unchanged(state)
   const attempt = state.attempt + 1
   const next = { ...fields(state), attempt }
-
-  if (event.type === "check.clicked")
-    return {
-      state: { ...next, status: "checking" },
-      effects: [{ type: "updater.check", attempt, timeoutMs: ERROR_ACTION_TIMEOUT_MS }],
-    }
-
-  if (event.type === "install.clicked")
-    return {
-      state: { ...next, status: "installing" },
-      effects: [{ type: "updater.install", attempt, timeoutMs: ERROR_ACTION_TIMEOUT_MS }],
-    }
 
   return {
     state: { ...next, status: "exporting" },
@@ -205,7 +159,7 @@ function start(
 }
 
 function isBusy(state: ErrorPageState) {
-  return state.status === "checking" || state.status === "installing" || state.status === "exporting"
+  return state.status === "exporting"
 }
 
 function fields(state: LiveState): ErrorPageFields {
