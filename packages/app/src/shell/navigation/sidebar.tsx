@@ -1,12 +1,14 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, startTransition, type JSX } from "solid-js"
-import { useNavigate } from "@solidjs/router"
+import { useLocation, useNavigate } from "@solidjs/router"
 import { Schema } from "effect"
 import { Menu } from "@opencode/ui/menu"
 import { useLanguage } from "@/runtime/i18n/language"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
+import { createMobile } from "@/runtime/platform/layout"
 import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
+import { createSessionExporter } from "@/session/commands/export-session"
 import { useSettings } from "@/settings/model"
 import { useSettingsSurface } from "@/settings/surface"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
@@ -16,10 +18,10 @@ import { draftKey, navigationKey, type NavigationKey, type RowKey, type SessionR
 import { createAutoArchive, createNavigationArchive, nextAfterRemoval } from "./archive"
 import type { NavigationGroupsStore } from "./groups"
 import { NavigationList } from "./list"
-import { NavigationViewMenu } from "./view-menu"
+import { GroupingToggle } from "./controls"
 import { NavigationRowActionButtons, toggleRowAction } from "./row-actions"
 import { layoutLines, shownLayout } from "./row-layout"
-import { type createNavigationActivity, createNavigationSource } from "./source"
+import { createNavigationSource } from "./source"
 import { localeWeekStart, navigationView } from "./view"
 
 const SessionsViewSchema = Persistence.struct({
@@ -30,13 +32,10 @@ const SessionsViewSchema = Persistence.struct({
 /**
  * The session source, visible order and removal handling outlive a sidebar or drawer mount.
  */
-export function createNavigationWindow(
-  groups: NavigationGroupsStore,
-  activity: ReturnType<typeof createNavigationActivity>,
-) {
+export function createNavigationWindow(groups: NavigationGroupsStore, ready: () => boolean) {
   const settings = useSettings()
   const tabs = useTabs()
-  const source = createNavigationSource(activity)
+  const source = createNavigationSource(ready)
 
   const [announcement, setAnnouncement] = createSignal("")
 
@@ -55,8 +54,14 @@ export function createNavigationWindow(
 
   const weekStart = localeWeekStart(navigator.language)
 
-  const view = createMemo(() =>
-    navigationView(
+  // Removal shortcuts follow the mobile drawer's order away from Home, even while it is closed.
+  const location = useLocation()
+  const mobile = createMobile()
+  const surface = createMemo(() => (!mobile() ? "sidebar" : location.pathname === "/" ? "home" : "drawer"))
+  const view = createMemo(() => {
+    const preferences = settings.navigation.get()
+    const grouped = surface() === "drawer" ? preferences.drawerGrouped : preferences.grouped
+    return navigationView(
       {
         sessions: source.sessions(),
         drafts: source.drafts(),
@@ -71,14 +76,19 @@ export function createNavigationWindow(
         view: { collapsed: state.collapsed, expanded: state.expanded },
         hiddenUntilReply: source.hiddenUntilReply(),
       },
-      settings.navigation.get(),
-    ),
-  )
+      grouped ? preferences : { ...preferences, groupBy: "none" },
+    )
+  })
+  const scroll = { main: 0, drawer: 0 }
 
   const open = (key: RowKey) => {
-    const draft = tabs.visible.find((tab) => tab.type === "draft" && draftKey(tab.draftID) === key)
+    const local = tabs.visible.find((tab) =>
+      tab.type === "draft"
+        ? draftKey(tab.draftID) === key
+        : navigationKey(tab.server, tab.sessionId) === key && tabs.pendingSession(tab.server, tab.sessionId),
+    )
 
-    if (draft) return tabs.select(draft)
+    if (local) return tabs.select(local)
 
     const entry = source.entryOf(key)
 
@@ -113,7 +123,20 @@ export function createNavigationWindow(
     }),
   )
 
-  return { source, announce, announcement, groups, view, open, state, setState }
+  return {
+    source,
+    announce,
+    announcement,
+    groups,
+    mobile,
+    surface,
+    view,
+    scroll,
+    open,
+    state,
+    setState,
+    exporter: createSessionExporter(),
+  }
 }
 
 export type NavigationWindow = ReturnType<typeof createNavigationWindow>
@@ -126,9 +149,10 @@ export function NavigationAnnouncer(props: { navigation: NavigationWindow }) {
   )
 }
 
-/** The desktop sidebar and mobile drawer share the window's Sessions view. */
+/** The desktop sidebar, mobile Home and switcher share the window's Sessions source. */
 export function NavigationSessions(props: {
   navigation: NavigationWindow
+  drawer?: boolean
   onNewSession?: () => void
   onNavigate?: () => void
   /** The shell's own sidebar buttons, shown after New session. */
@@ -141,7 +165,8 @@ export function NavigationSessions(props: {
   const global = useGlobal()
   const settingsSurface = useSettingsSurface()
   const projectActions = createProjectSessionActions()
-  const { source, groups, view, open, state, setState, announce } = props.navigation
+  const { source, groups, open, state, setState, announce, scroll, view } = props.navigation
+  const surface = props.drawer ? "drawer" : "main"
   const { entryOf } = source
 
   const projectOf = (server: ServerConnection.Key, projectID: string) =>
@@ -209,14 +234,17 @@ export function NavigationSessions(props: {
 
   return (
     <NavigationList
+      exporter={props.navigation.exporter}
       view={view()}
       settings={settings.navigation.get()}
       now={source.now()}
       servers={source.servers()}
       groups={groups.groups()}
       loading={source.inbox.loading()}
+      initialScroll={scroll[surface]}
+      onScroll={(top) => (scroll[surface] = top)}
       actions={props.actions}
-      options={<NavigationViewMenu />}
+      options={props.onNewSession && <GroupingToggle />}
       onOpen={(key) => {
         open(key)
         props.onNavigate?.()

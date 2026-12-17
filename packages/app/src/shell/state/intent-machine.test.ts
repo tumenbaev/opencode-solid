@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import {
   createLayoutIntentState,
-  selectNavigationIntent,
+  selectDraftSearch,
   selectPaneTarget,
   transitionLayoutIntent,
   type LayoutIntentEvent,
@@ -12,10 +12,6 @@ import type { LayoutRoute } from "./layout"
 
 const replay = (events: LayoutIntentEvent[], state = createLayoutIntentState()) =>
   events.reduce((current, event) => transitionLayoutIntent(current, event).state, state)
-
-const HOME: LayoutRoute = { type: "home" }
-
-const SETTINGS: LayoutRoute = { type: "settings" }
 
 // The route the shortcut is pressed on.
 const ORIGIN: LayoutRoute = { type: "draft", draftID: "origin" }
@@ -35,10 +31,10 @@ describe("draft project search", () => {
     ])
 
     // ⌘T opens draft b before draft a's composer is ready.
-    expect(selectNavigationIntent(requested, "draft-project-search", draft("b"))).toBeUndefined()
+    expect(selectDraftSearch(requested, "b")).toBeUndefined()
     const left = replay([route(draft("b"))], requested)
-    expect(selectNavigationIntent(left, "draft-project-search", draft("a"))).toBeUndefined()
-    expect(selectNavigationIntent(left, "draft-project-search", draft("b"))).toBeUndefined()
+    expect(selectDraftSearch(left, "a")).toBeUndefined()
+    expect(selectDraftSearch(left, "b")).toBeUndefined()
   })
 
   test("waits on the shortcut's route until the navigation commits, then for the draft to mount", () => {
@@ -55,11 +51,11 @@ describe("draft project search", () => {
 
     const entered = transitionLayoutIntent(committing, route(draft("a")))
     expect(entered.effects).toEqual([{ type: "nav-timer.clear" }])
-    const intent = selectNavigationIntent(entered.state, "draft-project-search", draft("a"))
+    const intent = selectDraftSearch(entered.state, "a")
     expect(intent).toBeDefined()
 
     const taken = replay([{ type: "navigation.taken", attempt: intent!.attempt }], entered.state)
-    expect(selectNavigationIntent(taken, "draft-project-search", draft("a"))).toBeUndefined()
+    expect(selectDraftSearch(taken, "a")).toBeUndefined()
   })
 
   test("expires when the navigation never arrives, and a stale timer leaves a newer intent alone", () => {
@@ -70,28 +66,16 @@ describe("draft project search", () => {
     expect(stale).toBe(second)
 
     const expired = replay([{ type: "navigation.expired", attempt: attemptOf(second) }], second)
-    expect(selectNavigationIntent(expired, "draft-project-search", draft("b"))).toBeUndefined()
-  })
-})
-
-describe("home search focus", () => {
-  test("a Home visit after a superseded or blocked shortcut does not take focus", () => {
-    const requested = replay([{ type: "home-search.requested", currentRoute: ORIGIN }])
-
-    // Another navigation overtakes the shortcut's.
-    const superseded = replay([route(SETTINGS), route(HOME)], requested)
-    expect(selectNavigationIntent(superseded, "home-search", HOME)).toBeUndefined()
-
-    // The navigation never commits.
-    const blocked = replay([{ type: "navigation.expired", attempt: attemptOf(requested) }, route(HOME)], requested)
-    expect(selectNavigationIntent(blocked, "home-search", HOME)).toBeUndefined()
+    expect(selectDraftSearch(expired, "b")).toBeUndefined()
   })
 
-  test("Home that mounts late, e.g. behind a plugin's server cover, still takes it while the route stays", () => {
-    const entered = replay([{ type: "home-search.requested", currentRoute: ORIGIN }, route(HOME)])
-
-    expect(selectNavigationIntent(entered, "home-search", HOME)).toBeDefined()
-    expect(selectNavigationIntent(replay([route(ORIGIN)], entered), "home-search", HOME)).toBeUndefined()
+  test("a superseded shortcut does not open the picker on a later visit", () => {
+    const state = replay([
+      { type: "draft-search.requested", draftID: "a", currentRoute: ORIGIN },
+      route({ type: "settings" }),
+      route(draft("a")),
+    ])
+    expect(selectDraftSearch(state, "a")).toBeUndefined()
   })
 })
 

@@ -85,8 +85,6 @@ export type HomeProjectsViewProps = {
   automations?: HomeAutomationsEntry
   /** With `dropdown`, opens the panel from a compact picker at the end of Home's search field. */
   scope?: boolean
-  /** With several servers and no project chosen, names the focused server instead of "All projects". */
-  serverScope?: boolean
 }
 
 export function HomeProjectsView(props: HomeProjectsViewProps) {
@@ -102,7 +100,7 @@ export function HomeProjectsView(props: HomeProjectsViewProps) {
     props.servers.find((server) => ServerConnection.key(server) === props.selection.server),
   )
 
-  const scopedServer = () => (props.serverScope && props.servers.length > 1 && !selected() ? server() : undefined)
+  const scopedServer = () => (props.servers.length > 1 && !selected() ? server() : undefined)
 
   const label = () => {
     const project = selected()

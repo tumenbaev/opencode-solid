@@ -7,16 +7,13 @@ export const NAVIGATION_INTENT_TIMEOUT_MS = 5_000
 /** How long a pane's "+" menu waits for the tab it asked for. */
 export const PANE_TARGET_TTL_MS = 10_000
 
-/**
- * Work a shortcut leaves for the screen it opens: Home focuses its session search, a draft opens its project picker.
- * It applies only on `target`, and is dropped once the route goes anywhere else.
- */
+/** Only the draft opened by the project search shortcut should open its picker. */
 export type NavigationIntent =
   | { readonly kind: "none" }
   | {
-      readonly kind: "home-search" | "draft-project-search"
+      readonly kind: "draft-project-search"
       readonly attempt: number
-      readonly target: LayoutRoute
+      readonly target: Extract<LayoutRoute, { type: "draft" }>
       /** The route the shortcut was pressed on, which shows until the navigation commits. */
       readonly origin: LayoutRoute
       readonly entered: boolean
@@ -34,7 +31,6 @@ export type LayoutIntentState =
   | { readonly status: "disposed" }
 
 export type LayoutIntentEvent =
-  | { readonly type: "home-search.requested"; readonly currentRoute: LayoutRoute }
   | { readonly type: "draft-search.requested"; readonly draftID: string; readonly currentRoute: LayoutRoute }
   | { readonly type: "navigation.taken"; readonly attempt: number }
   | { readonly type: "route.synced"; readonly route: LayoutRoute }
@@ -89,13 +85,9 @@ export function transitionLayoutIntent(state: LayoutIntentState, event: LayoutIn
         state: { status: "disposed" },
         effects: [...CLEAR_NAV, { type: "pane-timer.clear", sessions: Object.keys(state.paneTargets) }],
       }
-    case "home-search.requested":
     case "draft-search.requested": {
       const attempt = state.nextAttempt
-
-      const target: LayoutRoute =
-        event.type === "home-search.requested" ? { type: "home" } : { type: "draft", draftID: event.draftID }
-
+      const target = { type: "draft" as const, draftID: event.draftID }
       const entered = sameRoute(event.currentRoute, target)
 
       return {
@@ -103,7 +95,7 @@ export function transitionLayoutIntent(state: LayoutIntentState, event: LayoutIn
           ...state,
           nextAttempt: attempt + 1,
           navigation: {
-            kind: event.type === "home-search.requested" ? "home-search" : "draft-project-search",
+            kind: "draft-project-search",
             attempt,
             target,
             origin: event.currentRoute,
@@ -185,18 +177,9 @@ export function transitionLayoutIntent(state: LayoutIntentState, event: LayoutIn
 export const navigationPending = (state: LayoutIntentState) =>
   state.status === "active" && state.navigation.kind !== "none"
 
-/** The pending intent of `kind` that `target` may take, or undefined. */
-export function selectNavigationIntent(
-  state: LayoutIntentState,
-  kind: "home-search" | "draft-project-search",
-  target: LayoutRoute,
-) {
-  if (state.status !== "active") return
-  const navigation = state.navigation
-
-  if (navigation.kind !== kind || !sameRoute(navigation.target, target)) return
-
-  return navigation
+export function selectDraftSearch(state: LayoutIntentState, draftID: string) {
+  if (state.status !== "active" || state.navigation.kind === "none") return
+  if (state.navigation.target.draftID === draftID) return state.navigation
 }
 
 export function selectPaneTarget(state: LayoutIntentState, session: string) {

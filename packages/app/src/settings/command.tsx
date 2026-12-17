@@ -17,7 +17,8 @@ export function useSettingsCommand() {
   const command = useCommand()
   const language = useLanguage()
   const show = useSettingsDialog()
-  const openWindow = useSettingsOpenWindowOptions()
+  // The Settings screen registers this too. Use the same key so it shadows the shell's shortcut.
+  useSettingsOpenWindowCommand()
 
   command.register("settings", () => [
     {
@@ -26,7 +27,6 @@ export function useSettingsCommand() {
       category: language.t("command.category.settings"),
       onSelect: show,
     },
-    ...openWindow(),
   ])
 
   return show

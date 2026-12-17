@@ -1,11 +1,12 @@
 import type { SessionInfo } from "@opencode/client/promise"
-import { createEffect, createMemo, onCleanup } from "solid-js"
+import { Effect, Semaphore } from "effect"
+import { createEffect, createMemo, mapArray, onCleanup } from "solid-js"
 import { createStore } from "solid-js/store"
 import { displayName } from "@opencode/ui/project-avatar"
 import { createDraftComposerState } from "@/composer/state"
 import { isAttachment } from "@/composer/prompt-parts"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
-import { ServerConnection, serverName, useServers } from "@/runtime/server/registry"
+import { type ServerConnection, serverName } from "@/runtime/server/registry"
 import { sessionLabel } from "@/session/title"
 import { needsUser } from "@/session/requests/auto-approve-machine"
 import { sessionFormRequest, sessionPermissionRequest } from "@/session/requests/session-request-tree"
@@ -17,6 +18,7 @@ import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
 import { createSessionInbox, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { workingSince } from "@/shell/titlebar/inbox-working"
 import { usePins } from "@/shell/titlebar/pinned-area"
+import { syncInactiveSession } from "@/shell/titlebar/tab-strip"
 import { pathKey } from "@/workspaces/path-key"
 import {
   draftKey,
@@ -41,8 +43,8 @@ type SessionState = {
   autoApprove: boolean
 }
 
-/** Track open rows in both layouts without loading a session index for Tabs. */
-export function createNavigationActivity(ready: () => boolean) {
+/** Track open sessions and drafts for cross-window archive protection. */
+function createNavigationActivity() {
   const tabs = useTabs()
   const layout = useLayout()
   const settings = useSettings()
@@ -69,7 +71,7 @@ export function createNavigationActivity(ready: () => boolean) {
     return key && !open().includes(key) ? [...open(), key] : open()
   })
 
-  return { open, selected, windows, ready }
+  return { open, selected, windows }
 }
 
 /**
@@ -80,14 +82,83 @@ export function createNavigationActivity(ready: () => boolean) {
  * `time.updated`), the current run's start and the pending request, so reading a session never moves it.
  * Runs under the Pins provider. Reads no resources, so nothing here suspends.
  */
-export function createNavigationSource(activity: ReturnType<typeof createNavigationActivity>) {
+export function createNavigationSource(ready: () => boolean) {
   const global = useGlobal()
   const settings = useSettings()
   const layout = useLayout()
   const tabs = useTabs()
   const pins = usePins()
 
+  const activity = createNavigationActivity()
   const inbox = createSessionInbox(() => settings.navigation.get().archived)
+
+  // Hydrate explicitly opened background sessions, not every row in the index.
+  // The timeline alone loads messages. Keep this independent of drawer mounts.
+  const reads = new WeakMap<ServerCtx, Semaphore.Semaphore>()
+  createEffect(
+    mapArray(
+      () => tabs.visible,
+      (tab) => {
+        if (tab.type !== "session") return
+        const key = navigationKey(tab.server, tab.sessionId)
+        const inactive = createMemo(
+          () => activity.selected() !== key && !tabs.pendingSession(tab.server, tab.sessionId),
+        )
+        createEffect(() => {
+          const ctx = global.serverCtx(tab.server)
+          if (
+            !ctx ||
+            !inactive() ||
+            ctx.sdk.connection.status() !== "connected" ||
+            ctx.data.session.missing(tab.sessionId)
+          )
+            return
+          // One session needs at least two reads. Leave room for the active screen even on a slow server.
+          const limit = reads.get(ctx) ?? Semaphore.makeUnsafe(1)
+          reads.set(ctx, limit)
+          const controller = new AbortController()
+          const sync = Effect.promise(() => syncInactiveSession(ctx, tab.sessionId)).pipe(
+            Effect.timeoutOption("10 seconds"),
+            limit.withPermits(1),
+            Effect.delay("300 millis"),
+          )
+          Effect.runFork(sync, { signal: controller.signal })
+          onCleanup(() => controller.abort())
+        })
+      },
+    ),
+  )
+
+  // Keep a submitted draft reachable while its worktree/session is being created.
+  // The promotion machine removes this projection on completion or rollback.
+  const preparing = createMemo(() =>
+    tabs.visible.flatMap((tab): NavSession[] => {
+      if (tab.type !== "session") return []
+      const pending = tabs.pendingSession(tab.server, tab.sessionId)
+      if (!pending) return []
+      const directory = pending.draft.directory
+      const created = pending.message.time.created
+      return [
+        {
+          key: navigationKey(tab.server, tab.sessionId),
+          preparing: true,
+          server: tab.server,
+          id: tab.sessionId,
+          directory,
+          projectID: global.serverCtx(tab.server)?.projects.forDirectory(directory)?.id,
+          title: "",
+          parentID: undefined,
+          worktree: undefined,
+          created,
+          activity: created,
+          runSince: created,
+          status: "working",
+          archived: false,
+          muted: false,
+        },
+      ]
+    }),
+  )
 
   // Request snapshots have no timestamp; live events give newly waiting sessions their actual waiting age.
   const [requestTimes, setRequestTimes] = createStore<Record<string, number | undefined>>({})
@@ -111,7 +182,7 @@ export function createNavigationSource(activity: ReturnType<typeof createNavigat
 
     const pinned = Map.groupBy(pinnedRefs(pins.state), (ref) => ref.server)
 
-    return inbox.connections().flatMap((item) => {
+    const indexedSessions = inbox.connections().flatMap((item) => {
       const data = item.ctx.data
 
       const closed = new Set(item.ctx.projects.closed())
@@ -142,8 +213,8 @@ export function createNavigationSource(activity: ReturnType<typeof createNavigat
 
       // A root runs while any session in its family is busy.
       const busy = new Set(
-        [...data.session.list().map((session) => session.id), ...data.session.active()].flatMap((id) =>
-          sessionBusy(data, id) ? [id, data.session.root(id)] : [],
+        [...new Set([...ids, ...data.session.list().map((session) => session.id), ...data.session.active()])].flatMap(
+          (id) => (sessionBusy(data, id) ? [id, data.session.root(id)] : []),
         ),
       )
 
@@ -156,6 +227,10 @@ export function createNavigationSource(activity: ReturnType<typeof createNavigat
         }),
       )
     })
+    const pending = preparing()
+    if (!pending.length) return indexedSessions
+    const keys = new Set(pending.map((session) => session.key))
+    return [...pending, ...indexedSessions.filter((session) => !keys.has(session.key))]
   })
 
   const drafts = createMemo(() =>
@@ -216,6 +291,7 @@ export function createNavigationSource(activity: ReturnType<typeof createNavigat
         ),
     ),
     ...activity,
+    ready,
     /** Hide until reply, already pruned of sessions that replied: pass it as `ViewInput.hiddenUntilReply`. */
     hiddenUntilReply,
     /** A clock that ticks every minute, for Show's last 7 days. */
@@ -224,15 +300,6 @@ export function createNavigationSource(activity: ReturnType<typeof createNavigat
 }
 
 export type NavigationSource = ReturnType<typeof createNavigationSource>
-
-/** How many servers the list can group by: listed servers with a live context, as `servers` in the source counts them. */
-export function useNavigationServerCount() {
-  const global = useGlobal()
-
-  const servers = useServers()
-
-  return () => servers.visible.filter((conn) => global.serverCtx(ServerConnection.key(conn))).length
-}
 
 function navSession(
   ctx: ServerCtx,

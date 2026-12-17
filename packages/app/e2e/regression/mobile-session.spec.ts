@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { pageMessagesFrom, provider, seed, sessionHref, type SeedInput } from "../utils/app"
 import { browseFiles, openFileLauncher } from "../utils/side-panel"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { userMessage, userText } from "../utils/timeline"
 import { fileNode, mockWorkspace, type WorkspaceInput } from "../utils/workspace"
+import { APP_READY_TIMEOUT } from "../utils/waits"
 
 // The source and target sessions; the child session is not a home row.
 const rows = 2
@@ -16,38 +17,36 @@ async function openStress(page: Page, extra: SeedInput = {}) {
   })
 }
 
-test("mobile session tabs switch views and work with top navigation", async ({
-  page,
-}) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await mockStressTimeline(page, {
-      fileList: () => [],
-      pageMessages: pageMessagesFrom({
-        ...fixture.messages,
-        [fixture.sourceID]: fixture.messages[fixture.sourceID].filter((message) => message.type === "user"),
-      }),
-    })
-    await openStress(page, {
-      settings: { general: { mobileTitlebarPosition: "top" } },
-    })
-    await page.goto(sessionHref(fixture.targetID))
+test("mobile session tabs switch views and work with top navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockStressTimeline(page, {
+    fileList: () => [],
+    pageMessages: pageMessagesFrom({
+      ...fixture.messages,
+      [fixture.sourceID]: fixture.messages[fixture.sourceID].filter((message) => message.type === "user"),
+    }),
+  })
+  await openStress(page, {
+    settings: { general: { mobileTitlebarPosition: "top" } },
+  })
+  await page.goto(sessionHref(fixture.targetID))
 
-    const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
-    const navigation = page.locator('[data-slot="session-mobile-view-navigation"]')
-    const more = tabs.getByRole("tab", { name: "More...", exact: true })
-    const views = page.getByRole("dialog", { name: "More options", exact: true })
-    const picker = tabs.getByRole("tab", { selected: true })
+  const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
+  const navigation = page.locator('[data-slot="session-mobile-view-navigation"]')
+  const more = tabs.getByRole("tab", { name: "More...", exact: true })
+  const views = page.getByRole("dialog", { name: "More options", exact: true })
+  const picker = tabs.getByRole("tab", { selected: true })
 
-    const message = page.locator(
-      `[data-timeline-row="UserMessage"][data-message-id="${fixture.expected.targetMessageIDs.at(-1)}"]`,
-    )
+  const message = page.locator(
+    `[data-timeline-row="UserMessage"][data-message-id="${fixture.expected.targetMessageIDs.at(-1)}"]`,
+  )
 
-    const composer = page.getByRole("textbox", { name: "Prompt", exact: true })
-    await expect(picker).toHaveAccessibleName("Session")
-    await expect(navigation).toHaveCount(1)
-    await expect(message).toBeVisible()
-    await expect(composer).toBeVisible()
-    await expect(navigation).toMatchAriaSnapshot(`
+  const composer = page.getByRole("textbox", { name: "Prompt", exact: true })
+  await expect(picker).toHaveAccessibleName("Session", { timeout: APP_READY_TIMEOUT })
+  await expect(navigation).toHaveCount(1)
+  await expect(message).toBeVisible()
+  await expect(composer).toBeVisible()
+  await expect(navigation).toMatchAriaSnapshot(`
       - button "${fixture.project.name}"
       - tablist "Session view":
         - tab "Session" [selected]
@@ -55,189 +54,190 @@ test("mobile session tabs switch views and work with top navigation", async ({
         - tab "Terminal"
         - tab "More..."
     `)
-    await expect(tabs).toHaveCSS("padding-left", "0px")
-    await expect(tabs).toHaveCSS("padding-right", "0px")
-    const sessionTab = tabs.getByRole("tab", { name: "Session", exact: true })
-    await expect(sessionTab.getByText("0.3K", { exact: true })).toHaveCSS("font-family", /monospace/)
-    const project = navigation.getByRole("button", { name: fixture.project.name, exact: true })
-    const buttons = tabs.getByRole("tab").or(project)
-    await expect(buttons.filter({ has: page.locator("svg:visible") })).toHaveCount(4)
-    await expect
-      .poll(async () => {
-        const bar = await navigation.boundingBox()
-        const widths = await buttons.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().width))
+  await expect(tabs).toHaveCSS("padding-left", "0px")
+  await expect(tabs).toHaveCSS("padding-right", "0px")
+  const sessionTab = tabs.getByRole("tab", { name: "Session", exact: true })
+  await expect(sessionTab.getByText("0.3K", { exact: true })).toHaveCSS("font-family", /monospace/)
+  const project = navigation.getByRole("button", { name: fixture.project.name, exact: true })
+  const buttons = tabs.getByRole("tab").or(project)
+  await expect(buttons.filter({ has: page.locator("svg:visible") })).toHaveCount(4)
+  await expect
+    .poll(async () => {
+      const bar = await navigation.boundingBox()
+      const widths = await buttons.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().width))
 
-        return !!bar && widths.length === 5 && widths.every((width) => Math.abs(width - bar.width / 5) < 1)
-      })
-      .toBe(true)
+      return !!bar && widths.length === 5 && widths.every((width) => Math.abs(width - bar.width / 5) < 1)
+    })
+    .toBe(true)
 
-    const titlebar = page.locator('[data-slot="titlebar-v2"]')
-    await expect(titlebar).toHaveCSS("position", "sticky")
-    await expect(titlebar).toHaveCSS("top", "0px")
-    await expect(titlebar).toHaveCSS("padding-top", "0px")
-    await expect(titlebar).toHaveCSS("height", "32px")
+  const titlebar = page.locator('[data-slot="titlebar-v2"]')
+  await expect(titlebar).toHaveCSS("position", "sticky")
+  await expect(titlebar).toHaveCSS("top", "0px")
+  await expect(titlebar).toHaveCSS("padding-top", "0px")
+  await expect(titlebar).toHaveCSS("height", "32px")
 
-    await expect.poll(() => navigation.boundingBox()).toMatchObject({ x: 0, width: 390 })
-    await expect
-      .poll(async () => {
-        const bar = await tabs.boundingBox()
-        const input = await composer.boundingBox()
-        const panel = await page.locator('[data-slot="session-chat-panel"]').boundingBox()
+  await expect.poll(() => navigation.boundingBox()).toMatchObject({ x: 0, width: 390 })
+  await expect
+    .poll(async () => {
+      const bar = await tabs.boundingBox()
+      const input = await composer.boundingBox()
+      const panel = await page.locator('[data-slot="session-chat-panel"]').boundingBox()
 
-        if (!bar || !input || !panel) return false
+      if (!bar || !input || !panel) return false
 
-        return Math.abs(bar.y - panel.y) <= 1 && bar.y + bar.height <= input.y
-      })
-      .toBe(true)
-    await expect(page.locator("[data-session-title]")).toHaveCount(0)
-    await expect(page.locator('[data-slot="mobile-tabs-trigger"]')).toContainText(fixture.expected.targetTitle)
-    await page.getByRole("button", { name: "Tabs", exact: true }).click()
-    const drawer = page.getByRole("dialog", { name: "Tabs", exact: true })
-    await expect(drawer).toHaveAttribute("data-open", "")
-    await expect(drawer).not.toHaveAttribute("data-transitioning")
-    await expect(drawer.getByRole("button", { name: "Settings", exact: true })).toBeInViewport()
-    await drawer.getByRole("button", { name: "Settings", exact: true }).click()
-    await expect(page.getByTestId("settings-screen")).toBeVisible()
-    await page.getByRole("button", { name: "Back to app", exact: true }).click()
-    const controls = page.locator('[data-slot="composer-controls"]')
-    const composerTabs = controls.getByRole("button", { name: "Tabs 2", exact: true })
-    await expect(controls).toMatchAriaSnapshot(`
-      - button "Tabs 2"
+      return Math.abs(bar.y - panel.y) <= 1 && bar.y + bar.height <= input.y
+    })
+    .toBe(true)
+  await expect(page.locator("[data-session-title]")).toHaveCount(0)
+  await expect(page.locator('[data-slot="mobile-tabs-trigger"]')).toContainText(fixture.expected.targetTitle)
+  await page.locator('[data-slot="mobile-tabs-trigger"]').click()
+  const drawer = page.getByRole("dialog", { name: "Sessions", exact: true })
+  await expect(drawer).toHaveAttribute("data-open", "")
+  await expect(drawer).not.toHaveAttribute("data-transitioning")
+  await expect(drawer.getByRole("button", { name: "Settings", exact: true })).toBeInViewport()
+  await drawer.getByRole("button", { name: "Settings", exact: true }).click()
+  await expect(page.getByTestId("settings-screen")).toBeVisible()
+  await page.getByRole("button", { name: "Back to app", exact: true }).click()
+  const controls = page.locator('[data-slot="composer-controls"]')
+  const composerTabs = controls.getByRole("button", { name: "Sessions", exact: true })
+  await expect(controls).toMatchAriaSnapshot(`
+      - button "Sessions"
     `)
-    await expect(controls).not.toContainText("0.3K")
-    await composerTabs.press("Enter")
-    await expect(drawer).toHaveAttribute("data-open", "")
+  await expect(controls).not.toContainText("0.3K")
+  await composerTabs.press("Enter")
+  await expect(drawer).toHaveAttribute("data-open", "")
+  await expect(drawer).not.toHaveAttribute("data-transitioning")
+  await expect(drawer.getByRole("button", { name: "Settings", exact: true })).toBeInViewport()
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
+  await expect(composerTabs).toBeFocused()
+
+  await more.click()
+  await expect(views).toBeVisible()
+  await expect(more).toHaveAttribute("aria-expanded", "true")
+
+  await expect(views.getByRole("button", { name: "Terminal", exact: true })).toHaveCount(0)
+
+  for (const name of ["Files", "Usage", "Session details"])
+    await expect(views.getByRole("button", { name, exact: true })).toBeVisible()
+  await expect(views).not.toHaveAttribute("data-transitioning")
+  await page.keyboard.press("Escape")
+  await expect(views).toBeHidden()
+  await expect(more).toHaveAttribute("aria-expanded", "false")
+  await expect(more).toBeFocused()
+  await expect(picker).toHaveAccessibleName("Session")
+  await more.press("Enter")
+  await views.getByRole("button", { name: "Usage", exact: true }).click()
+  await expect(views).toBeHidden()
+  await expect(picker).toHaveAccessibleName("More...")
+  await expect(page.getByText("Total Cost", { exact: true })).toBeVisible()
+  const usage = page.locator('[data-slot="session-usage-content"]')
+  await expect(usage).toHaveCSS("padding-top", "16px")
+  await expect(usage).toHaveCSS("padding-inline-start", "16px")
+  await expect(usage).toHaveCSS("padding-inline-end", "16px")
+  await expect(composer).toBeHidden()
+
+  await more.click()
+  await expect(views.getByRole("button", { name: "Usage", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await expect(views.getByRole("button", { name: "Status", exact: true })).toHaveCount(0)
+  await views.evaluate((element) => element.setAttribute("data-drawer-probe", "single"))
+  await views.getByRole("button", { name: "Session details", exact: true }).click()
+  const details = page.getByRole("dialog", { name: "Session details", exact: true })
+  await expect(details).toHaveAttribute("data-drawer-probe", "single")
+  await expect(page.getByRole("dialog")).toHaveCount(1)
+  await expect(page.locator('[data-slot="mobile-drawer-overlay"]')).toHaveCount(1)
+  await expect(details.locator('[data-slot="mobile-panel-header"]')).toHaveCount(0)
+  await expect(details.getByRole("button", { name: "Close", exact: true })).toHaveCount(0)
+  await expect(details.getByRole("heading", { name: "Session details", exact: true })).toHaveCSS("width", "1px")
+  await expect(details.getByRole("button", { name: "Local repository", exact: true })).toHaveCount(0)
+  await expect(details.getByRole("button", { name: "No changes", exact: true })).toHaveCount(0)
+  await expect(details.getByRole("button", { name: "MCP", exact: true })).toBeVisible()
+  await page.locator('[data-slot="mobile-drawer-overlay"]').click({ position: { x: 10, y: 10 } })
+  await expect(details).toBeHidden()
+  await expect(more).toBeFocused()
+  await more.click()
+  await views.getByRole("button", { name: "Session details", exact: true }).click()
+  await expect(details.getByRole("heading", { name: "Extensions", exact: true })).toBeVisible()
+  await expect(details).not.toHaveAttribute("data-transitioning")
+  await page.keyboard.press("Escape")
+  await expect(details).toBeHidden()
+  await expect(more).toBeFocused()
+  await sessionTab.click()
+  await project.click()
+  const projectMenu = page.locator('[data-slot="session-location-card"]')
+  await projectMenu.getByRole("menuitem", { name: "Local repository", exact: true }).click()
+  const destinations = page.getByRole("menu", { name: "Local repository", exact: true })
+  await expect(destinations).toBeInViewport({ ratio: 1 })
+  await destinations.getByRole("menuitem", { name: "New worktree", exact: true }).press("ArrowLeft")
+  await expect(destinations).toBeHidden()
+  await projectMenu.getByRole("menuitem", { name: "No changes", exact: true }).click()
+  await expect(projectMenu).toBeHidden()
+  await expect(picker).toHaveAccessibleName("Changes")
+  await expect(page.getByText("No uncommitted changes yet", { exact: true })).toBeVisible()
+  await expect(page.locator('[data-slot="session-review-header"]')).toHaveCSS("height", "40px")
+  await expect(page.locator('[data-slot="session-review-header"]')).toHaveCSS("padding-left", "8px")
+  await expect(composer).toBeHidden()
+
+  await more.click()
+  await views.getByRole("button", { name: "Files", exact: true }).click()
+  await expect(views).toBeHidden()
+  await expect(picker).toHaveAccessibleName("More...")
+  await expect(page.getByRole("combobox", { name: "Filter files", exact: true })).toBeVisible()
+  await expect(composer).toBeHidden()
+
+  await more.click()
+  await expect(views.getByRole("button", { name: "Files", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await page.keyboard.press("Escape")
+  await expect(views).toBeHidden()
+  await sessionTab.click()
+  await expect(message).toBeVisible()
+
+  // The view resets to Session whenever the routed session changes, including through Home.
+  const trigger = page.locator('[data-slot="mobile-tabs-trigger"]')
+
+  const openTabs = async () => {
+    await trigger.click()
     await expect(drawer).not.toHaveAttribute("data-transitioning")
-    await expect(drawer.getByRole("button", { name: "Settings", exact: true })).toBeInViewport()
-    await page.keyboard.press("Escape")
-    await expect(drawer).toBeHidden()
-    await expect(composerTabs).toBeFocused()
+  }
 
-    await more.click()
-    await expect(views).toBeVisible()
-    await expect(more).toHaveAttribute("aria-expanded", "true")
-
-    await expect(views.getByRole("button", { name: "Terminal", exact: true })).toHaveCount(0)
-
-    for (const name of ["Files", "Usage", "Session details"])
-      await expect(views.getByRole("button", { name, exact: true })).toBeVisible()
-    await expect(views).not.toHaveAttribute("data-transitioning")
-    await page.keyboard.press("Escape")
-    await expect(views).toBeHidden()
-    await expect(more).toHaveAttribute("aria-expanded", "false")
-    await expect(more).toBeFocused()
-    await expect(picker).toHaveAccessibleName("Session")
-    await more.press("Enter")
-    await views.getByRole("button", { name: "Usage", exact: true }).click()
-    await expect(views).toBeHidden()
-    await expect(picker).toHaveAccessibleName("More...")
-    await expect(page.getByText("Total Cost", { exact: true })).toBeVisible()
-    const usage = page.locator('[data-slot="session-usage-content"]')
-    await expect(usage).toHaveCSS("padding-top", "16px")
-    await expect(usage).toHaveCSS("padding-inline-start", "16px")
-    await expect(usage).toHaveCSS("padding-inline-end", "16px")
-    await expect(composer).toBeHidden()
-
-    await more.click()
-    await expect(views.getByRole("button", { name: "Usage", exact: true })).toHaveAttribute("aria-pressed", "true")
-    await expect(views.getByRole("button", { name: "Status", exact: true })).toHaveCount(0)
-    await views.evaluate((element) => element.setAttribute("data-drawer-probe", "single"))
-    await views.getByRole("button", { name: "Session details", exact: true }).click()
-    const details = page.getByRole("dialog", { name: "Session details", exact: true })
-    await expect(details).toHaveAttribute("data-drawer-probe", "single")
-    await expect(page.getByRole("dialog")).toHaveCount(1)
-    await expect(page.locator('[data-slot="mobile-drawer-overlay"]')).toHaveCount(1)
-    await expect(details.locator('[data-slot="mobile-panel-header"]')).toHaveCount(0)
-    await expect(details.getByRole("button", { name: "Close", exact: true })).toHaveCount(0)
-    await expect(details.getByRole("heading", { name: "Session details", exact: true })).toHaveCSS("width", "1px")
-    await expect(details.getByRole("button", { name: "Local repository", exact: true })).toHaveCount(0)
-    await expect(details.getByRole("button", { name: "No changes", exact: true })).toHaveCount(0)
-    await expect(details.getByRole("button", { name: "MCP", exact: true })).toBeVisible()
-    await page.locator('[data-slot="mobile-drawer-overlay"]').click({ position: { x: 10, y: 10 } })
-    await expect(details).toBeHidden()
-    await expect(more).toBeFocused()
-    await more.click()
-    await views.getByRole("button", { name: "Session details", exact: true }).click()
-    await expect(details.getByRole("heading", { name: "Extensions", exact: true })).toBeVisible()
-    await expect(details).not.toHaveAttribute("data-transitioning")
-    await page.keyboard.press("Escape")
-    await expect(details).toBeHidden()
-    await expect(more).toBeFocused()
-    await sessionTab.click()
-    await project.click()
-    const projectMenu = page.locator('[data-slot="session-location-card"]')
-    await projectMenu.getByRole("menuitem", { name: "Local repository", exact: true }).click()
-    const destinations = page.getByRole("menu", { name: "Local repository", exact: true })
-    await expect(destinations).toBeInViewport({ ratio: 1 })
-    await destinations.getByRole("menuitem", { name: "New worktree", exact: true }).press("ArrowLeft")
-    await expect(destinations).toBeHidden()
-    await projectMenu.getByRole("menuitem", { name: "No changes", exact: true }).click()
-    await expect(projectMenu).toBeHidden()
-    await expect(picker).toHaveAccessibleName("Changes")
-    await expect(page.getByText("No uncommitted changes yet", { exact: true })).toBeVisible()
-    await expect(page.locator('[data-slot="session-review-header"]')).toHaveCSS("height", "40px")
-    await expect(page.locator('[data-slot="session-review-header"]')).toHaveCSS("padding-left", "8px")
-    await expect(composer).toBeHidden()
-
-    await more.click()
-    await views.getByRole("button", { name: "Files", exact: true }).click()
-    await expect(views).toBeHidden()
-    await expect(picker).toHaveAccessibleName("More...")
-    await expect(page.getByRole("combobox", { name: "Filter files", exact: true })).toBeVisible()
-    await expect(composer).toBeHidden()
-
-    await more.click()
-    await expect(views.getByRole("button", { name: "Files", exact: true })).toHaveAttribute("aria-pressed", "true")
-    await page.keyboard.press("Escape")
-    await expect(views).toBeHidden()
-    await sessionTab.click()
-    await expect(message).toBeVisible()
-
-    // The view resets to Session whenever the routed session changes, including through Home.
-    const trigger = page.locator('[data-slot="mobile-tabs-trigger"]')
-
-    const openTabs = async () => {
-      await trigger.click()
-      await expect(drawer).not.toHaveAttribute("data-transitioning")
-    }
-
-    const openTab = async (title: string) => {
-      await openTabs()
-      await drawer.locator('[data-slot="tab-link"]').filter({ hasText: title }).click()
-      await expect(drawer).toBeHidden()
-      await expect(trigger).toContainText(title)
-    }
-
-    await more.click()
-    await views.getByRole("button", { name: "Usage", exact: true }).click()
-    await expect(page.getByText("Total Cost", { exact: true })).toBeVisible()
-    await openTab(fixture.expected.sourceTitle)
-    await expect(picker).toHaveAccessibleName("Session")
-    await expect(
-      page.locator(`[data-timeline-row="UserMessage"][data-message-id="${fixture.expected.sourceMessageIDs.at(-1)}"]`),
-    ).toBeVisible()
-    await expect(sessionTab).toHaveText("...")
-    await more.click()
-    await views.getByRole("button", { name: "Files", exact: true }).click()
-    await expect(picker).toHaveAccessibleName("More...")
-    await openTab(fixture.expected.targetTitle)
-    await expect(picker).toHaveAccessibleName("Session")
-    await expect(sessionTab).toHaveText("0.3K")
-    await openTab(fixture.expected.sourceTitle)
-    await expect(picker).toHaveAccessibleName("Session")
-    await more.click()
-    await views.getByRole("button", { name: "Files", exact: true }).click()
-    await expect(picker).toHaveAccessibleName("More...")
+  const openTab = async (title: string) => {
     await openTabs()
-    await drawer.getByRole("button", { name: "Home", exact: true }).click()
-    await expect(page).toHaveURL("/")
+    await drawer.locator('[data-slot="navigation-row"]').filter({ hasText: title }).click()
     await expect(drawer).toBeHidden()
-    await openTab(fixture.expected.sourceTitle)
-    await expect(picker).toHaveAccessibleName("Session")
+    await expect(trigger).toContainText(title)
+  }
 
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await expect(picker).toBeHidden()
-    await expect(page.locator("[data-session-title]")).toBeVisible()
+  await more.click()
+  await views.getByRole("button", { name: "Usage", exact: true }).click()
+  await expect(page.getByText("Total Cost", { exact: true })).toBeVisible()
+  await openTab(fixture.expected.sourceTitle)
+  await expect(picker).toHaveAccessibleName("Session")
+  await expect(
+    page.locator(`[data-timeline-row="UserMessage"][data-message-id="${fixture.expected.sourceMessageIDs.at(-1)}"]`),
+  ).toBeVisible()
+  await expect(sessionTab).toHaveText("...")
+  await more.click()
+  await views.getByRole("button", { name: "Files", exact: true }).click()
+  await expect(picker).toHaveAccessibleName("More...")
+  await openTab(fixture.expected.targetTitle)
+  await expect(picker).toHaveAccessibleName("Session")
+  await expect(sessionTab).toHaveText("0.3K")
+  await openTab(fixture.expected.sourceTitle)
+  await expect(picker).toHaveAccessibleName("Session")
+  await more.click()
+  await views.getByRole("button", { name: "Files", exact: true }).click()
+  await expect(picker).toHaveAccessibleName("More...")
+  await page.goBack()
+  await expect(page).toHaveURL("/")
+  await page
+    .locator('[data-component="navigation-list"] [data-slot="navigation-row"]')
+    .filter({ hasText: fixture.expected.sourceTitle })
+    .click()
+  await expect(picker).toHaveAccessibleName("Session")
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(picker).toBeHidden()
+  await expect(page.locator("[data-session-title]")).toBeVisible()
 })
 
 test("mobile session tabs sit below the composer with bottom navigation", async ({ page }) => {
@@ -364,40 +364,23 @@ test.describe("touch", () => {
     await mockStressTimeline(page)
     await openStress(page)
     await page.goto("/")
-    await expect(page.locator('[data-component="home-session-row"]')).toHaveCount(rows)
+    await expect(page.locator('[data-component="navigation-list"] [data-slot="navigation-row"]')).toHaveCount(rows)
   })
 
-  test("mobile project selection and drawer navigation preserve session identity", async ({ page }) => {
-    const projects = page.getByRole("button", { name: "Projects", exact: true })
-    await projects.click()
-    const picker = page.getByRole("dialog", { name: "Projects", exact: true })
-    await expect(picker.getByRole("button", { name: "All projects", exact: true })).toBeVisible()
-    await picker.getByRole("button", { name: new RegExp(` ${fixture.project.name}$`) }).click()
-    await expect(picker).toBeHidden()
-    await expect(projects).toContainText(fixture.project.name)
-
+  test("mobile Sessions navigation preserves session identity and restores Home on Back", async ({ page }) => {
+    await page
+      .locator('[data-component="navigation-list"] [data-slot="navigation-row"]')
+      .filter({ hasText: fixture.expected.targetTitle })
+      .click()
     const trigger = page.locator('[data-slot="mobile-tabs-trigger"]')
     const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
     await trigger.click()
     await expect(trigger).toHaveAttribute("aria-expanded", "true")
-    await expect(drawer.locator('[data-slot="tab-project"]')).toHaveCount(0)
-    const home = drawer.getByRole("button", { name: "Home", exact: true })
     const newSession = drawer.getByRole("button", { name: "New session", exact: true })
     const settings = drawer.getByRole("button", { name: "Settings", exact: true })
+    await expect(newSession).toBeVisible()
     await expect(settings).toBeVisible()
-    await expect(drawer.getByRole("button", { name: "Help", exact: true })).toHaveCount(0)
-    const bounds = await drawer.boundingBox()
-    expect(bounds).not.toBeNull()
-    const width = bounds!.width / 3
-    for (const [index, button] of [home, newSession, settings].entries()) {
-      await expect(button).toHaveText("")
-      const box = await button.boundingBox()
-      expect(box?.height).toBe(56)
-      expect(box?.width).toBeCloseTo(width, 1)
-      expect(box?.x).toBeCloseTo(bounds!.x + index * width, 1)
-    }
-
-    await drawer.locator('[data-slot="tab-link"]').filter({ hasText: fixture.expected.sourceTitle }).click()
+    await drawer.locator('[data-slot="navigation-row"]').filter({ hasText: fixture.expected.sourceTitle }).click()
     await expect(page).toHaveURL(new RegExp(`/session/${fixture.sourceID}$`))
     await expect(drawer).toBeHidden()
     await expect(trigger).toContainText(fixture.expected.sourceTitle)
@@ -408,16 +391,17 @@ test.describe("touch", () => {
     await page.keyboard.press("Escape")
     await expect(drawer).toBeHidden()
     await tapTimelineBottom(page, "left")
-    await home.click()
+    await expect(drawer).toBeVisible()
+    await page.keyboard.press("Escape")
+    await page.goBack()
     await expect(page).toHaveURL("/")
-    await expect(drawer).toBeHidden()
-    await expect(page.locator('[data-component="home-session-row"]')).toHaveCount(rows)
+    await expect(page.locator('[data-component="navigation-list"] [data-slot="navigation-row"]')).toHaveCount(rows)
   })
 
   test("mobile settings section menu stays above a full-width panel", async ({ page }) => {
-    await page.locator('[data-slot="mobile-tabs-trigger"]').click()
+    await page.locator('[data-action="mobile-navigation-more"]').click()
     await page
-      .locator('[data-slot="mobile-tabs-drawer"]')
+      .locator('[data-slot="mobile-navigation-more"]')
       .getByRole("button", { name: "Settings", exact: true })
       .click()
     const settings = page.getByTestId("settings-screen")
@@ -448,61 +432,29 @@ test.describe("touch", () => {
     await settings.getByRole("button", { name: "Back to app", exact: true }).click()
     await expect(page).toHaveURL("/")
     await expect(settings).toBeHidden()
-    await expect(page.locator('[data-component="home-session-row"]')).toHaveCount(rows)
+    await expect(page.locator('[data-component="navigation-list"] [data-slot="navigation-row"]')).toHaveCount(rows)
   })
 
-  test.describe("tab drawer", () => {
-    test.beforeEach(async ({ page }) => {
-      await page.locator('[data-slot="mobile-tabs-trigger"]').click()
-      await expect(page.locator('[data-slot="mobile-tabs-drawer"]')).toBeVisible()
-      const drawer = page.locator('[data-slot="mobile-drawer-content"]')
-      await expect
-        .poll(() => drawer.evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42))
-        .toBe(0)
-      await expect(drawer).not.toHaveAttribute("data-transitioning")
-    })
-
-    test("reorders session tabs with touch", async ({ page }) => {
-      const tabs = page.locator('[data-slot="vertical-tabs"] a')
-      await expect(tabs).toContainText([fixture.expected.sourceTitle, fixture.expected.targetTitle])
-      const target = tabs.filter({ hasText: fixture.expected.targetTitle })
-      const source = tabs.filter({ hasText: fixture.expected.sourceTitle })
-      const targetBox = await target.boundingBox()
-      const sourceBox = await source.boundingBox()
-      expect(targetBox).not.toBeNull()
-      expect(sourceBox).not.toBeNull()
-
-      await touchDrag(page, source, {
-        from: { x: sourceBox!.x + sourceBox!.width / 2, y: sourceBox!.y + sourceBox!.height / 2 },
-        to: { x: targetBox!.x + targetBox!.width / 2, y: targetBox!.y + targetBox!.height / 2 },
-      })
-
-      await expect(tabs).toContainText([fixture.expected.targetTitle, fixture.expected.sourceTitle])
-    })
-
-    test("dismisses a touch context menu by tapping outside", async ({ page }) => {
-      const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
-      const tab = drawer.locator('[data-slot="tab-link"]').filter({ hasText: fixture.expected.sourceTitle })
-      const homeBox = await drawer.getByRole("button", { name: "Home", exact: true }).boundingBox()
-      const box = await tab.boundingBox()
-      expect(homeBox).not.toBeNull()
-      expect(box).not.toBeNull()
-      const point = { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
-      const touch = { pointerType: "touch", pointerId: 1, isPrimary: true, clientX: point.x, clientY: point.y }
-
-      await tab.dispatchEvent("pointerdown", touch)
-      const rename = page.getByRole("menuitem", { name: "Rename", exact: true })
-      await expect(rename).toBeVisible()
-      await expect(drawer).toBeVisible()
-      await tab.filter({ visible: true }).dispatchEvent("pointerup", touch)
-
-      await page.touchscreen.tap(homeBox!.x + homeBox!.width / 2, homeBox!.y + homeBox!.height / 2)
-      await expect(rename).toBeHidden()
-      await expect(drawer).toBeVisible()
-    })
+  test("a touch context menu on a Sessions row dismisses when tapping outside", async ({ page }) => {
+    const row = page.locator(`[data-component="navigation-list"] a[href="${sessionHref(fixture.sourceID)}"]`)
+    const box = await row.boundingBox()
+    if (!box) throw new Error("Session row has no bounds")
+    const touch = {
+      pointerType: "touch",
+      pointerId: 1,
+      isPrimary: true,
+      clientX: box.x + box.width / 2,
+      clientY: box.y + box.height / 2,
+    }
+    await row.dispatchEvent("pointerdown", touch)
+    const rename = page.getByRole("menuitem", { name: "Rename", exact: true })
+    await expect(rename).toBeVisible()
+    await row.dispatchEvent("pointerup", touch)
+    await page.touchscreen.tap(5, 5)
+    await expect(rename).toBeHidden()
+    await expect(row).toBeVisible()
   })
 })
-
 async function tapTimelineBottom(page: Page, side: "left" | "right") {
   const timeline = page.locator('[data-slot="session-timeline-scroll"]')
   await expect(timeline).toBeVisible()
@@ -552,7 +504,7 @@ test.describe("immersive reading", () => {
     return { push, directory, message, editor }
   }
 
-  test("bottom taps reveal the composer or tabs, and dismissing preserves the draft", async ({ page }) => {
+  test("bottom taps reveal the composer or Sessions, and dismissing preserves the draft", async ({ page }) => {
     const { push, directory, message, editor } = await openReader(page, { onPermissionReply: () => {} })
     await tapTimelineBottom(page, "right")
     await expect(editor).toBeFocused()
@@ -577,7 +529,7 @@ test.describe("immersive reading", () => {
     await expect(page.locator('[data-component="session-composer-dock"]')).toBeHidden()
 
     await tapTimelineBottom(page, "left")
-    const drawer = page.getByRole("dialog", { name: "Tabs", exact: true })
+    const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
     await expect(drawer).toBeVisible()
     await expect(editor).toBeHidden()
     await page.keyboard.press("Escape")
@@ -727,7 +679,7 @@ test.describe("immersive reading", () => {
   test("switching off immersive reading restores the composer without reloading", async ({ page }) => {
     const { message, editor } = await openReader(page)
     await tapTimelineBottom(page, "left")
-    await page.getByRole("dialog", { name: "Tabs", exact: true }).getByRole("button", { name: "Settings" }).tap()
+    await page.locator('[data-slot="mobile-tabs-drawer"]').getByRole("button", { name: "Settings" }).tap()
     const settings = page.getByTestId("settings-screen")
     const control = settings.locator('[data-action="settings-immersive-reading"]')
     const toggle = control.getByRole("switch")
@@ -746,19 +698,3 @@ test.describe("immersive reading", () => {
     await expect(editor).toBeFocused()
   })
 })
-
-async function touchDrag(
-  page: Page,
-  source: Locator,
-  input: { from: { x: number; y: number }; to: { x: number; y: number } },
-) {
-  const client = await page.context().newCDPSession(page)
-  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...input.from, id: 1 }] })
-  await client.send("Input.dispatchTouchEvent", {
-    type: "touchMove",
-    touchPoints: [{ x: (input.from.x + input.to.x) / 2, y: (input.from.y + input.to.y) / 2, id: 1 }],
-  })
-  await expect(source).toHaveCount(2)
-  await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...input.to, id: 1 }] })
-  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-}

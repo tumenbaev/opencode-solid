@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import type { OpenCodeEvent } from "@opencode/client/promise"
-import { SERVER, sessionHref, tabKey } from "../utils/app"
+import { SERVER, sessionHref } from "../utils/app"
 import { mockWorkspace } from "../utils/workspace"
 import { expectSessionTitle } from "../utils/waits"
 
@@ -16,14 +16,6 @@ const dated = [
   { ...b, created: Date.UTC(2026, 0, 2) },
   { ...c, created: Date.UTC(2026, 0, 1) },
 ]
-
-const sessionsMode = (
-  navigation: { rowActions?: string[]; archived?: boolean; rowDetails?: string; groupBy?: string } = {},
-) => ({
-  settings: {
-    navigation: { mode: "sessions", show: "all", ...navigation },
-  },
-})
 
 async function openSettings(page: Page, tab: "Preferences" | "Experimental") {
   const mac = await page.evaluate(() => /(Mac|iPod|iPhone|iPad)/.test(navigator.platform))
@@ -49,7 +41,6 @@ test("legacy Customize settings migrate to the sessions list at startup", async 
   const list = page.locator('[data-component="navigation-list"]')
   await expect(list).toBeVisible()
   await expect(list.locator('[data-section^="project:"]').getByText(b.title, { exact: true })).toBeVisible()
-  await expect(list.getByRole("button", { name: "List options", exact: true })).toBeVisible()
   const settings = await openSettings(page, "Experimental")
   await expect(settings.getByText("Organize vertical sidebar", { exact: true })).toHaveCount(0)
   await expect(settings.getByRole("switch", { name: "New navigation", exact: true })).toHaveCount(0)
@@ -58,106 +49,15 @@ test("legacy Customize settings migrate to the sessions list at startup", async 
   await expect(list.locator('[data-section^="project:"]').getByText(b.title, { exact: true })).toBeVisible()
 })
 
-test("navigation defaults to top tabs and is available in Preferences", async ({ page }) => {
-  await mockWorkspace(page, { name: "NavTop", sessions: [a, b] })
+test("desktop defaults to the Sessions sidebar without a layout selector", async ({ page }) => {
+  await mockWorkspace(page, { name: "NavDefault", sessions: [a, b] })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)
-  const titlebar = page.locator('[data-slot="titlebar-v2"]')
-  await expect(titlebar.locator("[data-titlebar-tab-title]")).toHaveText([a.title, b.title])
-
-  const tabs = titlebar.locator('[data-component="navigation-tabs"][data-position="top"]')
-  await expect(tabs).toBeVisible()
-  await expect(tabs.locator("[data-titlebar-tab-title]")).toHaveText([a.title, b.title])
-  await expect(page.locator('[data-component="navigation-list"]')).toHaveCount(0)
-
+  const list = page.locator('[data-component="navigation-list"]')
+  await expect(list.locator('[data-section^="project:"]').getByText(b.title, { exact: true })).toBeVisible()
   const settings = await openSettings(page, "Preferences")
-  const mode = settings.locator('[data-action="settings-navigation-mode"]')
-  await expect(mode.getByRole("radio", { name: "Tabs", exact: true })).toBeChecked()
-  await expect(settings.locator('[data-action="settings-navigation-show"]')).toHaveCount(0)
-  await expect(settings.locator('[data-action="settings-navigation-tab-position"]')).toHaveText(/Top/)
-})
-
-test("switching to Tabs restores prior tabs and the current session, not every visit from Home or Sessions", async ({
-  page,
-}) => {
-  await mockWorkspace(page, { name: "NavSwitch", sessions: dated, seed: { ...sessionsMode(), tabs: [a.id] } })
-  await page.goto("/")
-  const search = page.locator('[data-slot="home-session-search-field"] input')
-  await search.fill(b.title)
-  await expect(page.locator('[data-component="home-session-row"]')).toHaveText([new RegExp(b.title)])
-  await search.press("Enter")
-  await expectSessionTitle(page, b.title)
-  // Home must return to B even though only A has a tab.
-  const home = page.locator('[data-action="vertical-tabs-home"]')
-  await home.click()
-  await expect(search).toBeEditable()
-  await home.click()
-  await expectSessionTitle(page, b.title)
-  await page.locator('[data-slot="navigation-row"]').filter({ hasText: c.title }).click()
-  await expectSessionTitle(page, c.title)
-  const settings = await openSettings(page, "Preferences")
-  const mode = settings.locator('[data-action="settings-navigation-mode"]')
-  await mode.getByText("Tabs", { exact: true }).click()
-  await expect(mode.getByRole("radio", { name: "Tabs", exact: true })).toBeChecked()
-  await settings.getByRole("button", { name: "Back to app", exact: true }).click()
-  await expectSessionTitle(page, c.title)
-  await expect(page.locator('[data-component="navigation-tabs"] [data-titlebar-tab-title]')).toHaveText([
-    a.title,
-    c.title,
-  ])
-})
-
-test("selects sidebar rows with shift and cmd/ctrl, acts on them in bulk and clears on Escape", async ({ page }) => {
-  const d = { id: "ses_nav_d", title: "Nav D session" }
-  await mockWorkspace(page, {
-    name: "NavSelection",
-    sessions: [a, b, c, d],
-    flags: { sidebar_multi_select: true },
-    seed: { settings: { navigation: { mode: "tabs", tabPosition: "side" } } },
-  })
-  await page.goto(sessionHref(a.id))
-  await expectSessionTitle(page, a.title)
-  const tabs = page.locator('[data-component="navigation-tabs"]')
-  const row = (title: string) => tabs.locator("[data-sidebar-select-key]", { hasText: title })
-  const selected = tabs.locator('[data-selected="true"] [data-titlebar-tab-title]')
-  const bar = page.locator('[data-slot="sidebar-selection-bar"]')
-
-  await expect(row(a.title)).toHaveAttribute("data-active", "true")
-  await row(c.title).click({ modifiers: ["Shift"] })
-  await expect(selected).toHaveText([a.title, b.title, c.title])
-  await row(b.title).click({ modifiers: ["ControlOrMeta"] })
-  await expect(selected).toHaveText([a.title, c.title])
-  await expect(bar).toHaveAccessibleName("2 selected")
-  await bar.getByRole("button", { name: "More actions" }).click()
-  await page.getByRole("menuitem", { name: "Close 2 tabs" }).click()
-  await expect(tabs.locator("[data-titlebar-tab-title]")).toHaveText([b.title, d.title])
-  await expect(bar).toHaveCount(0)
-
-  await row(b.title).click({ modifiers: ["ControlOrMeta"] })
-  await row(d.title).click({ modifiers: ["ControlOrMeta"] })
-  await expect(selected).toHaveText([b.title, d.title])
-  await page.keyboard.press("Escape")
-  await expect(selected).toHaveCount(0)
-  await expect(bar).toHaveCount(0)
-})
-
-test("tab shortcuts work in top tabs while a session is pinned", async ({ page }) => {
-  await mockWorkspace(page, { name: "NavPinned", sessions: [a, b, c], seed: { tabs: [a.id, b.id, c.id] } })
-  await page.goto(sessionHref(a.id))
-  await expectSessionTitle(page, a.title)
-  const tabs = page.locator('[data-slot="titlebar-v2"] [data-component="navigation-tabs"][data-position="top"]')
-  await tabs.locator(`a[href="${sessionHref(c.id)}"]`).click({ button: "right" })
-  await page.getByRole("menuitem", { name: "Pin", exact: true }).click()
-  await expect(page.getByRole("menuitem", { name: "Pin", exact: true })).toBeHidden()
-  await page.getByRole("textbox", { name: "Prompt", exact: true }).click()
-
-  // Pinned sessions are numbered first.
-  await page.keyboard.press("ControlOrMeta+3")
-  await expectSessionTitle(page, b.title)
-  await page.keyboard.press("ControlOrMeta+1")
-  await expectSessionTitle(page, c.title)
-  await page.keyboard.press("ControlOrMeta+Alt+ArrowRight")
-  await expectSessionTitle(page, a.title)
+  await expect(settings.locator('[data-action="settings-navigation-mode"]')).toHaveCount(0)
+  await expect(settings.locator('[data-action="settings-navigation-tab-position"]')).toHaveCount(0)
 })
 
 test("the mobile Sessions drawer opens a session that is not an open tab and closes", async ({ page }) => {
@@ -165,7 +65,7 @@ test("the mobile Sessions drawer opens a session that is not an open tab and clo
   await mockWorkspace(page, {
     name: "NavMobile",
     sessions: dated,
-    seed: { ...sessionsMode(), tabs: [a.id] },
+    seed: { tabs: [a.id] },
   })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)
@@ -179,6 +79,123 @@ test("the mobile Sessions drawer opens a session that is not an open tab and clo
   await expectSessionTitle(page, b.title)
   await expect(drawer).toBeHidden()
   await expect(page.locator('[data-slot="mobile-tab-title"]')).toHaveText(b.title)
+})
+
+test("mobile Home and drawer persist grouping independently, sharing Home grouping with desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 })
+  await mockWorkspace(page, { name: "NavMobileGrouping", sessions: dated })
+  await page.goto("/")
+  const homeList = page.locator('[data-component="navigation-list"]')
+  const homeToggle = page.locator('[data-action="navigation-toggle-grouping"]')
+  await expect(homeList.locator('[data-section^="project:"]').getByText(a.title, { exact: true })).toBeVisible()
+  await expect(homeToggle).toHaveAttribute("aria-pressed", "true")
+  await homeToggle.click()
+  await expect(homeToggle).toHaveAttribute("aria-pressed", "false")
+  await expect(homeList.locator('[data-section^="project:"]')).toHaveCount(0)
+  await homeList.locator('[data-slot="navigation-row"]').filter({ hasText: a.title }).click()
+  await expectSessionTitle(page, a.title)
+
+  const drawer = page.locator('[data-slot="mobile-tabs-drawer"]')
+  await page.locator('[data-slot="mobile-tabs-trigger"]').click()
+  const drawerToggle = drawer.locator('[data-action="navigation-toggle-grouping"]')
+  await expect(drawerToggle).toHaveAttribute("aria-pressed", "false")
+  await drawer.locator(`a[href="${sessionHref(c.id)}"]`).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Pin", exact: true }).click()
+  const pinned = page.locator('[data-section="pinned"]').getByText(c.title, { exact: true })
+  await expect(pinned).toBeVisible()
+  await drawerToggle.click()
+  await expect(drawerToggle).toHaveAttribute("aria-pressed", "true")
+  await expect(drawer.locator('[data-section^="project:"]').getByText(b.title, { exact: true })).toBeVisible()
+  await drawer.locator('[data-slot="navigation-row"]').filter({ hasText: b.title }).click()
+  await expectSessionTitle(page, b.title)
+
+  await page.reload()
+  await expectSessionTitle(page, b.title)
+  await page.locator('[data-slot="mobile-tabs-trigger"]').click()
+  await expect(drawerToggle).toHaveAttribute("aria-pressed", "true")
+  const project = page.locator(
+    '[data-section^="project:"] [data-slot="navigation-section-header"] > button[aria-expanded]',
+  )
+  await project.click()
+  await expect(project).toHaveAttribute("aria-expanded", "false")
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
+  await page.goBack()
+  await expect(page).toHaveURL("/")
+  await expect(homeToggle).toHaveAttribute("aria-pressed", "false")
+  await expect(pinned).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(page.getByRole("complementary").getByRole("button", { name: "Group sessions" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  )
+  await expect(page.locator('[data-component="navigation-list"] [data-section^="project:"]')).toHaveCount(0)
+  await homeToggle.click()
+  await expect(project).toHaveAttribute("aria-expanded", "false")
+  await expect(pinned).toBeVisible()
+})
+
+test("mobile Home More opens All sessions and Automations", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 })
+  await mockWorkspace(page, { name: "NavMobileMore", sessions: dated })
+  await page.goto("/")
+  await expect(page.getByRole("button", { name: "New session", exact: true })).toBeVisible()
+  await page.locator('[data-action="mobile-navigation-more"]').click()
+  const more = page.locator('[data-slot="mobile-navigation-more"]')
+  await expect(more.getByRole("button", { name: "Automations", exact: true })).toBeVisible()
+  await expect(more.getByRole("button", { name: "Settings", exact: true })).toBeVisible()
+  await more.getByRole("button", { name: "All sessions", exact: true }).click()
+  await expect(page).toHaveURL("/sessions")
+  const search = page.locator('[data-slot="home-session-search-field"] input')
+  await search.fill(b.title)
+  await expect(page.locator('[data-component="home-session-row"]')).toContainText(b.title)
+  await page.goBack()
+  await expect(page).toHaveURL("/")
+  await expect(page.locator('[data-component="navigation-list"]')).toBeVisible()
+  await page.getByRole("button", { name: "More options", exact: true }).click()
+  await more.getByRole("button", { name: "Automations", exact: true }).click()
+  await expect(page).toHaveURL("/automations")
+  await expect(page.locator('[data-slot="mobile-tab-title"]')).toHaveText("Automations")
+})
+
+test("mobile Home keeps its place while a new draft and the drawer are used", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 660 })
+  const sessions = Array.from({ length: 36 }, (_, index) => ({
+    id: `ses_mobile_scroll_${index}`,
+    title: `Mobile scroll ${index}`,
+    created: Date.now() - index * 60_000,
+  }))
+  await mockWorkspace(page, { name: "NavMobileScroll", sessions })
+  await page.goto("/")
+  const home = page.locator('[data-slot="mobile-sessions-home"]')
+  const list = home.locator('[data-slot="navigation-scroll"]')
+  const target = list.getByText(sessions[25].title, { exact: true })
+  await target.scrollIntoViewIfNeeded()
+  await expect(target).toBeInViewport()
+  const offset = await list.evaluate((el) => el.scrollTop)
+  expect(offset).toBeGreaterThan(0)
+  await home.getByRole("button", { name: "New session" }).click()
+  const editor = page.locator('[data-component="composer-editor"]')
+  await expect(editor).toBeEditable()
+  await editor.fill("Keep this draft")
+  const trigger = page.locator('[data-slot="mobile-tabs-trigger"]')
+  await trigger.click()
+  const drawer = page.getByRole("dialog", { name: "Sessions", exact: true })
+  await expect(drawer.getByText("Keep this draft", { exact: true })).toBeInViewport()
+  const other = drawer.getByText(sessions[15].title, { exact: true })
+  await other.scrollIntoViewIfNeeded()
+  await other.click()
+  await expectSessionTitle(page, sessions[15].title)
+  await expect(drawer).toBeHidden()
+  await expect(page.getByRole("textbox", { name: "Prompt", exact: true })).toBeEditable()
+  await trigger.click()
+  await expect(other).toBeInViewport()
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
+  await page.goBack()
+  await expect(target).toBeInViewport()
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(offset)
+  await expect(list.getByText("Keep this draft", { exact: true })).toBeAttached()
 })
 
 test("Group by Status lists a session waiting on you under Needs you first", async ({ page }) => {
@@ -223,7 +240,7 @@ test("Detailed rows show the branch of a folder whose sessions were never opened
       directory.endsWith("NavOther")
         ? { current: "other-branch", default: "main" }
         : { current: "main", default: "main" },
-    seed: sessionsMode({ rowDetails: "detailed" }),
+    seed: { settings: { navigation: { rowDetails: "detailed" } } },
   })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)
@@ -231,11 +248,11 @@ test("Detailed rows show the branch of a folder whose sessions were never opened
   await expect(row.getByText("other-branch", { exact: true })).toBeVisible()
 })
 
-test("Group by Server with one server shows a flat list and drops Server from Group by", async ({ page }) => {
+test("Group by Server with one server shows a flat list without losing the preference", async ({ page }) => {
   await mockWorkspace(page, {
     name: "NavOneServer",
     sessions: dated,
-    seed: sessionsMode({ groupBy: "server" }),
+    seed: { settings: { navigation: { groupBy: "server" } } },
   })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)
@@ -244,19 +261,15 @@ test("Group by Server with one server shows a flat list and drops Server from Gr
   await expect(list.locator('[data-section^="server:"]')).toHaveCount(0)
   await expect(list.locator('[data-slot="navigation-section-header"]')).toHaveCount(0)
 
-  await list.locator('[data-action="navigation-view"]').click()
-  const groupBy = page.locator('[data-action="navigation-view-groupBy"]')
-  await expect(groupBy).toContainText("Don't group")
-  await groupBy.click()
-  await expect(page.getByRole("menuitemradio", { name: "Project", exact: true })).toBeVisible()
-  await expect(page.getByRole("menuitemradio", { name: "Server", exact: true })).toHaveCount(0)
+  const settings = await openSettings(page, "Preferences")
+  await expect(settings.locator('[data-action="settings-navigation-group-by"]')).toContainText("Server")
 })
 
 test("archiving from the row action selects the next row and lists the session under Archived", async ({ page }) => {
   await mockWorkspace(page, {
     name: "NavArchive",
     sessions: dated,
-    seed: sessionsMode({ rowActions: ["archive"], archived: true }),
+    seed: { settings: { navigation: { rowActions: ["archive"], archived: true } } },
   })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)
@@ -271,14 +284,14 @@ test("archiving from the row action selects the next row and lists the session u
   const archived = list.locator('[data-section="archived"]')
   await expect(archived.getByText(a.title, { exact: true })).toBeVisible()
   await expect(row(a.title)).toHaveAttribute("data-archived", "")
-  await expect(page.locator('[data-slot="navigation-announcer"]')).toHaveText(`Archived ${a.title}.`)
+  await expect(page.getByRole("status").filter({ hasText: a.title })).toHaveText(`Archived ${a.title}.`)
 })
 
 test("Hide until reply removes the row and a reply brings it back unread", async ({ page }) => {
   const workspace = await mockWorkspace(page, {
     name: "NavHide",
     sessions: dated,
-    seed: sessionsMode({ rowActions: ["hideUntilReply"] }),
+    seed: { settings: { navigation: { rowActions: ["hideUntilReply"] } } },
   })
 
   await page.goto(sessionHref(b.id))
@@ -313,7 +326,11 @@ test("Hide until reply removes the row and a reply brings it back unread", async
 })
 
 test("a Custom row layout from the layout editor persists across reload", async ({ page }) => {
-  await mockWorkspace(page, { name: "NavLayout", sessions: dated, seed: sessionsMode({ rowDetails: "detailed" }) })
+  await mockWorkspace(page, {
+    name: "NavLayout",
+    sessions: dated,
+    seed: { settings: { navigation: { rowDetails: "detailed" } } },
+  })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)
   const list = page.locator('[data-component="navigation-list"]')
@@ -367,71 +384,24 @@ test("a Custom row layout from the layout editor persists across reload", async 
   await expect(reopened.locator('[data-action="settings-navigation-row-details"]')).toHaveText(/Custom/)
 })
 
-test("startup migrates Recent pins only once and shares them between layouts", async ({ page }) => {
+test("startup migrates Recent pins only once", async ({ page }) => {
   await mockWorkspace(page, {
     name: "NavPins",
     sessions: dated,
     seed: {
-      ...sessionsMode(),
       storage: { "opencode.global.dat:sidebar.recent": { pins: [`${SERVER}\0${c.id}`] } },
     },
   })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)
   await expect(page.locator('[data-section="pinned"] [data-slot="navigation-row"]')).toHaveText([new RegExp(c.title)])
-  const settings = await openSettings(page, "Preferences")
-  const mode = settings.locator('[data-action="settings-navigation-mode"]')
-  await mode.getByText("Tabs", { exact: true }).click()
-  await expect(mode.getByRole("radio", { name: "Tabs", exact: true })).toBeChecked()
-  await settings.getByRole("button", { name: "Back to app", exact: true }).click()
-  const pinned = page.locator(`[data-pinned-slot] a[href="${sessionHref(c.id)}"]`)
+  const pinned = page.locator(`[data-section="pinned"] a[href="${sessionHref(c.id)}"]`)
   await pinned.click({ button: "right" })
   await page.getByRole("menuitem", { name: "Unpin", exact: true }).click()
   await expect(pinned).toHaveCount(0)
   await page.reload()
   await expectSessionTitle(page, a.title)
-  await expect(page.locator('[data-component="navigation-tabs"] [data-titlebar-tab-title]')).toHaveText([
-    a.title,
-    b.title,
-    c.title,
-  ])
   await expect(pinned).toHaveCount(0)
-})
-
-test("startup moves an old manual tab group into a Manual group", async ({ page }) => {
-  await mockWorkspace(page, {
-    name: "NavMigrate",
-    sessions: dated,
-    seed: {
-      settings: { appearance: { tabLayout: "vertical" } },
-      storage: {
-        "opencode.window.browser.dat:tabs.groups": {
-          mode: "none",
-          collapsed: {},
-          overrides: {},
-          manualGroups: [{ id: "grp_nav_old", name: "Old group", color: "blue" }],
-          manualAssignments: { [tabKey(a.id)]: "grp_nav_old", [tabKey(c.id)]: "grp_nav_old" },
-        },
-      },
-    },
-  })
-  await page.goto(sessionHref(a.id))
-  await expectSessionTitle(page, a.title)
-
-  // The plain vertical sidebar seeds side tabs, which always group by hand.
-  const tabs = page.locator('[data-component="navigation-tabs"]')
-  const titles = tabs.locator("[data-titlebar-tab-title]")
-  await expect(tabs.locator('[data-slot="tab-group-name"]')).toHaveText(["Old group"])
-  await expect(titles.filter({ hasText: c.title })).toBeVisible()
-  // Collapsing the group hides C, which moved into it, and leaves B, which did not.
-  await tabs.locator('[data-group-key="group:grp_nav_old"] button[aria-expanded="true"]').click()
-  await expect(titles.filter({ hasText: c.title })).toHaveCount(0)
-  await expect(titles.filter({ hasText: b.title })).toBeVisible()
-
-  // The migrated store is the one the tabs write: reloading keeps it.
-  await page.reload()
-  await expectSessionTitle(page, a.title)
-  await expect(tabs.locator('[data-slot="tab-group-name"]')).toHaveText(["Old group"])
 })
 
 test("Show is a time window: a stored count reads as Last 7 days, and All lists everything", async ({ page }) => {
@@ -477,7 +447,7 @@ test("Sessions search lives on All sessions, which opens Home with its search fi
   await mockWorkspace(page, {
     name: "NavHomeSearch",
     sessions: [...dated, ...archived],
-    seed: { ...sessionsMode({ archived: true }), tabs: [a.id, b.id] },
+    seed: { settings: { navigation: { archived: true } }, tabs: [a.id, b.id] },
   })
   await page.goto(sessionHref(a.id))
   await expectSessionTitle(page, a.title)

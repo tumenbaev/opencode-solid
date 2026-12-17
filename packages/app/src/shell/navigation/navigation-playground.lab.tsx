@@ -9,7 +9,7 @@ import { useLayout } from "@/shell/state/layout"
 import { tabHref, useTabs, type Tab } from "@/shell/tabs/tabs"
 import { PinsProvider } from "@/shell/titlebar/pinned-area"
 import { createRouteTabSync } from "@/shell/titlebar/route-sync"
-import { SidebarAction, useSidebarHomeLabel } from "@/shell/titlebar/sidebar-action"
+import { SidebarAction } from "@/shell/titlebar/sidebar-action"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createNavigationGroups } from "./groups"
@@ -66,7 +66,6 @@ import {
 } from "./playground-kit"
 import { laneOf, moveItem, sameLayout, setForm } from "./row-layout"
 import { createNavigationGroupsPrune, createNavigationWindow, NavigationAnnouncer, NavigationSessions } from "./sidebar"
-import { createNavigationActivity } from "./source"
 
 /*
  * A workbench for the New navigation sidebar in Sessions mode. Each preview is its own app runtime (settings, tabs,
@@ -91,7 +90,7 @@ export const KNOBS: Knob[] = [
     label: "Height",
     scale: "space",
     ships: "7",
-    source: "list.tsx `ListAction` and sidebar-action.tsx `SidebarAction` `h-7`",
+    source: "sidebar-action.tsx `SidebarAction` `h-7`",
     selectors: ACTION,
     declare: (v) => ({ height: v }),
   },
@@ -101,7 +100,7 @@ export const KNOBS: Knob[] = [
     label: "Padding inline",
     scale: "space",
     ships: "2",
-    source: "list.tsx `ListAction` and sidebar-action.tsx `SidebarAction` `px-2`",
+    source: "sidebar-action.tsx `SidebarAction` `px-2`",
     selectors: ACTION,
     declare: (v) => ({ "padding-inline": v }),
   },
@@ -111,7 +110,7 @@ export const KNOBS: Knob[] = [
     label: "Icon to label",
     scale: "space",
     ships: "2",
-    source: "list.tsx `ListAction` and sidebar-action.tsx `SidebarAction` `gap-2`",
+    source: "sidebar-action.tsx `SidebarAction` `gap-2`",
     selectors: ACTION,
     declare: (v) => ({ gap: v }),
   },
@@ -121,7 +120,7 @@ export const KNOBS: Knob[] = [
     label: "Font size",
     scale: "font",
     ships: "13px",
-    source: "list.tsx `ListAction` and sidebar-action.tsx `SidebarAction` `text-[13px]`",
+    source: "sidebar-action.tsx `SidebarAction` `text-[13px]`",
     selectors: ACTION,
     declare: (v) => ({ "font-size": v }),
   },
@@ -131,7 +130,7 @@ export const KNOBS: Knob[] = [
     label: "Color",
     scale: "color",
     ships: "faint",
-    source: "list.tsx `ListAction` and sidebar-action.tsx `SidebarAction` `text-v2-text-text-faint`",
+    source: "sidebar-action.tsx `SidebarAction` `text-v2-text-text-faint`",
     selectors: ACTION.map((selector) => `${selector}:not(:hover, [data-state="pressed"])`),
     declare: (v) => ({ color: v }),
   },
@@ -789,8 +788,8 @@ function Pane(props: { id: string; label: string; frame: Frame; world: World; se
 
 const navigationSettings = (settings: ListSettings): NavigationSettings => ({
   ...DEFAULT_NAVIGATION,
-  mode: "sessions",
   ...settings,
+  grouped: settings.groupBy !== "none",
 })
 
 function PaneWindow(props: { frame: Frame; world: World; settings: ListSettings }) {
@@ -817,14 +816,12 @@ function PaneSidebar(props: { frame: Frame; world: World; currentTab: Tab | unde
 
   const language = useLanguage()
 
-  const homeLabel = useSidebarHomeLabel()
-
   const showSettings = useSettingsCommand()
 
   const groups = createNavigationGroups()
   createNavigationGroupsPrune(groups)
 
-  const navigation = createNavigationWindow(groups, createNavigationActivity(groups.ready))
+  const navigation = createNavigationWindow(groups, groups.ready)
 
   const navigate = useNavigate()
 
@@ -852,7 +849,7 @@ function PaneSidebar(props: { frame: Frame; world: World; currentTab: Tab | unde
               <SidebarAction
                 action="vertical-tabs-home"
                 icon="sessions-stack"
-                label={homeLabel()}
+                label={language.t("navigation.allSessions")}
                 keybind={command.keybindParts("home.toggle")}
                 pressed={layout.route().type === "home"}
                 onClick={() => tabs.toggleHome({ home: layout.route().type === "home", current: props.currentTab })}

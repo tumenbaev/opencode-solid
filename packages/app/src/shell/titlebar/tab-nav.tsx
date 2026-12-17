@@ -152,7 +152,8 @@ export function TabNavItem(
   const servers = useServers()
   const serverCtx = useServerCtx(() => servers.list.find((item) => ServerConnection.key(item) === props.server))
 
-  const exporter = createSessionExporter()
+  // Sessions rows supply their own menu, with a single window-owned exporter.
+  const exporter = actions && createSessionExporter()
   const titleRegenerator = useSessionTitleRegenerator()
 
   const regeneratingTitle = () =>
@@ -533,7 +534,8 @@ export function TabNavItem(
           event.stopPropagation()
         }}
         onContextMenu={() => {
-          if (props.orientation === "vertical" && props.selection) sidebarSelection?.prepareContextMenu(props.selection.key)
+          if (props.orientation === "vertical" && props.selection)
+            sidebarSelection?.prepareContextMenu(props.selection.key)
         }}
         onMouseDown={(event) => {
           // Navigate on mousedown to shave the press-release delay off tab switches.
@@ -750,11 +752,11 @@ export function TabNavItem(
               <Menu.Separator />
               <SessionCopyMenu server={props.server} session={props.session} />
               <Menu.Item
-                disabled={!props.session || exporter.exporting({ server: props.server, sessionID: props.session.id })}
+                disabled={!props.session || exporter?.exporting({ server: props.server, sessionID: props.session.id })}
                 onSelect={() => {
                   const session = props.session
 
-                  if (session) exporter.export({ server: props.server, sessionID: session.id })
+                  if (session) exporter?.export({ server: props.server, sessionID: session.id })
                 }}
               >
                 {language.t("common.export")}…
@@ -855,7 +857,9 @@ export function DraftTabItem(
         }}
         data-titlebar-tab
         data-slot="titlebar-tab-item"
-        data-sidebar-select-key={sidebarSelection && props.orientation === "vertical" ? props.selection?.key : undefined}
+        data-sidebar-select-key={
+          sidebarSelection && props.orientation === "vertical" ? props.selection?.key : undefined
+        }
         data-selected={multiSelected() ? "true" : undefined}
         data-orientation={props.orientation ?? "horizontal"}
         data-active={props.active}
@@ -887,7 +891,8 @@ export function DraftTabItem(
             event.stopPropagation()
           }}
           onContextMenu={() => {
-            if (props.orientation === "vertical" && props.selection) sidebarSelection?.prepareContextMenu(props.selection.key)
+            if (props.orientation === "vertical" && props.selection)
+              sidebarSelection?.prepareContextMenu(props.selection.key)
           }}
           onMouseDown={(event) => {
             // Navigate on mousedown to shave the press-release delay off tab switches.
@@ -979,14 +984,16 @@ export function DraftTabItem(
             class="hover-reveal relative z-10"
             onClick={closeTab}
             icon={<Icon name="close" />}
-            aria-label={language.t("common.closeTab")}
+            aria-label={language.t("sidebar.inbox.discardDraft")}
           />
         </div>
       </div>
       <Menu.Context.Portal>
         <Menu.Context.Content>
           <Show
-            when={props.orientation === "vertical" && props.selection && sidebarSelection?.isBulkMenu(props.selection.key)}
+            when={
+              props.orientation === "vertical" && props.selection && sidebarSelection?.isBulkMenu(props.selection.key)
+            }
             fallback={
               <>
                 <Show when={props.contextMenuExtra}>
@@ -997,12 +1004,7 @@ export function DraftTabItem(
                     </>
                   )}
                 </Show>
-                <TabCloseMenuItems
-                  orientation={props.orientation}
-                  onClose={props.onClose}
-                  onCloseOthers={props.onCloseOthers}
-                  onCloseAfter={props.onCloseAfter}
-                />
+                <Menu.Item onSelect={props.onClose}>{language.t("sidebar.inbox.discardDraft")}</Menu.Item>
               </>
             }
           >

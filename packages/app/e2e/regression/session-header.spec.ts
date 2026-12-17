@@ -17,14 +17,14 @@ import {
 import { expectSessionTitle } from "../utils/waits"
 import { mockRemoteServer, mockWorkspace, openSession } from "../utils/workspace"
 
-const tabs = (page: Page) => page.locator('[data-slot="titlebar-tabs"] a')
+const navigationRow = (page: Page, title: string) =>
+  page.locator('[data-component="navigation-list"] [data-slot="navigation-row"]').filter({ hasText: title })
 
 for (const direction of ["ltr", "rtl"] as const) {
   test(`session header groups controls and exposes session details in ${direction}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await mockStressTimeline(page)
     await seed(page, {
-      tabs: [fixture.sourceID, fixture.targetID],
       settings: { general: { showStatus: true } },
     })
     await page.goto(sessionHref(fixture.targetID))
@@ -229,7 +229,6 @@ for (const direction of ["ltr", "rtl"] as const) {
 
 test("the web session header leaves window dragging to the browser", async ({ page }) => {
   await mockStressTimeline(page)
-  await seed(page, { tabs: [fixture.targetID] })
   await page.goto(sessionHref(fixture.targetID))
   const header = page.locator("[data-session-title]")
   await expect(header.getByRole("heading")).toHaveText(fixture.expected.targetTitle)
@@ -549,7 +548,6 @@ test.describe("location", () => {
         },
       ],
     })
-    await seed(page, { tabs: [{ session: "ses_remote", server: REMOTE_SERVER }] })
     await page.goto(sessionHref("ses_remote", REMOTE_SERVER))
     await expect(trigger(page).locator('[data-slot="session-location-project"]')).toHaveText("project")
     await expect(trigger(page)).not.toContainText("apollo")
@@ -748,7 +746,7 @@ test.describe("rename", () => {
 
       if (commit === "click outside") await page.locator('[data-component="composer-editor"]').click()
       await expect(heading(page, "Renamed session")).toBeVisible()
-      await expect(tabs(page).filter({ hasText: "Renamed session" })).toBeVisible()
+      await expect(navigationRow(page, "Renamed session")).toBeVisible()
       await expect.poll(() => renames).toEqual([{ sessionID: fixture.targetID, body: { title: "Renamed session" } }])
       await page.reload()
       await expect(heading(page, "Renamed session")).toBeVisible()
@@ -784,53 +782,50 @@ test.describe("rename", () => {
     await expect(page.getByText("Request failed", { exact: true })).toBeVisible()
     await expect(input).toBeEnabled()
     await expect(input).toHaveValue("Retry this title")
-    await expect(tabs(page).filter({ hasText: fixture.expected.targetTitle })).toBeVisible()
+    await expect(navigationRow(page, fixture.expected.targetTitle)).toBeVisible()
   })
 
-  test("renames and closes the session tab from its context menu", async ({ page }) => {
-    const tab = tabs(page).filter({ hasText: fixture.expected.targetTitle })
-    await tab.click({ button: "right" })
+  test("renames the session from its navigation context menu", async ({ page }) => {
+    const row = navigationRow(page, fixture.expected.targetTitle)
+    const link = row.locator("[data-titlebar-tab-link]")
+    await link.click({ button: "right" })
     await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeHidden()
-    await expect(tab).toBeFocused()
-    await tab.press("Shift+F10")
+    await expect(link).toBeFocused()
+    await link.press("Shift+F10")
     await page.getByRole("menuitem", { name: "Rename", exact: true }).click()
     const input = page.locator('[data-slot="tab-title"][contenteditable="plaintext-only"]')
     await expect(input).toBeFocused()
-    await input.fill("Renamed from tab")
+    await input.fill("Renamed from navigation")
     await input.press("Enter")
-    await expect(heading(page, "Renamed from tab")).toBeVisible()
-    await expect.poll(() => renames).toEqual([{ sessionID: fixture.targetID, body: { title: "Renamed from tab" } }])
+    await expect(heading(page, "Renamed from navigation")).toBeVisible()
+    await expect
+      .poll(() => renames)
+      .toEqual([{ sessionID: fixture.targetID, body: { title: "Renamed from navigation" } }])
     await page.reload()
-    await expect(heading(page, "Renamed from tab")).toBeVisible()
-    const renamed = tabs(page).filter({ hasText: "Renamed from tab" })
-    await renamed.click({ button: "right" })
-    await page.getByRole("menuitem", { name: "Close tab", exact: true }).click()
-    await expect(renamed).toBeHidden()
-    await page.getByRole("button", { name: "Home", exact: true }).click()
-    await expect(
-      page.locator('[data-component="home-session-row"]').filter({ hasText: "Renamed from tab" }),
-    ).toBeVisible()
+    await expect(heading(page, "Renamed from navigation")).toBeVisible()
+    await expect(navigationRow(page, "Renamed from navigation")).toBeVisible()
   })
 
-  test("renames an inactive tab without switching sessions", async ({ page }) => {
-    await page.getByRole("button", { name: "Home", exact: true }).click()
-    await page.locator('[data-component="home-session-row"]').filter({ hasText: fixture.expected.sourceTitle }).click()
+  test("renames an inactive session without switching sessions", async ({ page }) => {
+    await navigationRow(page, fixture.expected.sourceTitle).locator("[data-titlebar-tab-link]").click()
     await expect(heading(page, fixture.expected.sourceTitle)).toBeVisible()
-    await tabs(page).filter({ hasText: fixture.expected.targetTitle }).click({ button: "right" })
+    await navigationRow(page, fixture.expected.targetTitle)
+      .locator("[data-titlebar-tab-link]")
+      .click({ button: "right" })
     await page.getByRole("menuitem", { name: "Rename", exact: true }).click()
     const input = page.locator('[data-slot="tab-title"][contenteditable="plaintext-only"]')
     await expect(input).toBeFocused()
-    await input.fill("Inactive tab renamed")
+    await input.fill("Inactive session renamed")
     await input.press("Tab")
     await expect(heading(page, fixture.expected.sourceTitle)).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/session/${fixture.sourceID}$`))
-    await tabs(page).filter({ hasText: "Inactive tab renamed" }).click()
-    await expect(heading(page, "Inactive tab renamed")).toBeVisible()
-    expect(renames).toEqual([{ sessionID: fixture.targetID, body: { title: "Inactive tab renamed" } }])
+    await navigationRow(page, "Inactive session renamed").locator("[data-titlebar-tab-link]").click()
+    await expect(heading(page, "Inactive session renamed")).toBeVisible()
+    expect(renames).toEqual([{ sessionID: fixture.targetID, body: { title: "Inactive session renamed" } }])
     await page.reload()
-    await expect(heading(page, "Inactive tab renamed")).toBeVisible()
+    await expect(heading(page, "Inactive session renamed")).toBeVisible()
   })
 })
 
@@ -942,7 +937,7 @@ test.describe("revert", () => {
     await expect(undoToast).toHaveCount(0)
   })
 
-  test("Undo after switching tabs restages the earlier revert in the Session it came from", async ({ page }) => {
+  test("Undo after switching sessions restages the earlier revert in the Session it came from", async ({ page }) => {
     const staged: { sessionID: string; messageID: string }[] = []
     const cleared: string[] = []
 
@@ -965,7 +960,7 @@ test.describe("revert", () => {
     await chooseUserMessageAction(page, message, "Undo")
     await expect(prompt).toHaveText("First prompt")
 
-    await tabs(page).filter({ hasText: "Rewind other" }).click()
+    await navigationRow(page, "Rewind other").locator("[data-titlebar-tab-link]").click()
     await expectSessionTitle(page, "Rewind other")
 
     const restaged = page.waitForResponse(
@@ -982,7 +977,7 @@ test.describe("revert", () => {
     ])
     expect(cleared).toEqual([])
 
-    await tabs(page).filter({ hasText: "Rewind source" }).click()
+    await navigationRow(page, "Rewind source").locator("[data-titlebar-tab-link]").click()
     await expectSessionTitle(page, "Rewind source")
     await expect(prompt).toHaveText("Draft in source")
   })

@@ -454,7 +454,7 @@ export function syncInactiveSession(ctx: ServerCtx, id: string) {
     sessionMayHoldRequests(ctx.data, sessionID),
   )
 
-  void Promise.allSettled([
+  return Promise.allSettled([
     ctx.data.session.sync(id, { children: true }),
     // The selected timeline loads the transcript; inactive tabs need metadata and the inbox,
     // whose waiting work keeps the tab busy. Reading a permission or form boots the session's

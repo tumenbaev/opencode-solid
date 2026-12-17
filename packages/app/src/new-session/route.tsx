@@ -10,6 +10,7 @@ import { ServerProvider, useServer } from "@/runtime/server/current"
 import { ServerConnection } from "@/runtime/server/registry"
 import { isServerIncompatible } from "@/runtime/server/health-machine"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
+import { useCommand } from "@/shell/commands/command"
 import { SessionUIProvider } from "@/shell/routes/session-ui-provider"
 import NewSession from "@/new-session/screen"
 import { ServerSignedOutPanel, ServerUnavailablePanel } from "@/session/server-unavailable-panel"
@@ -59,7 +60,7 @@ function ResolvedDraftRoute(props: { draft: DraftTab }) {
 
 function ResolvedDraftContent(props: { draft: DraftTab }) {
   const server = useServer()
-  const tabs = useTabs()
+  const command = useCommand()
 
   return (
     <Show
@@ -67,14 +68,7 @@ function ResolvedDraftContent(props: { draft: DraftTab }) {
       fallback={
         <SessionRouteFrame padded>
           <SessionPanelFrame raised>
-            <ServerUnavailablePanel
-              reason="incompatible"
-              onClose={() => {
-                const index = tabs.store.findIndex((tab) => tab.type === "draft" && tab.draftID === props.draft.draftID)
-
-                if (index !== -1) tabs.closeTab(index)
-              }}
-            />
+            <ServerUnavailablePanel reason="incompatible" onClose={() => command.trigger("common.goBack")} />
           </SessionPanelFrame>
         </SessionRouteFrame>
       }

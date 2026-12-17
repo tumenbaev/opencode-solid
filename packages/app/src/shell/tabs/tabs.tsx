@@ -409,21 +409,20 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       }
 
       const href = tabHref(tab)
-      if (tab.type === "draft" || settings.navigation.get().mode === "tabs") setRecentKey(tabKey(tab))
+      if (tab.type === "draft") setRecentKey(tabKey(tab))
       navigate(href, { state })
     }
 
     // Home and Automations toggle back to the route we left, even if it has no tab.
-    // Keep this separate from the last open tab so switching layouts does not lose it.
+    // Keep this separate from the last open tab so direct session routes are not lost.
     let returnSession: SessionTab | undefined
     const rememberSource = (current?: Tab) => {
       const route = currentRoute()
-      returnSession = route.type === "session" && settings.navigation.get().mode === "sessions" ? route : undefined
+      returnSession = route.type === "session" ? route : undefined
       if (!returnSession && current && current !== preview.current()) setRecentKey(tabKey(current))
     }
     const returnTarget = () => {
-      if (returnSession && settings.navigation.get().mode === "sessions" && !isHiddenServerTab(returnSession))
-        return returnSession
+      if (returnSession && !isHiddenServerTab(returnSession)) return returnSession
       return visibleTabs().find((tab) => tabKey(tab) === recentKey())
     }
 
@@ -439,7 +438,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
     const preview = createSessionPreview({
       tabs: () => store,
-      onKeep: (tab): SessionTab => actions.addSessionTab(tab),
+      onKeep: (tab): SessionTab => actions.addSessionTab(tab, { background: true }),
       onNavigate: (tab, isPreview) => {
         if (isPreview) {
           navigate(tabHref(tab))
@@ -567,7 +566,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
         // Home, Search, notifications and deep links all request a navigation target here.
         // Sessions routes directly; only an explicit background open needs a stored tab.
-        if (!options?.background && settings.navigation.get().mode === "sessions") return next
+        if (!options?.background) return next
 
         const current = preview.current()
 

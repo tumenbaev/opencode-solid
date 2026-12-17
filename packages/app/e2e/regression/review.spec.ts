@@ -1775,7 +1775,7 @@ test("review file navigation focuses the arrow for the keyboard direction", asyn
   await expect(file).toHaveText("beta.ts")
   await expect(next).toBeFocused()
 
-  const home = page.getByRole("button", { name: "Home", exact: true })
+  const home = page.getByRole("button", { name: "All sessions", exact: true })
   await home.focus()
   await page.keyboard.press("ArrowRight")
   await expect(file).toHaveText("gamma.ts")
@@ -1875,9 +1875,6 @@ test("restores review state and the side-panel tab per session", async ({ page }
   await toggle.click()
   await expect(panel).toBeHidden()
   await page.keyboard.press("Control+w")
-  await expect(page.locator("[data-titlebar-tab-slot]", { hasText: "Alpha review state" })).toHaveCount(0)
-  await expectSessionTitle(page, "Beta review state")
-  await page.keyboard.press("Control+Shift+T")
   await expectSessionTitle(page, "Alpha review state")
   await toggle.click()
   await selectedTab("README.md")

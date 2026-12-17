@@ -241,11 +241,7 @@ export function createAutoArchive(input: { source: NavigationSource; announce: (
   createEffect(
     on(
       [
-        () =>
-          settings.navigation.get().mode === "sessions" &&
-          input.source.ready() &&
-          !input.source.inbox.loading() &&
-          windows.ready(),
+        () => input.source.ready() && !input.source.inbox.loading() && windows.ready(),
         () => settings.navigation.get().autoArchive,
         windows.tick,
       ],

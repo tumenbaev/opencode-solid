@@ -253,8 +253,6 @@ describe("Navigation settings", () => {
 
     expect(resolveNavigation(settings.navigation)).toEqual({
       ...DEFAULT_NAVIGATION,
-      mode: "tabs",
-      tabPosition: "side",
       show: "week",
       rowActions: ["pin", "archive"],
       rowLayout: {
@@ -302,8 +300,25 @@ describe("Navigation settings", () => {
     })
   })
 
-  test("reads the retired Group by Manual as Don't group", () => {
-    expect(resolveNavigation({ groupBy: "manual" }).groupBy).toBe("none")
+  test("reads retired grouping choices as Project without losing other preferences", () => {
+    for (const groupBy of ["manual", "none"] as const) {
+      expect(
+        resolveNavigation({ mode: "tabs", groupBy, show: "month", grouped: false, drawerGrouped: true }),
+      ).toMatchObject({
+        groupBy: "project",
+        grouped: false,
+        drawerGrouped: true,
+        show: "month",
+      })
+    }
+  })
+
+  test("recognizes legacy layout-only profiles without exposing their retired fields", () => {
+    const { navigation } = decode({ navigation: { mode: "tabs", tabPosition: "top" } })
+    const resolved = resolveNavigation(navigation, { tabLayout: "inbox" })
+    expect(resolved).toMatchObject({ groupBy: "project", rowDetails: "compact", archived: false })
+    expect(resolved).not.toHaveProperty("mode")
+    expect(resolved).not.toHaveProperty("tabPosition")
   })
 
   test("keeps row actions in their fixed order", () => {
@@ -322,7 +337,6 @@ describe("Navigation settings", () => {
         navigation: { enabled, mode: "sessions", groupBy: "date", show: "custom", showDays: 4, rowActions: [] },
       })
       expect(resolveNavigation(navigation, { tabLayout: "inbox" })).toMatchObject({
-        mode: "sessions",
         groupBy: "date",
         rowDetails: "compact",
         show: "custom",
@@ -340,7 +354,7 @@ describe("Navigation settings", () => {
         JSON.stringify({
           general: { sidebarOrganize: "customize" },
           appearance: { tabLayout: "vertical" },
-          navigation: { enabled: false, seeded: true, mode: "tabs", autoArchive: "7" },
+          navigation: { enabled: false, seeded: true, mode: "tabs", tabPosition: "top", autoArchive: "7" },
         }),
       ],
     ])
@@ -382,21 +396,20 @@ describe("Navigation settings", () => {
       sidebarView.resolve(JSON.stringify({ grouping: "server", show: { subagents: true } }))
       await first.ready.promise
       expect(first.get()).toMatchObject({
-        mode: "sessions",
         groupBy: "server",
         subagents: true,
         autoArchive: "never",
       })
-      expect(first.tabLayout()).toBe("vertical")
-      expect(first.homeSearch()).toBe(true)
       expect(first.get()).not.toHaveProperty("seeded")
       first.set({ rowActions: [] })
-      first.set({ mode: "tabs", tabPosition: "top" })
+      first.set({ grouped: false, drawerGrouped: true })
       flushPersisted()
       const raw = saved.get("default:settings.v3")
       expect(raw).toBeDefined()
       const profile = decode(JSON.parse(raw!)).navigation
       expect(profile).not.toHaveProperty("enabled")
+      expect(profile).not.toHaveProperty("mode")
+      expect(profile).not.toHaveProperty("tabPosition")
       expect(profile?.seeded).toBe(true)
     } finally {
       first.dispose()
@@ -406,15 +419,13 @@ describe("Navigation settings", () => {
     try {
       await reloaded.ready.promise
       expect(reloaded.get()).toMatchObject({
-        mode: "tabs",
-        tabPosition: "top",
         groupBy: "server",
+        grouped: false,
+        drawerGrouped: true,
         subagents: true,
         rowActions: [],
         autoArchive: "never",
       })
-      expect(reloaded.tabLayout()).toBe("horizontal")
-      expect(reloaded.homeSearch()).toBe(false)
     } finally {
       reloaded.dispose()
     }

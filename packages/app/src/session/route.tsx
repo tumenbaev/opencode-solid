@@ -21,6 +21,7 @@ import { useSettingsCommand } from "@/settings/command"
 import { useSettings } from "@/settings/model"
 import { SessionUIProvider } from "@/shell/routes/session-ui-provider"
 import { useTabs, type PendingSession } from "@/shell/tabs/tabs"
+import { useCommand } from "@/shell/commands/command"
 import { requireServerKey } from "@/shell/routes/session"
 import { ErrorPage } from "@/shell/errors/error"
 import { useSessionModel } from "./model"
@@ -81,7 +82,8 @@ export function TargetSessionRouteContent() {
     return current.type === "error" ? current : undefined
   })
 
-  const closeTab = () => tabs.removeSessionTab({ server: server.key, sessionId: params.id })
+  const command = useCommand()
+  const back = () => command.trigger("common.goBack")
 
   return (
     <>
@@ -94,7 +96,7 @@ export function TargetSessionRouteContent() {
             <Switch>
               <Match when={view().type === "incompatible"}>
                 <SessionStatePanel>
-                  <ServerUnavailablePanel reason="incompatible" onClose={closeTab} />
+                  <ServerUnavailablePanel reason="incompatible" onClose={back} />
                 </SessionStatePanel>
               </Match>
               <Match when={preparing()} keyed>
@@ -127,7 +129,7 @@ export function TargetSessionRouteContent() {
               </Match>
               <Match when={view().type === "unreachable"}>
                 <SessionStatePanel>
-                  <ServerUnavailablePanel reason="unreachable" onClose={closeTab} />
+                  <ServerUnavailablePanel reason="unreachable" onClose={back} />
                 </SessionStatePanel>
               </Match>
               <Match when={view().type === "resolving"}>

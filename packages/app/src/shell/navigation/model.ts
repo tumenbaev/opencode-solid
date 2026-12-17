@@ -1,14 +1,6 @@
 import type { ServerConnection } from "@/runtime/server/registry"
 
-export const NAVIGATION_MODES = ["tabs", "sessions"] as const
-
-export type NavigationMode = (typeof NAVIGATION_MODES)[number]
-
-export const TAB_POSITIONS = ["top", "side"] as const
-
-export type TabPosition = (typeof TAB_POSITIONS)[number]
-
-/** Sessions list grouping. Groups you make always show first, whatever this says; tabs only use those. */
+/** Sessions list grouping. Groups you make always show first. */
 export const GROUP_BYS = ["none", "status", "project", "server", "date"] as const
 
 export type GroupBy = (typeof GROUP_BYS)[number]
@@ -98,9 +90,9 @@ export const DEFAULT_CUSTOM_LAYOUT: RowLayout = {
 
 /** Persisted under `settings.v3` → `navigation`. Read with `settings.navigation.get()`, write with `.set(partial)`. */
 export type NavigationSettings = {
-  mode: NavigationMode
-  tabPosition: TabPosition
   groupBy: GroupBy
+  grouped: boolean
+  drawerGrouped: boolean
   rowDetails: RowDetails
   /** The Custom layout; absent until the layout editor saves one. */
   rowLayout?: RowLayout
@@ -119,9 +111,9 @@ export type NavigationSettings = {
 }
 
 export const DEFAULT_NAVIGATION: NavigationSettings = {
-  mode: "tabs",
-  tabPosition: "top",
-  groupBy: "none",
+  groupBy: "project",
+  grouped: true,
+  drawerGrouped: false,
   rowDetails: "compact",
   show: "all",
   showDays: SHOW_DAYS.default,
@@ -157,6 +149,8 @@ export type RequestKind = Extract<Status, "approval" | "question">
 /** One real session, flattened by `source.ts` from the session index, requests, busy state and notifications. */
 export type NavSession = {
   key: NavigationKey
+  /** A local promotion, not yet available to server-side actions. */
+  preparing?: boolean
   id: string
   server: ServerConnection.Key
   title: string

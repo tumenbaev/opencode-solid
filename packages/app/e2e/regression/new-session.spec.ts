@@ -753,7 +753,7 @@ test("a pending worktree session shows immediately, keeps its draft, and hands o
 }) => {
   const mock = await openWorktreeDraft(page, { ...pendingDraft, createdSessionTitle: "" })
   const label = page.locator('[data-titlebar-tab-slot][data-active="true"] [data-titlebar-tab-title]')
-  await expect(label).toHaveText("Session")
+  await expect(label).toHaveText("New session")
   const pending = await submitPending(page, mock)
 
   const spinner = page.locator(
@@ -1204,20 +1204,20 @@ test("a new session's first prompt stays once its missed admission echo resyncs 
   await expect(prompt).toHaveText([text])
 })
 
-test("restores the draft after closing and revisiting a pending session that fails", async ({ page }) => {
+test("restores the draft after switching away from and revisiting a pending session that fails", async ({ page }) => {
   const mock = await openWorktreeDraft(page, pendingDraft)
   const pending = await submitPending(page, mock)
   await draftFollowUp(page)
   const tab = tabLink(page, pending.sessionID)
 
-  await page.locator("[data-titlebar-tab-slot]").filter({ has: tab }).locator('[data-slot="tab-close"] button').click()
+  await tabLink(page, otherID).click()
 
   await expectPath(page, sessionHref(otherID))
   await expect(editor(page)).toBeEditable()
-  await expect(tab).toHaveCount(0)
+  await expect(tab).toBeVisible()
   await expect(pending.shimmer).toHaveCount(0)
 
-  await page.keyboard.press("ControlOrMeta+Shift+t")
+  await tab.click()
 
   await expect(page).toHaveURL(pending.url)
   await expect(tab).toBeVisible()

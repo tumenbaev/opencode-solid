@@ -30,7 +30,7 @@ import {
 import {
   createLayoutIntentState,
   navigationPending,
-  selectNavigationIntent,
+  selectDraftSearch,
   selectPaneTarget,
   transitionLayoutIntent,
   type LayoutIntentEffect,
@@ -84,7 +84,7 @@ export type LayoutRoute =
 export const currentRoute = (pathname: string, search: string): LayoutRoute => {
   const parts = pathname.split("/").filter(Boolean)
 
-  if (parts.length === 0) return { type: "home" }
+  if (parts.length === 0 || parts[0] === "sessions") return { type: "home" }
 
   if (parts[0] === "automations") return { type: "automations" }
 
@@ -293,16 +293,6 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
       const result = transitionLayoutIntent(untrack(intentState), event)
       setIntentState(result.state)
       result.effects.forEach(runIntentEffect)
-    }
-
-    // Whether `target`, mounting now, has a pending intent of `kind`; taking it clears it.
-    const takeIntent = (kind: "home-search" | "draft-project-search", target: LayoutRoute) => {
-      const intent = selectNavigationIntent(untrack(intentState), kind, target)
-
-      if (!intent) return false
-      dispatchIntent({ type: "navigation.taken", attempt: intent.attempt })
-
-      return true
     }
 
     const runIntentEffect = (effect: LayoutIntentEffect) => {
@@ -541,15 +531,6 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
         setSelection(selection: HomeProjectSelection) {
           setStore("home", "selection", reconcile(selection))
         },
-        /** Opening Home with its shortcut focuses session search, so typing filters immediately. */
-        searchFocus: {
-          request() {
-            dispatchIntent({ type: "home-search.requested", currentRoute: untrack(route) })
-          },
-          take() {
-            return takeIntent("home-search", { type: "home" })
-          },
-        },
       },
       draft: {
         /** Search projects outside a draft opens a new draft, which then opens its project picker. */
@@ -558,7 +539,10 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
             dispatchIntent({ type: "draft-search.requested", draftID, currentRoute: untrack(route) })
           },
           take(draftID: string) {
-            return takeIntent("draft-project-search", { type: "draft", draftID })
+            const intent = selectDraftSearch(untrack(intentState), draftID)
+            if (!intent) return false
+            dispatchIntent({ type: "navigation.taken", attempt: intent.attempt })
+            return true
           },
         },
       },

@@ -9,6 +9,9 @@ import { Tooltip } from "@opencode/ui/tooltip"
 import { getFilename } from "@opencode/util/path"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useGlobal } from "@/runtime/server/runtime"
+import type { createSessionExporter } from "@/session/commands/export-session"
+import { useSessionTitleRegenerator } from "@/session/commands/regenerate-title"
+import { SessionCopyMenu } from "@/session/session-copy-menu"
 import { SessionReadMenuItem } from "@/session/session-read-menu-item"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { draftHref, tabHref } from "@/shell/tabs/tabs"
@@ -42,6 +45,7 @@ import { layoutLines } from "./row-layout"
 
 /** What a row can do. The list passes its own props; every write goes back to the caller. */
 export type NavigationRowActions = {
+  exporter?: ReturnType<typeof createSessionExporter>
   onOpen: (key: RowKey) => void
   onPin: (key: NavigationKey, pinned: boolean) => void
   /** Moves the session into a manual group, or out of every group with `group: undefined`. */
@@ -112,6 +116,9 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
   const global = useGlobal()
 
   const dialog = useDialog()
+  const exporter = props.ctx.actions.exporter
+  const regenerator = useSessionTitleRegenerator()
+  const target = () => ({ server: session().server, sessionID: session().id })
 
   const session = () => props.row.session
 
@@ -145,6 +152,9 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
   })
 
   const underProject = () => props.section.heading?.type === "project"
+  // These props are also read in pointer handlers. Keep their conditional reads under the row's owner.
+  const available = () => (session().preparing ? undefined : info())
+  const selection = () => (session().preparing ? undefined : navigationSelection(props.ctx, props.row))
 
   const nesting = () => nestingOf(props.ctx, props.section)
 
@@ -240,7 +250,24 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
       </Menu.Sub>
       <Show when={props.ctx.actions.rowMenu}>{(extra) => extra()(props.row, "archive")}</Show>
       <Menu.Separator />
-      <Menu.Item onSelect={rename}>{language.t("common.rename")}</Menu.Item>
+      <Menu.Item disabled={regenerator.regenerating(target())} onSelect={rename}>
+        {language.t("common.rename")}
+      </Menu.Item>
+      <Menu.Item
+        disabled={!!info().parentID || regenerator.regenerating(target())}
+        onSelect={() => regenerator.regenerate({ ...target(), previousTitle: info().title })}
+      >
+        {language.t("common.regenerateTitle")}
+      </Menu.Item>
+      <SessionCopyMenu server={session().server} session={info()} />
+      <Show when={exporter}>
+        {(api) => (
+          <Menu.Item disabled={api().exporting(target())} onSelect={() => api().export(target())}>
+            {language.t("common.export")}…
+          </Menu.Item>
+        )}
+      </Show>
+      <Menu.Separator />
       <Menu.Item onSelect={confirmDelete}>{language.t("common.delete")}…</Menu.Item>
     </>
   )
@@ -282,13 +309,14 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
         )}
       </Show>
       <Show
-        when={props.ctx.layout}
+        when={!session().preparing && props.ctx.layout}
         fallback={
           <TabNavItem
             href={tabHref({ type: "session", server: session().server, sessionId: session().id })}
             server={session().server}
-            session={info()}
-            preparing={false}
+            session={available()}
+            fallbackDirectory={session().directory}
+            preparing={!!session().preparing}
             label={(() => {
               if (props.row.surfaced && session().archived) return language.t("navigation.section.archived")
 
@@ -303,8 +331,14 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
             onNavigate={() => props.ctx.actions.onOpen(key())}
             active={props.row.selected}
             orientation="vertical"
-            menu={menu}
-            selection={navigationSelection(props.ctx, props.row)}
+            menu={(rename) =>
+              session().preparing ? (
+                <Menu.Item onSelect={() => props.ctx.actions.onOpen(key())}>{language.t("common.open")}</Menu.Item>
+              ) : (
+                menu(rename)
+              )
+            }
+            selection={selection()}
           />
         }
       >
@@ -322,7 +356,7 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
           />
         )}
       </Show>
-      <Show when={props.ctx.actions.rowActions}>{(actions) => actions()(props.row)}</Show>
+      <Show when={!session().preparing && props.ctx.actions.rowActions}>{(actions) => actions()(props.row)}</Show>
     </div>
   )
 }

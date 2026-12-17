@@ -62,7 +62,7 @@ const patched = (page: Page) =>
 
 test("settings has its own route and returns through app history", async ({ page }) => {
   const { settings } = await open(page)
-  const home = page.getByRole("button", { name: "Home", exact: true })
+  const home = page.getByRole("button", { name: "All sessions", exact: true })
   await expect(page).toHaveURL("/settings")
   await expect(settings.getByRole("tab")).toHaveText([
     "Preferences",
@@ -231,7 +231,7 @@ test("request events use real Questions settings without disabling Permissions a
   })
 
   await transport.waitForConnection()
-  await page.getByRole("button", { name: "Home", exact: true }).click()
+  await page.getByRole("button", { name: "All sessions", exact: true }).click()
   await page.getByRole("button", { name: "Settings", exact: true }).click()
   const settings = page.getByTestId("settings-screen")
 
@@ -694,7 +694,8 @@ test("project list menus rename, edit, add, and stay inside the scrollport", asy
   await select.click()
   await expect(picker).toBeHidden()
   await expect(panel.getByRole("heading", { name: "added", exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "Home", exact: true }).click()
+  await page.getByRole("button", { name: "All sessions", exact: true }).click()
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await expect(page.locator('[data-component="home-project-row"]').filter({ hasText: "dinocms" })).toBeVisible()
 })
 
@@ -3018,52 +3019,42 @@ test("a pairing code with several addresses keeps the first one that works with 
   await expect(settings.getByText(second, { exact: true })).toHaveCount(0)
 })
 
-test("side tab position switches to side tabs and survives reload", async ({ page }) => {
+test("the preferred grouping survives turning grouping off and reloading", async ({ page }) => {
   const { settings } = await open(page)
   await settings.getByRole("tab", { name: "Preferences", exact: true }).click()
-  const position = settings.locator('[data-action="settings-navigation-tab-position"]')
-  await expect(position).toHaveText(/Top/)
-  await position.click()
-  await page.getByRole("option", { name: "Side", exact: true }).click()
-  await expect(position).toHaveText(/Side/)
-  await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toBeVisible()
-  await expect(page.locator('[data-slot="titlebar-tabs"]')).toHaveCount(0)
+  const method = settings.locator('[data-action="settings-navigation-group-by"]')
+  await expect(method).toHaveText(/Project/)
+  await method.click()
+  await page.getByRole("option", { name: "Status", exact: true }).click()
+  await expect(method).toHaveText(/Status/)
+  const grouping = page.getByRole("button", { name: "Group sessions", exact: true })
+  await grouping.click()
+  await expect(grouping).toHaveAttribute("aria-pressed", "false")
 
   await page.reload()
   await settings.getByRole("tab", { name: "Preferences", exact: true }).click()
-  await expect(position).toHaveText(/Side/)
-  await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toBeVisible()
-  await expect(page.locator('[data-slot="titlebar-tabs"]')).toHaveCount(0)
+  await expect(method).toHaveText(/Status/)
+  await expect(grouping).toHaveAttribute("aria-pressed", "false")
+  await grouping.click()
+  await expect(grouping).toHaveAttribute("aria-pressed", "true")
+  await expect(method).toHaveText(/Status/)
 })
 
-test("settings lines its sidebar and content up with Home's columns", async ({ page }) => {
+test("opening Settings from All sessions keeps the Sessions sidebar in place", async ({ page }) => {
   await mockWorkspace(page, { name: "SettingsAlign", sessions: [] })
   await page.goto("/")
 
-  const entry = page
-    .getByRole("complementary", { name: "Projects" })
-    .getByRole("button", { name: "Settings", exact: true })
+  const entry = page.getByRole("complementary").getByRole("button", { name: "Settings", exact: true })
 
   await expect(entry).toBeVisible()
-  const field = await page.locator('[data-slot="home-session-search-field"]').boundingBox()
+  await expect(page.getByRole("textbox", { name: "Search sessions", exact: true })).toBeFocused()
   const item = await entry.boundingBox()
   await entry.click()
   const settings = page.getByTestId("settings-screen")
   await expect(settings).toBeFocused({ timeout: APP_READY_TIMEOUT })
 
-  const tab = await settings.getByRole("tab", { name: "Preferences", exact: true }).boundingBox()
-
-  // The panel keeps 4px on each side for card shadows; its content box is what lines up with the search field.
-  const content = await settings.locator(".settings-content > .settings-panel:visible").evaluate((panel) => {
-    const box = panel.getBoundingClientRect()
-    const style = getComputedStyle(panel)
-    const start = parseFloat(style.paddingLeft)
-
-    return { x: box.x + start, width: box.width - start - parseFloat(style.paddingRight) }
-  })
-
-  expect({ x: tab?.x, width: tab?.width }).toEqual({ x: item?.x, width: item?.width })
-  expect(content).toEqual({ x: field?.x, width: field?.width })
+  await expect(settings.getByRole("tab", { name: "Preferences", exact: true })).toBeInViewport()
+  await expect.poll(() => entry.boundingBox()).toEqual(item)
 })
 
 for (const viewport of [

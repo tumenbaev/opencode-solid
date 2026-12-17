@@ -21,7 +21,6 @@ function index(input: Partial<Parameters<typeof settingsSearchIndex>[0]> = {}) {
     linux: false,
     browser: false,
     mobile: false,
-    navigation: "tabs",
     classicQuestions: false,
     translate: (key) => strings.get(key) ?? key,
     ...input,
@@ -71,16 +70,14 @@ describe("settings search index", () => {
     expect(targets({ classicQuestions: true })).toContain("settings-question-submit-key")
   })
 
-  test("finds Navigation under Preferences, with only the controls for the current layout", () => {
-    const tabs = index()
-    expect(rankSettings("navigation", tabs)[0]).toMatchObject({
+  test("finds Navigation under Preferences without retired layout controls", () => {
+    const sessions = index()
+    expect(rankSettings("navigation", sessions)[0]).toMatchObject({
       page: "Preferences / Navigation",
-      view: { tab: "general", target: "settings-navigation-mode" },
+      view: { tab: "general", target: "settings-navigation-group-by" },
     })
-    expect(rankSettings("tab position", tabs)[0].view.target).toBe("settings-navigation-tab-position")
-    expect(tabs.map((item) => item.view.target)).not.toContain("settings-navigation-group-by")
-
-    const sessions = index({ navigation: "sessions" })
+    expect(sessions.map((item) => item.view.target)).toContain("settings-navigation-group-by")
+    expect(sessions.map((item) => item.view.target)).not.toContain("settings-navigation-mode")
     expect(rankSettings("group by", sessions)[0].view.target).toBe("settings-navigation-group-by")
     expect(sessions.map((item) => item.view.target)).not.toContain("settings-navigation-tab-position")
     expect(sessions.map((item) => item.view.target)).not.toContain("settings-tab-layout")
@@ -129,6 +126,7 @@ describe("settings search ranking", () => {
     expect(rankSettings("work", index({ servers: [servers[0]] })).map((item) => item.title)).toEqual([
       "Worktrees",
       "Default environment",
+      "Running at bottom",
     ])
     expect(rankSettings("mcps", index()).map((item) => item.view)).toEqual([
       { type: "root", server: "local", tab: "extensions", target: undefined, subtab: "mcps" },

@@ -12,6 +12,7 @@ export function MobileDrawer(
     returnFocus?: () => HTMLElement | undefined
     onFinalFocus?: (event: Event) => void
     closeOnOutsideFocus?: boolean
+    onOutsidePointer?: (event: PointerEvent) => void
   }>,
 ) {
   return (
@@ -24,6 +25,7 @@ export function MobileDrawer(
       finalFocusEl={props.returnFocus?.()}
       onFinalFocus={props.onFinalFocus}
       closeOnOutsideFocus={props.closeOnOutsideFocus}
+      onOutsidePointer={props.onOutsidePointer}
     >
       {props.children}
     </Drawer>

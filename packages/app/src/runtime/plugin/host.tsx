@@ -491,8 +491,8 @@ function createHost(input: HostInput) {
       )
 
     if (effect.type === "prepare")
-      // Global stores load in their storage namespace's one read before setup, so setup reads them as plain values.
-      return void Promise.try(effect.instance.prepare).then(
+      // Preparation creates reactive session stores. Their subscriptions must end with the plugin, like setup's.
+      return void Promise.try(() => runWithOwner(effect.instance.root, effect.instance.prepare)).then(
         () => dispatch({ type: "prepared", id: effect.id, attempt: effect.attempt }),
         (cause: unknown) => dispatch({ type: "failed", id: effect.id, attempt: effect.attempt, cause }),
       )

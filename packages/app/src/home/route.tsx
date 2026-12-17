@@ -2,8 +2,13 @@ import { ScrollView } from "@opencode/ui/scroll-view"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createMobile } from "@/runtime/platform/layout"
 import { useNavigate } from "@solidjs/router"
-import { createMemo, onCleanup, onMount, Show } from "solid-js"
+import { createMemo, onCleanup, onMount, Show, type ParentProps } from "solid-js"
 import { useLayout } from "@/shell/state/layout"
+import { useCommand } from "@/shell/commands/command"
+import { useSettingsDialog } from "@/settings/command"
+import { useNavigation } from "@/shell/navigation/provider"
+import { NavigationSessions } from "@/shell/navigation/sidebar"
+import { MobileNavigationFooter } from "@/shell/navigation/controls"
 import { useSettings } from "@/settings/model"
 import { createProviderTip, ProviderTip } from "@/providers/connect/tip"
 import { ServerProvider } from "@/runtime/server/current"
@@ -19,6 +24,41 @@ import { createHomeSessionsController } from "./sessions/controller"
 import { HomeSessions } from "./sessions/region"
 
 export function Home() {
+  const mobile = createMobile()
+  return (
+    <Show when={mobile()} fallback={<AllSessions />}>
+      <MobileSessions />
+    </Show>
+  )
+}
+
+function HomePanel(props: ParentProps) {
+  return (
+    <div
+      data-slot="home-panel"
+      class="mx-[var(--shell-inline-inset,8px)] mb-[var(--shell-bottom-inset,8px)] mt-[var(--shell-top-inset,8px)] flex min-h-0 flex-1 flex-col self-stretch overflow-hidden rounded-[10px] bg-v2-background-bg-base shadow-[var(--v2-elevation-raised)]"
+    >
+      {props.children}
+    </div>
+  )
+}
+
+function MobileSessions() {
+  const { navigation } = useNavigation()
+  const command = useCommand()
+  const openSettings = useSettingsDialog()
+
+  return (
+    <HomePanel>
+      <div data-slot="mobile-sessions-home" class="flex size-full min-h-0 flex-col px-2">
+        <NavigationSessions navigation={navigation} />
+        <MobileNavigationFooter onNewSession={() => command.trigger("tab.new")} onSettings={openSettings} />
+      </div>
+    </HomePanel>
+  )
+}
+
+export function AllSessions() {
   const settings = useSettings()
 
   return (
@@ -30,7 +70,6 @@ export function Home() {
 
 function HomeOverview() {
   const layout = useLayout()
-  const settings = useSettings()
 
   const home = createHomeController()
   const navigate = useNavigate()
@@ -42,9 +81,9 @@ function HomeOverview() {
   const saved = layout.home.overview.get()
   const restore = sameHomeSelection(saved, home.selection.value()) ? saved : undefined
   const sessions = createHomeSessionsController(home)
-  const search = createHomeSessionSearchController(home, sessions, settings.appearance.homeSearch)
+  const search = createHomeSessionSearchController(home, sessions, () => true)
 
-  if (restore && settings.appearance.homeSearch()) search.query.input(restore.search)
+  if (restore) search.query.input(restore.search)
 
   const scroll = createHomeScrollController(search.result.groups, restore?.scroll)
 
@@ -52,26 +91,21 @@ function HomeOverview() {
   onCleanup(() => {
     layout.home.overview.set({
       ...home.selection.value(),
-      search: settings.appearance.homeSearch() ? search.query.value() : "",
+      search: search.query.value(),
       scroll: scroll.viewport.position(),
     })
   })
 
-  onMount(() => {
-    // Without a search dialog, Home's search field starts focused.
-    if (layout.home.searchFocus.take() || settings.appearance.homeSearch()) search.query.focus({ preventScroll: true })
-  })
+  onMount(() => search.query.focus({ preventScroll: true }))
 
   return (
     <HomeView
       projects={projects}
       sessions={sessions}
       search={search}
-      searchInline={settings.appearance.homeSearch()}
+      searchInline
       scroll={scroll}
-      // The sidebar already lists sessions in side tabs, List and Sessions, so Home drops its project column and picks
-      // the project from the search field instead. Top tabs have no sidebar and keep Home's column.
-      projectScope={settings.appearance.homeSearch() && settings.appearance.tabLayout() === "vertical"}
+      projectScope
       providerTip
     />
   )
@@ -96,13 +130,7 @@ export function HomeView(props: {
   const scroll = props.scroll
 
   return (
-    <div
-      data-slot="home-panel"
-      class={`
-        mx-[var(--shell-inline-inset,8px)] mb-[var(--shell-bottom-inset,8px)] mt-[var(--shell-top-inset,8px)] flex min-h-0 flex-1 flex-col self-stretch overflow-hidden rounded-[10px]
-        bg-v2-background-bg-base shadow-[var(--v2-elevation-raised)]
-      `}
-    >
+    <HomePanel>
       <Show when={mobile() && !props.projectScope}>
         <div class="relative z-40 -mb-3 shrink-0 px-3 pt-3">
           <HomeProjects projects={props.projects} scroll={scroll} dropdown />
@@ -162,7 +190,7 @@ export function HomeView(props: {
           language={props.projects.copy.language}
         />
       </div>
-    </div>
+    </HomePanel>
   )
 }
 

@@ -1,8 +1,52 @@
 /* Sessions list. Rows are the tab rows (tab-nav.css); only what the list adds is styled here. */
 
-/* The Customize button sits at the end of the New session row, so the label stops short of it. */
+/* The grouping button sits at the end of the New session row. */
 [data-slot="navigation-new-session-row"] > [data-titlebar-tab-action] {
   padding-inline-end: 32px;
+}
+
+[data-slot="navigation-grouping-toggle"] {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--v2-text-text-muted);
+  outline-offset: -2px;
+}
+
+[data-slot="navigation-grouping-toggle"][aria-pressed="true"] {
+  color: var(--v2-text-text-base);
+  background: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-slot="mobile-tabs-actions"] > [data-slot="navigation-grouping-toggle"] {
+  width: auto;
+}
+
+[data-slot="mobile-navigation-more"] {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 8px;
+}
+
+[data-slot="mobile-navigation-more"] > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-inline: 12px;
+  border-radius: 6px;
+  text-align: start;
+  font-size: 13px;
+  line-height: var(--line-height-compact);
+}
+
+@media (hover: hover) {
+  [data-slot="navigation-grouping-toggle"]:hover,
+  [data-slot="mobile-navigation-more"] > button:hover {
+    background: var(--v2-overlay-simple-overlay-hover);
+  }
 }
 
 [data-slot="navigation-row"][data-archived] [data-titlebar-tab] {

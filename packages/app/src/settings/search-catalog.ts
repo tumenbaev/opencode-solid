@@ -12,16 +12,7 @@ type Entry<Tab> = {
   description?: Label
   section?: Label
   subtab?: "mcps" | "plugins" | "skills" | "lsps"
-  available?:
-    | "desktop"
-    | "linux"
-    | "browser"
-    | "mobile"
-    | "classic-questions"
-    | "model-roles"
-    | "no-model-roles"
-    | "tabs"
-    | "sessions"
+  available?: "desktop" | "linux" | "browser" | "mobile" | "classic-questions" | "model-roles" | "no-model-roles"
 }
 
 export const clientSettings: Entry<SettingsRootTab>[] = [
@@ -41,27 +32,10 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   {
     tab: "general",
     label: "navigation.page.title",
-    target: "settings-navigation-mode",
+    target: "settings-navigation-group-by",
     description: "navigation.page.description",
     section: "navigation.page.title",
-    keywords: "interface mode sidebar sessions tabs inbox customize recent consolidated",
-  },
-  {
-    tab: "general",
-    label: "navigation.setting.mode.title",
-    target: "settings-navigation-mode",
-    description: "navigation.setting.mode.description",
-    section: "navigation.page.title",
-    keywords: "tabs sessions list sidebar layout group status",
-  },
-  {
-    tab: "general",
-    label: "navigation.setting.tabPosition.title",
-    target: "settings-navigation-tab-position",
-    description: "navigation.setting.tabPosition.description",
-    section: "navigation.page.title",
-    keywords: "top side tabs vertical horizontal",
-    available: "tabs",
+    keywords: "sidebar sessions inbox customize recent consolidated",
   },
   {
     tab: "general",
@@ -70,7 +44,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     description: "navigation.setting.groupBy.description",
     section: "navigation.page.title",
     keywords: "group status project server date sessions",
-    available: "sessions",
   },
   {
     tab: "general",
@@ -79,7 +52,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     description: "navigation.setting.rowDetails.description",
     section: "navigation.page.title",
     keywords: "compact detailed rows branch server project",
-    available: "sessions",
   },
   ...(
     [
@@ -98,7 +70,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
       description: `navigation.setting.${name}.description`,
       section: "navigation.page.title",
       keywords,
-      available: "sessions",
     }),
   ),
   {

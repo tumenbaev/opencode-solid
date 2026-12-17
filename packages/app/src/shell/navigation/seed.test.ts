@@ -7,9 +7,9 @@ test.each<[string, LegacyNavigation, Partial<NavigationSettings>]>([
     "no stored layout",
     {},
     {
-      mode: "tabs",
-      tabPosition: "top",
-      groupBy: "none",
+      groupBy: "project",
+      grouped: true,
+      drawerGrouped: false,
       rowDetails: "compact",
       show: "all",
       rowActions: ["pin"],
@@ -19,14 +19,13 @@ test.each<[string, LegacyNavigation, Partial<NavigationSettings>]>([
   [
     "top tabs ignore a vertical sidebar choice",
     { tabLayout: "horizontal", sidebarOrganize: "recent" },
-    { mode: "tabs", tabPosition: "top" },
+    { groupBy: "project" },
   ],
-  ["side tabs", { tabLayout: "vertical" }, { mode: "tabs", tabPosition: "side" }],
+  ["side tabs", { tabLayout: "vertical" }, { groupBy: "project" }],
   [
     "Inbox",
     { tabLayout: "inbox", sidebarOrganize: "customize" },
     {
-      mode: "sessions",
       groupBy: "status",
       rowDetails: "detailed",
       show: "week",
@@ -38,12 +37,12 @@ test.each<[string, LegacyNavigation, Partial<NavigationSettings>]>([
   [
     "Recent",
     { tabLayout: "vertical", sidebarOrganize: "recent" },
-    { mode: "sessions", groupBy: "none", show: "week", rowActions: [] },
+    { groupBy: "project", show: "week", rowActions: [] },
   ],
   [
     "Customize with no saved view",
     { tabLayout: "vertical", sidebarOrganize: "customize" },
-    { mode: "sessions", groupBy: "project", subagents: false },
+    { groupBy: "project", subagents: false },
   ],
   [
     "Customize by server with subagents",
@@ -52,32 +51,32 @@ test.each<[string, LegacyNavigation, Partial<NavigationSettings>]>([
       sidebarOrganize: "customize",
       customize: { grouping: "server", show: { subagents: true } },
     },
-    { mode: "sessions", groupBy: "server", subagents: true },
+    { groupBy: "server", subagents: true },
   ],
   [
     "Customize by server and project",
     { tabLayout: "vertical", sidebarOrganize: "customize", customize: { grouping: "server-project" } },
-    { mode: "sessions", groupBy: "project" },
+    { groupBy: "project" },
   ],
   [
     "Customize without groups",
     { tabLayout: "vertical", sidebarOrganize: "customize", customize: { grouping: "none" } },
-    { mode: "sessions", groupBy: "none" },
+    { groupBy: "project" },
   ],
   [
     "retired Projects without a prototype choice",
     { tabLayout: "vertical", sidebarOrganize: "projects" },
-    { mode: "sessions", groupBy: "project" },
+    { groupBy: "project" },
   ],
   [
     "Consolidated tabs at the side",
     { tabLayout: "vertical", sidebarOrganize: "consolidated", prototypeNavigation: "tabs" },
-    { mode: "tabs", tabPosition: "side" },
+    { groupBy: "project" },
   ],
   [
     "Consolidated tabs at the top",
     { sidebarOrganize: "consolidated", prototypeNavigation: "tabs", tabLayout: "horizontal" },
-    { mode: "tabs", tabPosition: "top" },
+    { groupBy: "project" },
   ],
   [
     "Consolidated list overrides the top position for tabs",
@@ -87,7 +86,7 @@ test.each<[string, LegacyNavigation, Partial<NavigationSettings>]>([
       prototypeNavigation: "list",
       prototypeGrouping: "server",
     },
-    { mode: "sessions", tabPosition: "top", groupBy: "server", show: "week" },
+    { groupBy: "server", show: "week" },
   ],
 ])("derives a layout from %s", (_, input, expected) => {
   expect(seedNavigation(input)).toMatchObject(expected)

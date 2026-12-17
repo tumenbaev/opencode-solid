@@ -402,7 +402,7 @@ export function createActiveSessionRegion(input: {
     scroller: input.timeline.scroller,
     reading: () => !!active()?.reading(),
     compose: focusPrompt,
-    tabs: () => command.trigger("tab.openDrawer"),
+    tabs: () => command.trigger("session.openDrawer"),
     dismiss: () => {
       promptRef?.blur()
       active()?.composer.setComposing(false)

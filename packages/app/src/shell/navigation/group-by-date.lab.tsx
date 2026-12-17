@@ -219,7 +219,6 @@ function Page(props: { args: LabArgs }) {
 
   const settings = (): NavigationSettings => ({
     ...DEFAULT_NAVIGATION,
-    mode: "sessions",
     groupBy: "date",
     show: knobs().show,
     showDays: knobs().showDays,

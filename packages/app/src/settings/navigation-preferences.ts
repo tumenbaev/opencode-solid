@@ -9,20 +9,16 @@ import {
   DEFAULT_NAVIGATION,
   GROUP_BYS,
   ITEM_FORMS,
-  NAVIGATION_MODES,
   ROW_ACTIONS,
   ROW_DETAILS,
   ROW_ITEMS,
   SHOW_DAYS,
   SHOW_WINDOWS,
-  TAB_POSITIONS,
   type NavigationSettings,
 } from "@/shell/navigation/model"
 import { normalizeLayout } from "@/shell/navigation/row-layout"
 import { seedNavigation, usesCustomSidebar, type LegacyNavigation } from "@/shell/navigation/seed"
 import type { Settings, settingsSchema } from "./model"
-
-export type TabLayout = "horizontal" | "vertical"
 
 const rowItemsSchema = Persistence.array(Schema.Literals(ROW_ITEMS))
 
@@ -32,10 +28,13 @@ export const navigationSchema = Persistence.struct({
   enabled: Persistence.optional(Schema.Boolean),
   // Storage-only evidence for the independent pin and tab group migration. This is not a preference.
   seeded: Persistence.optional(Schema.Boolean),
-  mode: Persistence.optional(Schema.Literals(NAVIGATION_MODES)),
-  tabPosition: Persistence.optional(Schema.Literals(TAB_POSITIONS)),
-  // "manual" was a Group by choice before groups always showed first; it reads as Don't group.
+  // Old layout fields still identify an active profile, but do not affect the resolved preferences.
+  mode: Persistence.optional(Schema.Literals(["tabs", "sessions"])),
+  tabPosition: Persistence.optional(Schema.Literals(["top", "side"])),
+  // Retired grouping choices remain decodable so other preferences survive migration.
   groupBy: Persistence.optional(Schema.Literals([...GROUP_BYS, "manual"])),
+  grouped: Persistence.optional(Schema.Boolean),
+  drawerGrouped: Persistence.optional(Schema.Boolean),
   rowDetails: Persistence.optional(Schema.Literals(ROW_DETAILS)),
   rowLayout: Persistence.optional(
     Persistence.struct({
@@ -82,8 +81,6 @@ function activeProfile(stored: Settings["navigation"]) {
 // Partial profiles from the experiment used different defaults for these fields.
 const EXPERIMENT_DEFAULTS: NavigationSettings = {
   ...DEFAULT_NAVIGATION,
-  mode: "sessions",
-  tabPosition: "side",
   show: "week",
   rowActions: ["archive"],
 }
@@ -93,12 +90,12 @@ export function resolveNavigation(stored: Settings["navigation"], legacy: Legacy
   if (!stored || !activeProfile(stored)) return seedNavigation(legacy)
 
   const defaults = stored.enabled ? EXPERIMENT_DEFAULTS : DEFAULT_NAVIGATION
-  const { show = defaults.show, rowActions = defaults.rowActions } = stored
+  const { groupBy = defaults.groupBy, show = defaults.show, rowActions = defaults.rowActions } = stored
 
   return {
-    mode: stored.mode ?? defaults.mode,
-    tabPosition: stored.tabPosition ?? defaults.tabPosition,
-    groupBy: stored.groupBy === "manual" ? "none" : (stored.groupBy ?? defaults.groupBy),
+    groupBy: groupBy === "manual" || groupBy === "none" ? defaults.groupBy : groupBy,
+    grouped: stored.grouped ?? defaults.grouped,
+    drawerGrouped: stored.drawerGrouped ?? defaults.drawerGrouped,
     rowDetails: stored.rowDetails ?? defaults.rowDetails,
     rowLayout: stored.rowLayout && normalizeLayout(stored.rowLayout),
     show: show === "5" || show === "10" || show === "30" ? "week" : show,
@@ -140,16 +137,12 @@ export function createNavigationSettings(
       // Materialize the resolved profile at the first edit. Replace it whole, including removing the old switch,
       // so edits don't revive a disabled profile or re-derive the layout from legacy settings.
       const next = structuredClone(unwrap({ ...untrack(get), ...value }))
+      if (next.groupBy === "none") next.groupBy = DEFAULT_NAVIGATION.groupBy
       setStore(
         produce((draft) => {
           draft.navigation = draft.navigation?.seeded ? { ...next, seeded: true } : next
         }),
       )
     },
-    tabLayout: createMemo(
-      (): TabLayout => (get().mode === "tabs" && get().tabPosition === "top" ? "horizontal" : "vertical"),
-    ),
-    /** Sessions puts Search on Home instead of in the sidebar. */
-    homeSearch: createMemo(() => get().mode === "sessions"),
   }
 }

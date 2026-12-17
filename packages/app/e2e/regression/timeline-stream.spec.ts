@@ -2573,7 +2573,7 @@ test("retains a long quote's source across reload without scrolling when its edi
   await expect.poll(highlighted).toEqual([])
 
   const href = new URL(page.url()).pathname
-  await page.getByRole("button", { name: "Home", exact: true }).click()
+  await page.getByRole("button", { name: "All sessions", exact: true }).click()
   await expect(chip).toHaveCount(0)
   await expect.poll(highlighted).toEqual([])
   await page.locator(`[data-titlebar-tab-link][href="${href}"]`).click()

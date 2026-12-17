@@ -9,7 +9,6 @@ import { usePlatform } from "@/runtime/platform/platform"
 import { flushPersisted } from "@/runtime/persistence/persist"
 import { createSettingsPages } from "@/runtime/plugin/settings-pages"
 import { useSettingsServers } from "./servers/inventory"
-import { useSettings } from "./model"
 import {
   canReturnToSearchOrigin,
   createSettingsSearchState,
@@ -56,10 +55,8 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     const servers = useSettingsServers()
     const registry = useServers()
     const tabs = useTabs()
-    const settings = useSettings()
-
     const location = useLocation<{
-      settings?: { route: Exclude<LayoutRoute, { type: "settings" }>; sessions?: boolean; view?: SettingsTransientView }
+      settings?: { route: Exclude<LayoutRoute, { type: "settings" }>; view?: SettingsTransientView }
     }>()
 
     const plugins = createSettingsPages()
@@ -114,10 +111,6 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
         state: {
           settings: {
             route: route.type === "settings" ? source() : route,
-            sessions:
-              route.type === "settings"
-                ? location.state?.settings?.sessions
-                : settings.navigation.get().mode === "sessions",
             view: { target: view.target, searchActivation: view.searchActivation },
           },
         },
@@ -140,17 +133,15 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
       if (open() && !platform.settingsWindow) leave()
     }
 
-    // Going back to a session or draft whose tab was closed in Settings would open that tab again.
+    // Only drafts need a fallback if discarded while Settings was open.
     const leave = () => {
       const route = source()
 
-      // A session opened without a tab is still the return destination, even after switching to Tabs.
-      if (route.type === "session" && location.state?.settings?.sessions) return command.trigger("common.goBack")
+      if (route.type !== "draft") return command.trigger("common.goBack")
 
       const tab = tabs.restoreTab(route)
 
-      if ((route.type !== "session" && route.type !== "draft") || (tab && tabMatchesRoute(tab, route)))
-        return command.trigger("common.goBack")
+      if (tab && tabMatchesRoute(tab, route)) return command.trigger("common.goBack")
 
       navigate(tab ? tabHref(tab) : "/", { replace: true })
     }

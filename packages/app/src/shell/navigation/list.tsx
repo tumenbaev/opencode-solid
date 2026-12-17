@@ -6,6 +6,7 @@ import {
   For,
   Match,
   onCleanup,
+  onMount,
   Show,
   Switch,
   type JSX,
@@ -15,7 +16,6 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
-import { Keybind } from "@opencode/ui/keybind"
 import { Loader } from "@opencode/ui/loader"
 import { Menu } from "@opencode/ui/menu"
 import { TextInput } from "@opencode/ui/text-input"
@@ -25,6 +25,7 @@ import { useGlobal } from "@/runtime/server/runtime"
 import { useCommand } from "@/shell/commands/command"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { GroupSquare } from "@/shell/titlebar/pinned-area"
+import { SidebarAction } from "@/shell/titlebar/sidebar-action"
 import { adjacentTabKey } from "@/shell/titlebar/tab-order"
 import { createSessionRowNavigation } from "@/shell/titlebar/tab-strip"
 import {
@@ -71,12 +72,12 @@ export type NavigationListProps = NavigationRowActions & {
   onShowMore: (id: string) => void
   /** Omitted when the drawer footer already supplies the action. */
   onNewSession?: () => void
-  /** The Filter button, at the end of the last action row (Settings). */
+  initialScroll?: number
+  onScroll?: (top: number) => void
+  /** Quick grouping toggle on desktop. */
   options?: JSX.Element
   /** The shell's own sidebar buttons (All sessions, Automations, Settings), after New session. */
   actions?: JSX.Element
-  /** Under the actions, such as an inline search field. */
-  search?: JSX.Element
 } & NavigationGroupActions
 
 /** The group header menu; each item shows only when its handler is given. */
@@ -93,7 +94,7 @@ export type NavigationGroupActions = {
 const NEEDS_YOU = new Set(["approval", "question", "unread", "failed"])
 
 /**
- * The Sessions list: New session and the shell's actions (with Filter at the end of the last), then drafts,
+ * The Sessions list: optional desktop actions, then drafts,
  * Pinned, the grouped list and Archived in one scroller; the Running shelf stays pinned to the bottom edge, like the
  * Inbox Working shelf. Renders a `ListView` only; every change goes back through the props.
  */
@@ -107,6 +108,10 @@ export function NavigationList(props: NavigationListProps) {
   let root: HTMLDivElement | undefined
 
   let scroller: HTMLDivElement | undefined
+
+  onMount(() => {
+    if (scroller && props.initialScroll) scroller.scrollTop = props.initialScroll
+  })
 
   // The last row keyboard or pointer focus was on, which keeps the list's one Tab stop.
   let focused: RowKey | undefined
@@ -300,14 +305,11 @@ export function NavigationList(props: NavigationListProps) {
       onKeyDown={onKeyDown}
       onFocusIn={onFocusIn}
     >
-      <div
-        class="relative flex w-full shrink-0 flex-col gap-[3px]"
-        classList={{ "[&>button:last-of-type]:pe-8": !!props.options }}
-      >
+      <div class="relative flex w-full shrink-0 flex-col gap-[3px]">
         <Show when={props.onNewSession} keyed>
           {(create) => (
             <div data-slot="navigation-new-session-row" class="relative flex w-full">
-              <ListAction
+              <SidebarAction
                 action="navigation-new-session"
                 icon="edit"
                 label={language.t("command.session.new")}
@@ -319,19 +321,13 @@ export function NavigationList(props: NavigationListProps) {
         </Show>
         {props.actions}
         <Show when={props.options}>
-          <div
-            class="flex h-7 items-center pe-0.5"
-            classList={{ "absolute end-0 bottom-0": !!props.onNewSession, "justify-end": !props.onNewSession }}
-          >
-            {props.options}
-          </div>
+          <div class="absolute end-0 top-0 flex h-7 items-center pe-0.5">{props.options}</div>
         </Show>
       </div>
-      <Show when={props.search} fallback={<div class="h-2 w-full shrink-0" aria-hidden="true" />}>
-        <div class="flex w-full shrink-0 flex-col py-2">{props.search}</div>
-      </Show>
+      <div class="h-2 w-full shrink-0" aria-hidden="true" />
       <div
         ref={scroller}
+        onScroll={(event) => props.onScroll?.(event.currentTarget.scrollTop)}
         data-slot="navigation-scroll"
         data-scrollable
         data-focus-scope
@@ -923,27 +919,5 @@ function GroupNameField(props: { group: NavigationGroup; onCommit: (name: string
         }}
       />
     </div>
-  )
-}
-
-/** The sidebar's action button (`SidebarAction` in titlebar.tsx). */
-function ListAction(props: { action: string; icon: string; label: string; keybind: string[]; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      data-titlebar-tab-action
-      data-action={props.action}
-      class="group flex h-7 w-full shrink-0 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-faint hover:text-v2-text-text-base"
-      aria-label={props.label}
-      onClick={() => props.onClick()}
-    >
-      <Icon name={props.icon} class="shrink-0" />
-      <span class="min-w-0 truncate">{props.label}</span>
-      <Show when={props.keybind.length > 0}>
-        <div class="ms-auto hidden shrink-0 group-hover:block group-focus-visible:block" aria-hidden="true">
-          <Keybind keys={props.keybind} variant="neutral" dir="ltr" />
-        </div>
-      </Show>
-    </button>
   )
 }

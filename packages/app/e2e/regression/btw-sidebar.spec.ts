@@ -307,7 +307,7 @@ test("answers /btw in the side panel without admitting a prompt", async ({ page 
   await expectSessionTitle(page, main.title)
   // Leaving the session does not abandon its question: it is still working, and its answer lands once it arrives.
   await expect(panel.getByRole("status")).toContainText("Working")
-  await page.getByRole("button", { name: "Home", exact: true }).click()
+  await page.getByRole("button", { name: "All sessions", exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
   leftBehind.resolve()
   await page.locator(`[data-titlebar-tab-link][href="${sessionHref(main.id)}"]`).click()
@@ -326,7 +326,7 @@ test("answers /btw in the side panel without admitting a prompt", async ({ page 
   await expect(panel.getByRole("status")).toHaveCount(0)
   await page.getByRole("tab", { name: "how does the retry loop work?", exact: true }).click()
   await expect(panel.getByText("exponential backoff", { exact: false })).toBeVisible()
-  await page.getByRole("button", { name: "Home", exact: true }).click()
+  await page.getByRole("button", { name: "All sessions", exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
   await page.locator(`[data-titlebar-tab-link][href="${sessionHref(main.id)}"]`).click()
   await expectSessionTitle(page, main.title)

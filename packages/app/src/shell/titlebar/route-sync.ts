@@ -3,9 +3,7 @@ import { useLayout } from "@/shell/state/layout"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useTabs } from "@/shell/tabs/tabs"
 import { rootSession } from "@/shell/routes/session"
-import { useSettings } from "@/settings/model"
 import {
-  cachedRootID,
   INITIAL_ROUTE_TAB_STATE,
   transitionRouteTab,
   type RouteTabEffect,
@@ -13,15 +11,14 @@ import {
   type RouteTarget,
 } from "./route-machine"
 
-// A root lookup that has not answered by then counts as failed, so the route can still take a tab once it resolves.
+// Bound the routed session refresh and ancestor lookup.
 const RESOLVE_TIMEOUT_MS = 15_000
 
-/** Keeps the tab strip in step with the route without opening hidden tabs in Sessions. */
+/** Keeps stored tabs and previews in step with the route without opening tabs on visits. */
 export function createRouteTabSync() {
   const layout = useLayout()
   const global = useGlobal()
   const tabs = useTabs()
-  const settings = useSettings()
   const [routeState, setRouteState] = createSignal(INITIAL_ROUTE_TAB_STATE)
   const lookups = new Map<number, { controller: AbortController; timer: ReturnType<typeof setTimeout> }>()
 
@@ -84,12 +81,6 @@ export function createRouteTabSync() {
       return
     }
 
-    if (effect.type === "tab.add") {
-      tabs.addSessionTab({ server: effect.server, sessionId: effect.sessionID })
-
-      return
-    }
-
     if (effect.type === "tab.route") {
       tabs.rememberSessionRoute(effect.tab, effect.sessionID, effect.parentID)
 
@@ -131,7 +122,7 @@ export function createRouteTabSync() {
     // A stale or aborted attempt's result is rejected by the machine.
     void lookup()
       .then(
-        (root) => ({ type: "resolve.succeeded", attempt, target, rootID: root.id }) as const,
+        () => ({ type: "resolve.succeeded", attempt, target }) as const,
         () => ({ type: "resolve.failed", attempt, target }) as const,
       )
       .then((event) => {
@@ -149,20 +140,13 @@ export function createRouteTabSync() {
       type: "sync",
       snapshot: {
         route,
-        ready: tabs.ready() && settings.ready(),
+        ready: tabs.ready(),
         tab: currentTab(),
         preview: tabs.preview(),
         recentKey: tabs.recentKey(),
         pending: preparing(),
         session: session(),
-        rootID:
-          route.type !== "session"
-            ? undefined
-            : preparing()
-              ? route.sessionId
-              : ctx && cachedRootID(route.sessionId, (id) => ctx.data.session.get(id)),
         serverReady: !!ctx,
-        addsTabs: settings.navigation.get().mode === "tabs",
       },
     })
   })

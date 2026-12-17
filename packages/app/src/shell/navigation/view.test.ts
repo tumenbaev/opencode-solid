@@ -85,7 +85,7 @@ const input = (patch: Partial<ViewInput> = {}): ViewInput => ({
 })
 
 const view = (patch: Partial<ViewInput> = {}, settings: Partial<NavigationSettings> = {}) =>
-  navigationView(input(patch), { ...DEFAULT_NAVIGATION, ...settings })
+  navigationView(input(patch), { ...DEFAULT_NAVIGATION, groupBy: "none", ...settings })
 
 const section = (sections: Section[], id: string) => sections.find((item) => item.id === id)
 

@@ -277,7 +277,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
   })
 
   // Kept out of JSX: an inline ternary prop compiles to a memo created on every read, and the popover reads
-  // search from a ResizeObserver callback, where that memo has no owner and is never disposed.
+  // search and history from a ResizeObserver callback, where that memo has no owner and is never disposed.
+  const historyMode = () => (state.popover.type === "history" ? mode() : undefined)
   const search = () => {
     if (state.popover.type !== "history" && state.popover.type !== "command-menu") return
 
@@ -318,7 +319,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           boundary={props.suggestionBoundary}
           activeID={composerPopoverActiveID(state)}
           search={search()}
-          history={state.popover.type === "history" ? mode() : undefined}
+          history={historyMode()}
           // Clicking into the draft keeps the previewed entry to edit; anywhere else cancels back to the draft.
           onClose={(target) =>
             props.controller.dispatch({ type: editor?.contains(target) ? "popover.close" : "popover.dismiss" })

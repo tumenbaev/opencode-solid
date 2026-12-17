@@ -15,7 +15,6 @@ import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { ModelPresetControl } from "@/providers/models/preset-menu"
 import { useSettings } from "@/settings/model"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
-import { useTabs } from "@/shell/tabs/tabs"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useUsageFormat } from "@/usage/format"
 import type { ModelBadge } from "@/usage/limits"
@@ -53,7 +52,6 @@ export function Composer(props: {
   )
 
   const layout = useSessionLayout()
-  const tabs = useTabs()
   const secretScope = () => secretScopeKey(layout.params.id, workspace().directory)
 
   const settings = useSettings()
@@ -106,10 +104,9 @@ export function Composer(props: {
               icon="sessions-stack"
               class="ms-2 h-full min-w-11 shrink-0 gap-1 rounded-lg px-1 font-normal leading-[var(--line-height-compact)] focus-visible:-outline-offset-2"
               aria-haspopup="dialog"
-              onClick={() => command.trigger("tab.openDrawer")}
+              onClick={() => command.trigger("session.openDrawer")}
             >
-              <span class="sr-only">{language.t("titlebar.tabs")}</span>
-              {tabs.visible.length}
+              <span class="sr-only">{language.t("sidebar.sessions")}</span>
             </Button>
           </Show>
         }

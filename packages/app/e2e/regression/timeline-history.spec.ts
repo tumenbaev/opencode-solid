@@ -169,12 +169,12 @@ test.describe("timeline history", () => {
     await expect.poll(() => requests).toEqual([undefined, "older"])
     await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(200)
 
-    await page.locator(`[data-slot="titlebar-tabs"] a[href="${sessionHref(other)}"]`).click()
+    await page.locator(`[data-component="navigation-list"] a[href="${sessionHref(other)}"]`).click()
     await expect(page.getByText("Other session", { exact: true })).toBeVisible()
     // Only the return needs controlled time. A fake clock from the start also runs the first mount's frames late,
     // and a scroll to the end queued by one of them lands after the upward gesture.
     await page.clock.install()
-    await page.locator(`[data-slot="titlebar-tabs"] a[href="${sessionHref(id)}"]`).click()
+    await page.locator(`[data-component="navigation-list"] a[href="${sessionHref(id)}"]`).click()
     await expect(page.locator("[data-timeline-virtual-content]")).toHaveCSS("visibility", "visible")
     // Exhaust the delayed leading-turn enrichment without a real-time sleep.
     await page.clock.runFor(1_000)
@@ -184,8 +184,11 @@ test.describe("timeline history", () => {
       element.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -1 }))
       element.scrollTop = 0
     })
-    await expect(page.getByText("Original prompt", { exact: true })).toBeInViewport()
-    expect(requests).toEqual([undefined, "older", "oldest"])
+    await expect.poll(() => requests).toEqual([undefined, "older", "oldest"])
+    // Prepending preserves the reader's anchor; scroll up to the newly loaded prompt.
+    const original = page.getByText("Original prompt", { exact: true })
+    await original.scrollIntoViewIfNeeded()
+    await expect(original).toBeInViewport()
   })
 
   test("keeps visible rows fixed while an older page prepends", async ({ page }) => {

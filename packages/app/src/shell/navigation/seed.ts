@@ -22,20 +22,22 @@ export function usesCustomSidebar(input: LegacyNavigation) {
 
 /** Closest layout for a profile that did not use the navigation experiment. */
 export function seedNavigation(input: LegacyNavigation): NavigationSettings {
-  const tabPosition = !input.tabLayout || input.tabLayout === "horizontal" ? "top" : "side"
-  const defaults = { ...DEFAULT_NAVIGATION, tabPosition } as const
+  const defaults = DEFAULT_NAVIGATION
 
   // Consolidated's List was independent of tab placement. Retired Projects could also use this prototype.
   if (input.sidebarOrganize === "consolidated" || (input.sidebarOrganize === "projects" && input.prototypeNavigation)) {
     return input.prototypeNavigation === "list"
-      ? { ...defaults, mode: "sessions", groupBy: input.prototypeGrouping ?? "none", show: "week" }
+      ? {
+          ...defaults,
+          groupBy: input.prototypeGrouping === "server" ? "server" : "project",
+          show: "week",
+        }
       : defaults
   }
 
   if (input.tabLayout === "inbox") {
     return {
       ...defaults,
-      mode: "sessions",
       groupBy: "status",
       rowDetails: "detailed",
       show: "week",
@@ -45,9 +47,9 @@ export function seedNavigation(input: LegacyNavigation): NavigationSettings {
     }
   }
 
-  if (tabPosition === "top") return defaults
+  if (!input.tabLayout || input.tabLayout === "horizontal") return defaults
 
-  if (input.sidebarOrganize === "recent") return { ...defaults, mode: "sessions", show: "week", rowActions: [] }
+  if (input.sidebarOrganize === "recent") return { ...defaults, show: "week", rowActions: [] }
 
   if (usesCustomSidebar(input)) {
     const { grouping, show } = input.customize ?? {}
@@ -55,8 +57,7 @@ export function seedNavigation(input: LegacyNavigation): NavigationSettings {
     // Project sections already belong to their server, so this also preserves the projects in Server → Project.
     return {
       ...defaults,
-      mode: "sessions",
-      groupBy: !grouping || grouping === "server-project" ? "project" : grouping,
+      groupBy: grouping === "server" ? "server" : "project",
       subagents: show?.subagents ?? false,
     }
   }

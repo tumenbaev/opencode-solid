@@ -14,7 +14,6 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  on,
   onCleanup,
   Show,
   untrack,
@@ -202,15 +201,15 @@ export function createSidebarMultiSelectEnabled() {
 }
 
 /** Rows find no selection context while the flag is off, so the sidebar behaves as it does without multi-select. */
-export function SidebarSelectionProvider(props: ParentProps<{ mode: string; enabled: boolean }>) {
+export function SidebarSelectionProvider(props: ParentProps<{ enabled: boolean }>) {
   return (
     <Show when={props.enabled} fallback={<div class="flex min-h-0 flex-1 flex-col gap-1">{props.children}</div>}>
-      <EnabledSidebarSelectionProvider mode={props.mode}>{props.children}</EnabledSidebarSelectionProvider>
+      <EnabledSidebarSelectionProvider>{props.children}</EnabledSidebarSelectionProvider>
     </Show>
   )
 }
 
-function EnabledSidebarSelectionProvider(props: ParentProps<{ mode: string }>) {
+function EnabledSidebarSelectionProvider(props: ParentProps) {
   const global = useGlobal()
   const language = useLanguage()
   const settings = useSettings()
@@ -252,8 +251,6 @@ function EnabledSidebarSelectionProvider(props: ParentProps<{ mode: string }>) {
       setRegistryVersion((version) => version + 1)
     })
   }
-
-  createEffect(on(() => props.mode, clear, { defer: true }))
 
   createEffect(() => {
     if (!selectSidebarSelectionActive(state())) return

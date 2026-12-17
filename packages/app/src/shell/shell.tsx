@@ -1,11 +1,12 @@
 import { Title } from "@solidjs/meta"
 import { createEffect, createMemo, Show, Suspense, type ParentProps } from "solid-js"
 import { createStore } from "solid-js/store"
-import { createMobile } from "@/runtime/platform/layout"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { prefersReducedMotion } from "@opencode/ui/motion"
 import { Titlebar } from "@/shell/titlebar/titlebar"
+import { NavigationProvider, useNavigation } from "@/shell/navigation/provider"
+import { NavigationAnnouncer } from "@/shell/navigation/sidebar"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ToastRegion } from "@/shell/notifications/toast"
 import { createTipToasts } from "@/tips/model"
@@ -37,7 +38,11 @@ export default function Layout(props: ParentProps) {
 
   if (platform.settingsWindow) return <SettingsWindowShell>{props.children}</SettingsWindowShell>
 
-  return <MainShell>{props.children}</MainShell>
+  return (
+    <NavigationProvider>
+      <MainShell>{props.children}</MainShell>
+    </NavigationProvider>
+  )
 }
 
 const settingsMacTitlebarHeight = 42
@@ -137,7 +142,8 @@ function MainShell(props: ParentProps) {
   const language = useLanguage()
   const dialog = useDialog()
   const layout = useLayout()
-  const mobile = createMobile()
+  const { navigation } = useNavigation()
+  const { mobile } = navigation
 
   createTipToasts()
 
@@ -152,10 +158,6 @@ function MainShell(props: ParentProps) {
     tabsAside: undefined,
     tabsPanel: undefined,
   })
-
-  const verticalTabs = () => preferences.appearance.tabLayout() !== "horizontal" && !mobile()
-
-  const organizedSidebar = () => preferences.navigation.get().mode === "sessions"
 
   const toggleSidebar = () => preferences.appearance.setSidebarOpen(!preferences.appearance.sidebarOpen())
 
@@ -227,8 +229,8 @@ function MainShell(props: ParentProps) {
   })
 
   const peek = createSidebarPeek({
-    enabled: verticalTabs,
-    available: () => verticalTabs() && !preferences.appearance.sidebarOpen() && !sidebarMotion.present(),
+    enabled: () => !mobile(),
+    available: () => !mobile() && !preferences.appearance.sidebarOpen() && !sidebarMotion.present(),
     open: preferences.appearance.sidebarOpen,
     aside: () => state.tabsAside,
     panel: () => state.tabsPanel,
@@ -250,7 +252,7 @@ function MainShell(props: ParentProps) {
   })
 
   command.register("sidebar", () =>
-    verticalTabs()
+    !mobile()
       ? [
           {
             ...sidebarToggleCommand,
@@ -300,16 +302,17 @@ function MainShell(props: ParentProps) {
       style={{
         // Mobile panels only need clearance for their outer border.
         "--shell-inline-inset": mobile() ? "1px" : "8px",
-        "--session-header-inset-end": verticalTabs() ? "10px" : "12px",
+        "--session-header-inset-end": mobile() ? "12px" : "10px",
         "--sidebar-inset-start": "11px",
         "--sidebar-inset-end": "3px",
-        "--sidebar-divider-bleed": organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
+        "--sidebar-divider-bleed": "var(--shell-inline-inset)",
         // Native Windows chrome supplies the gap; retain outer-outline clearance.
         "--shell-top-inset": platform.platform === "desktop" && platform.os === "windows" ? "1px" : "8px",
         "--shell-bottom-inset": "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",
       }}
     >
-      <Titlebar verticalTabs={verticalTabs() ? { mount: state.tabsMount } : undefined} />
+      <NavigationAnnouncer navigation={navigation} />
+      <Titlebar sidebarMount={state.tabsMount} />
       <div class="relative flex flex-1 min-h-0 min-w-0 flex-row">
         {/* The empty inset above the panels moves the window, as the titlebar does. */}
         <Show when={dragInset()}>
@@ -320,7 +323,7 @@ function MainShell(props: ParentProps) {
             data-tauri-drag-region
           />
         </Show>
-        <Show when={verticalTabs()}>
+        <Show when={!mobile()}>
           <aside
             id="vertical-tabs-sidebar"
             data-slot="vertical-tabs-sidebar"
@@ -341,9 +344,8 @@ function MainShell(props: ParentProps) {
               ref={(element) => setState("tabsPanel", element)}
               data-slot="vertical-tabs-panel"
               data-floating-overlay={peek.shown() ? "" : undefined}
-              class="absolute inset-0 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
+              class="absolute inset-0 z-20 overflow-clip [contain:layout_style_paint] [overflow-clip-margin:var(--sidebar-divider-bleed,0px)]"
               classList={{
-                "z-20": organizedSidebar(),
                 "[content-visibility:hidden]": !sidebarMotion.present() && !peek.shown(),
               }}
             >

@@ -35,7 +35,6 @@
     var(--v2-background-bg-layer-02);
 }
 
-/* Keep the strip mounted for tab shortcuts and session metadata while collapsed. */
 [data-slot="mobile-tabs-drawer"] {
   display: flex;
   min-height: 0;
@@ -52,11 +51,14 @@
 
 [data-slot="mobile-tabs-drawer-list"] [data-component="navigation-list"] {
   height: 65dvh;
+}
+
+:is([data-slot="mobile-sessions-home"], [data-slot="mobile-tabs-drawer-list"]) {
   --sidebar-inset-start: 8px;
   --sidebar-inset-end: 8px;
 }
 
-[data-slot="mobile-tabs-drawer-list"] [data-slot="navigation-scroll"] {
+:is([data-slot="mobile-sessions-home"], [data-slot="mobile-tabs-drawer-list"]) [data-slot="navigation-scroll"] {
   overscroll-behavior: contain;
 }
 
@@ -86,54 +88,35 @@
   background: var(--v2-overlay-simple-overlay-pressed);
 }
 
-[data-slot="mobile-tabs-drawer"] [data-slot="vertical-tabs"] {
-  display: flex;
-  flex-direction: column;
-}
-
-[data-slot="mobile-tabs-drawer"] [data-slot="vertical-tabs-scroll"] {
-  min-height: 0;
-  overscroll-behavior: contain;
-}
-
-[data-slot="mobile-tabs-drawer"] [data-titlebar-tab] {
+:is([data-slot="mobile-sessions-home"], [data-slot="mobile-tabs-drawer"])
+  :is([data-titlebar-tab], [data-slot="navigation-row-link"]) {
   min-height: 44px;
+  align-items: center;
 }
 
-[data-slot="mobile-tabs-drawer"] [data-titlebar-tab] [data-slot="tab-close"] {
+:is([data-slot="mobile-sessions-home"], [data-slot="mobile-tabs-drawer"]) [data-slot="navigation-section-header"],
+:is([data-slot="mobile-sessions-home"], [data-slot="mobile-tabs-drawer"])
+  [data-slot="navigation-section-header"]
+  > button {
+  min-height: 36px;
+}
+
+:is([data-slot="mobile-sessions-home"], [data-slot="mobile-tabs-drawer"]) [data-draft] [data-slot="tab-close"] {
   inset-inline-end: 0;
   width: 44px;
   height: 44px;
 }
 
-[data-slot="mobile-tabs-drawer"] [data-slot="tab-close"] button {
+:is([data-slot="mobile-sessions-home"], [data-slot="mobile-tabs-drawer"]) [data-slot="tab-close"] button {
   width: 44px;
   height: 44px;
   opacity: 1;
 }
 
-[data-slot="mobile-tabs-drawer"] [data-titlebar-tab] [data-slot="tab-status"] {
-  inset-inline-end: 44px;
-}
-
-[data-slot="mobile-tabs-drawer"] [data-titlebar-tab] [data-slot="tab-link"] {
+:is([data-slot="mobile-sessions-home"], [data-slot="mobile-tabs-drawer"]) [data-draft] [data-slot="tab-link"] {
   padding-inline-end: 38px;
   -webkit-mask-image: none;
   mask-image: none;
-}
-
-[data-slot="mobile-tabs-drawer"] [data-titlebar-tab][data-status] [data-slot="tab-link"] {
-  padding-inline-end: 58px;
-}
-
-[data-slot="mobile-tabs-drawer"] [data-titlebar-tab] [data-slot="tab-title"] {
-  color: var(--v2-text-text-base);
-  font-weight: 530;
-}
-
-[data-slot="mobile-tabs-drawer"] [data-titlebar-tab] [data-slot="tab-project"] {
-  color: var(--v2-text-text-faint);
-  font-weight: 440;
 }
 
 [data-slot="titlebar-tab-item"] a {

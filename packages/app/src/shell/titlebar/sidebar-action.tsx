@@ -1,8 +1,6 @@
 import { Show } from "solid-js"
 import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
-import { useLanguage } from "@/runtime/i18n/language"
-import { useSettings } from "@/settings/model"
 
 /** A row in the vertical sidebar's action block: All sessions, Automations, Settings and the like. */
 export function SidebarAction(props: {
@@ -35,17 +33,4 @@ export function SidebarAction(props: {
       </Show>
     </button>
   )
-}
-
-/** What the sidebar's home action is called in the current layout. */
-export function useSidebarHomeLabel() {
-  const settings = useSettings()
-
-  const language = useLanguage()
-
-  return () => {
-    if (settings.appearance.homeSearch()) return language.t("navigation.allSessions")
-
-    return language.t("home.title")
-  }
 }

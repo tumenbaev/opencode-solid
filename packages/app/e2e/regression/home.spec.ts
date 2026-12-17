@@ -28,58 +28,21 @@ async function openHome(page: Page, input: Parameters<typeof mockStressTimeline>
   await page.goto("/")
 }
 
-test("Home projects, utility rows, search and recent sessions show keyboard focus", async ({ page }) => {
+test("All sessions search and recent sessions show keyboard focus", async ({ page }) => {
   const workspace = await mockWorkspace(page, { name: "HomeFocus" })
 
   await seed(page, { usedProjects: { local: [workspace.projectID] } })
   await page.goto("/")
 
-  const projects = page.getByRole("complementary", { name: "Projects" })
-
   const viewport = page.getByRole("main").getByRole("region", { name: "scrollable content", exact: true })
-
-  const projectButton = projects.getByRole("button", { name: /HomeFocus/ })
-
-  const automations = projects.getByRole("button", { name: "Automations", exact: true })
-
-  const settings = projects.getByRole("button", { name: "Settings", exact: true })
-
-  const help = projects.getByRole("button", { name: "Help", exact: true })
-
-  await expect(projectButton).toBeVisible()
   await expect(viewport).toHaveAttribute("tabindex", "-1")
-  await projects.getByRole("button", { name: "Add project", exact: true }).press("Tab")
-  await expect(projectButton).toBeFocused()
-  await expect
-    .poll(() =>
-      projectButton.evaluate((button) => {
-        const row = button.closest("[data-home-row]")
-
-        return row && getComputedStyle(row, "::after").outlineStyle
-      }),
-    )
-    .toBe("solid")
-
-  // The two project row actions come before the utility buttons, which start with Automations.
-  await page.keyboard.press("Tab")
-  await page.keyboard.press("Tab")
-  await page.keyboard.press("Tab")
-  await expect(automations).toBeFocused()
-  await expect(automations).toHaveCSS("outline-style", "solid")
-  await page.keyboard.press("Tab")
-  await expect(settings).toBeFocused()
-  await expect(settings).toHaveCSS("outline-style", "solid")
-  await expect(settings).not.toHaveCSS("transition-property", /\b(all|outline)\b/)
-  await page.keyboard.press("Tab")
-  await expect(help).toBeFocused()
-  await expect(help).toHaveCSS("outline-style", "solid")
 
   const search = page.getByRole("textbox", { name: "Search sessions", exact: true })
 
   const field = page.locator('[data-slot="home-session-search-field"]')
 
   // A text field shows its caret and background, not a ring.
-  await page.keyboard.press("Tab")
+  await search.focus()
   await expect(search).toBeFocused()
   await expect(field).toHaveCSS("outline-style", "none")
 
@@ -97,38 +60,12 @@ test("Home projects, utility rows, search and recent sessions show keyboard focu
   await page.setViewportSize({ width: 1280, height: 200 })
   await expect.poll(() => viewport.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
   await expect(viewport).toHaveAttribute("tabindex", "-1")
-  await projects.getByRole("button", { name: "Add project", exact: true }).press("Shift+Tab")
-  await expect(viewport).not.toBeFocused()
-
   // A click still focuses the list so the keyboard can scroll it, without a ring around the whole area.
   await viewport.click({ position: { x: 4, y: 4 } })
   await expect(viewport).toBeFocused()
   await expect(viewport).toHaveCSS("outline-style", "none")
   await page.keyboard.press("PageDown")
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
-})
-
-test("Home keeps the session list in every interface mode", async ({ page }) => {
-  const earlier = { id: "ses_home_earlier", title: "Finished earlier" }
-  await mockWorkspace(page, { name: "Home", sessions: [earlier] })
-  await page.goto("/")
-  const search = page.getByRole("textbox", { name: /Search sessions/ })
-  await expect(search).toBeVisible()
-  await expect(row(page, earlier.title)).toBeVisible()
-
-  for (const mode of ["Sessions", "Tabs"]) {
-    await page.keyboard.press("Control+,")
-    const settings = page.getByTestId("settings-screen")
-    await settings.getByRole("tab", { name: "Preferences", exact: true }).click()
-    const navigation = settings.locator('[data-action="settings-navigation-mode"]')
-    const option = navigation.getByRole("radio", { name: mode, exact: true })
-    await navigation.getByText(mode, { exact: true }).click()
-    await expect(option).toBeChecked()
-    await settings.getByRole("button", { name: "Back to app", exact: true }).click()
-    await expect(page).toHaveURL("/")
-    await expect(search).toBeVisible()
-    await expect(row(page, earlier.title)).toBeVisible()
-  }
 })
 
 test("a working Home session keeps its project avatar and shows its activity ring at the end of the row", async ({
@@ -160,9 +97,11 @@ test("Home lists projects and sessions when stored state hides every server", as
   await seed(page, { storage: { "opencode.global.dat:server": { hidden: { [fixture.serverKey]: true } } } })
   await page.goto("/")
 
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await expect(
     page.locator('[data-component="home-project-row"]').filter({ hasText: fixture.project.name }),
   ).toBeVisible()
+  await page.keyboard.press("Escape")
   await expect(row(page, fixture.expected.targetTitle)).toBeVisible()
 })
 
@@ -170,7 +109,9 @@ test.describe("Home on touch screens", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
 
   test("the session menu stays usable after releasing a stationary long press", async ({ page }) => {
-    await openHome(page)
+    await mockStressTimeline(page)
+    await seed(page, { usedProjects: { local: [fixture.project.id] } })
+    await page.goto("/sessions")
     const target = row(page, fixture.expected.targetTitle)
     await target.tap({ trial: true })
     const { x, y, width, height } = (await target.boundingBox())!
@@ -234,8 +175,8 @@ test("the session context menu renames, exports, and deletes a Home session", as
   const renamedRow = row(page, "Renamed from Home")
   await renamedRow.click()
   await expect(page).toHaveURL(new RegExp(`/session/${fixture.targetID}$`))
-  await expect(page.locator('[data-slot="titlebar-tabs"] a').filter({ hasText: "Renamed from Home" })).toBeVisible()
-  await page.getByRole("button", { name: "Home", exact: true }).click()
+  await expect(page.locator("[data-session-title]").getByRole("heading")).toHaveText("Renamed from Home")
+  await page.locator('[data-action="vertical-tabs-home"]').click()
   await expect(page).toHaveURL("/")
 
   await renamedRow.click({ button: "right" })
@@ -272,14 +213,21 @@ test("Open in background and a middle click add a Home session's tab without lea
   const open = { id: "ses_home_open", title: "Opened from the menu" }
   await mockWorkspace(page, { name: "HomeOpen", sessions: [background, middle, open], seed: { tabs: [] } })
   await page.goto("/")
-  const tabs = page.locator('[data-slot="titlebar-tabs"] a')
+  const list = page.locator('[data-component="navigation-list"]')
+  // The bar beside the project avatar marks a session opened in this window.
+  const openMark = (title: string) => row(page, title).locator('div.relative.shrink-0 > span[aria-hidden="true"]')
 
+  await expect(openMark(background.title)).toHaveCount(0)
   await row(page, background.title).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Open in background", exact: true }).click()
-  await expect(tabs.filter({ hasText: background.title })).toBeVisible()
+  await expect(openMark(background.title)).toBeVisible()
+  await expect(list.getByText(background.title, { exact: true })).toBeVisible()
+  await expect(page).toHaveURL("/")
 
+  await expect(openMark(middle.title)).toHaveCount(0)
   await row(page, middle.title).click({ button: "middle" })
-  await expect(tabs.filter({ hasText: middle.title })).toBeVisible()
+  await expect(openMark(middle.title)).toBeVisible()
+  await expect(list.getByText(middle.title, { exact: true })).toBeVisible()
   await expect(page).toHaveURL("/")
 
   await row(page, open.title).click({ button: "right" })
@@ -315,64 +263,55 @@ test("a failed session list says so and loads again on Try again, instead of sho
   await expect(alert).toHaveCount(0)
 })
 
-test("tabbing out of session search closes its results, and tabbing back reopens them", async ({ page }) => {
+test("tabbing out of inline session search keeps the filtered list", async ({ page }) => {
   const earlier = { id: "ses_home_search_tab", title: "Finished earlier" }
   await mockWorkspace(page, { name: "HomeSearch", sessions: [earlier] })
   await page.goto("/")
   const search = page.getByRole("textbox", { name: /Search sessions/ })
-  const panel = page.locator('[data-component="home-session-search-panel"]')
   await expect(row(page, earlier.title)).toBeVisible()
 
   await search.click()
   await page.keyboard.type("Finished")
-  await expect(panel.getByRole("option")).toHaveCount(1)
-  await expect(panel.getByRole("option")).toContainText(earlier.title)
+  await expect(row(page, earlier.title)).toBeVisible()
+  await expect(page.locator('[data-component="home-session-row"]')).toHaveCount(1)
 
   // The clear button is part of the search; the next stop is outside it.
   await page.keyboard.press("Tab")
   await expect(search).not.toBeFocused()
-  await expect(panel).toBeVisible()
+  await expect(row(page, earlier.title)).toBeVisible()
   await page.keyboard.press("Tab")
-  await expect(panel).toHaveCount(0)
+  await expect(row(page, earlier.title)).toBeVisible()
   await expect(search).toHaveValue("Finished")
 
   await page.keyboard.press("Shift+Tab")
   await page.keyboard.press("Shift+Tab")
   await expect(search).toBeFocused()
-  await expect(panel.getByRole("option")).toContainText(earlier.title)
-
-  // The results are active descendants, not independent Tab stops before the search input.
-  await search.press("Shift+Tab")
-  await expect(panel).toHaveCount(0)
+  await expect(row(page, earlier.title)).toBeVisible()
 
   const modifier = await page.evaluate(() => (/Mac/i.test(navigator.platform) ? "Meta" : "Control"))
 
   await page.keyboard.press(`${modifier}+f`)
   await expect(search).toBeFocused()
-  await expect(panel.getByRole("option")).toContainText(earlier.title)
+  await expect(row(page, earlier.title)).toBeVisible()
 })
 
-test("picking a project from the picker in session search clears the search", async ({ page }) => {
+test("picking a project keeps the inline search and applies it to that project", async ({ page }) => {
   const earlier = { id: "ses_home_search_scope", title: "Finished earlier" }
   const workspace = await mockWorkspace(page, { name: "HomeScope", sessions: [earlier] })
   await seed(page, { usedProjects: { local: [workspace.projectID] } })
-  // Between md and lg the project picker sits inside the search field instead of a projects column.
-  await page.setViewportSize({ width: 900, height: 720 })
   await page.goto("/")
   const search = page.getByRole("textbox", { name: /Search sessions/ })
-  const panel = page.locator('[data-component="home-session-search-panel"]')
   await expect(row(page, earlier.title)).toBeVisible()
 
   await search.fill("Finished")
-  await expect(panel.getByRole("option")).toContainText(earlier.title)
+  await expect(row(page, earlier.title)).toBeVisible()
   await page.getByRole("button", { name: "Projects", exact: true }).click()
   await page
     .getByRole("dialog", { name: "Projects", exact: true })
     .getByRole("button", { name: /HomeScope/ })
     .click()
 
-  // The results panel closes with the picker, so a query left in the field would no longer filter anything.
-  await expect(search).toHaveValue("")
+  await expect(search).toHaveValue("Finished")
   await expect(search).toHaveAttribute("placeholder", "Search sessions in HomeScope")
   await expect(row(page, earlier.title)).toBeVisible()
 })
@@ -403,7 +342,7 @@ test("Escape cancels an inline rename whose save does not answer", async ({ page
   save.release()
 })
 
-test("the Home shortcut focuses session search, and the Home button leaves focus alone", async ({ page }) => {
+test("the All sessions shortcut and button focus inline search", async ({ page }) => {
   await mockStressTimeline(page)
   await seed(page, {
     tabs: [fixture.sourceID],
@@ -417,15 +356,15 @@ test("the Home shortcut focuses session search, and the Home button leaves focus
   const search = page.getByRole("textbox", { name: /Search sessions/ })
   await expect(search).toBeFocused()
   await page.keyboard.type("jump")
-  await expect(page.getByRole("option")).toHaveCount(1)
-  await expect(page.getByRole("option")).toContainText(fixture.expected.targetTitle)
+  await expect(page.locator('[data-component="home-session-row"]')).toHaveCount(1)
+  await expect(row(page, fixture.expected.targetTitle)).toBeVisible()
 
   await page.keyboard.press("ControlOrMeta+b")
   await expectPath(page, sessionHref(fixture.sourceID))
 
-  await page.getByRole("button", { name: "Home", exact: true }).click()
-  await expect(search).toHaveValue("")
-  await expect(search).not.toBeFocused()
+  await page.locator('[data-action="vertical-tabs-home"]').click()
+  await expect(search).toHaveValue("jump")
+  await expect(search).toBeFocused()
 })
 
 const entry = (name: string, active: number, id = `proj_${name}`) =>
@@ -460,6 +399,7 @@ test("Home lists the used server projects by recent activity, hides them, and li
   const view = await homeProjects(page, listed)
   await seed(page, { usedProjects: { local: ["proj_recent_before_git", "proj_older", "proj_oldest"] } })
   await page.goto("/")
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await expect(view.rows).toHaveText(["recent", "older", "oldest"])
 
   // Activity moves a project up and an archived project leaves; a project this client never used stays out.
@@ -498,7 +438,8 @@ test("Home lists the used server projects by recent activity, hides them, and li
   await expect(options.locator(".command-palette-title")).toHaveText(["fresh", "unused", "recent"])
   await options.filter({ hasText: "C:/OpenCode/recent" }).click()
   await expect(newSessionLocation(page)).toContainText("recent")
-  await page.getByRole("button", { name: "Home", exact: true }).click()
+  await page.locator('[data-action="vertical-tabs-home"]').click()
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await expect(view.rows).toHaveText(["oldest", "recent"])
 })
 
@@ -520,6 +461,7 @@ test("Home migrates the directories an older build listed to the server's curren
     },
   })
   await page.goto("/")
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await expect(view.rows).toHaveText(["api", "web"])
   await expect
     .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("opencode.global.dat:server") ?? "{}")))
@@ -537,6 +479,7 @@ test("selecting a Home project lists its worktrees once, however often the proje
     if (request.method() === "GET" && url.pathname === "/api/worktree") lists.push(url.searchParams.get("projectID")!)
   })
   await page.goto("/")
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await expect(view.rows).toHaveText(["alpha", "beta"])
   const alpha = page.locator('[data-component="home-project-row"]').filter({ hasText: "alpha" })
 
@@ -545,7 +488,7 @@ test("selecting a Home project lists its worktrees once, however often the proje
   )
 
   await alpha.click()
-  await expect(alpha).toHaveAttribute("data-selected", "")
+  await expect(page.getByRole("button", { name: "Projects", exact: true })).toContainText("alpha")
   await refreshed
 
   // Each update replaces the selected project's object in the store.
@@ -557,6 +500,7 @@ test("selecting a Home project lists its worktrees once, however often the proje
   }
 
   await view.server.push([renamed])
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await expect(view.rows).toHaveText(["alpha renamed", "beta"])
 
   const beta = page.waitForRequest((request) => new URL(request.url()).searchParams.get("projectID") === "proj_beta")
@@ -593,6 +537,7 @@ test("Home restores a remote project selection", async ({ page }) => {
   })
   await page.goto("/")
   await expect(row(page, remote.title)).toBeVisible()
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await expect(
     page.locator('[data-component="home-project-row"]').filter({ hasText: "remote-project" }),
   ).toHaveAttribute("data-selected", "")
@@ -623,6 +568,7 @@ test("Home and the directory picker load without newer browser APIs", async ({ p
   const target = row(page, fixture.expected.targetTitle)
   await expect(target).toBeVisible()
 
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await page.getByRole("button", { name: "Add project", exact: true }).click()
   const dialog = page.getByRole("dialog")
   await expect(dialog.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
@@ -647,6 +593,7 @@ test("adding a project to a signed-out server re-pairs it, then continues at the
     pairing: { code: "one-time-code", token: "session-token" },
   })
   await openHome(page, { fileList: () => [] })
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   const remote = page.locator("[data-home-row]").filter({ hasText: "Remote" })
   await expect(page.getByRole("button", { name: "Authenticate", exact: true })).toBeVisible()
 
@@ -682,6 +629,7 @@ test("a server whose saved password changes works with the new password", async 
     },
   })
   await openHome(page, { fileList: () => [] })
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   const remote = page.locator("[data-home-row]").filter({ hasText: "Remote" })
   const picker = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Select folder" }) })
 
@@ -691,6 +639,7 @@ test("a server whose saved password changes works with the new password", async 
   await picker.getByRole("button", { name: "Cancel", exact: true }).click()
   await expect(picker).toHaveCount(0)
 
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await remote.getByRole("button", { name: "More options", exact: true }).click()
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
   const editor = page.getByRole("dialog", { name: "Edit server" })
@@ -701,6 +650,7 @@ test("a server whose saved password changes works with the new password", async 
   await expect(editor).toHaveCount(0)
 
   // The picker reads the folder through the server's controller, which must use the saved password now.
+  await page.getByRole("button", { name: "Projects", exact: true }).click()
   await remote.getByRole("button", { name: "Add project", exact: true }).click()
   await expect(picker.getByRole("button", { name: "Select folder", exact: true })).toBeEnabled()
   await expect(picker.getByText("Unable to read this folder")).toHaveCount(0)
@@ -774,8 +724,10 @@ for (const state of [
     await trigger.click()
     await projectItem.click()
     await expect(page).toHaveURL(new URL("/", page.url()).href)
+    await page.getByRole("button", { name: "Projects", exact: true }).click()
     const project = page.locator('[data-component="home-project-row"]').filter({ hasText: name })
     await expect(project).toHaveAttribute("data-selected", "")
+    await page.keyboard.press("Escape")
     await expect(
       page.locator(`[data-component="home-session-row-container"][data-session-id="${fixture.targetID}"]`),
     ).toBeVisible()

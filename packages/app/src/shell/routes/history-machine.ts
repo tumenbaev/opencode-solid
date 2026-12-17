@@ -10,7 +10,8 @@ export function screenKey(url: string) {
   const path = url.split(/[?#]/, 1)[0]!
 
   if (path === "/new-session") return url.split("#", 1)[0]!
-  if (path === "/" || path === "/settings" || path === "/automations" || isSessionPath(path)) return path
+  if (path === "/" || path === "/sessions" || path === "/settings" || path === "/automations" || isSessionPath(path))
+    return path
 }
 
 export function parentsOf(state: unknown) {

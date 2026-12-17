@@ -1,4 +1,4 @@
-import { For, Show, createUniqueId } from "solid-js"
+import { For, Show } from "solid-js"
 import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Menu } from "@opencode/ui/menu"
@@ -6,7 +6,6 @@ import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { TextInput } from "@opencode/ui/text-input"
 import { useLanguage } from "@/runtime/i18n/language"
-import { ModeCheck, ModeSketch } from "@/settings/general/interface-mode"
 import { SettingsList } from "@/settings/list"
 import { useSettings } from "@/settings/model"
 import { SettingsRow } from "@/settings/row"
@@ -14,31 +13,22 @@ import "@/settings/settings.css"
 import {
   AUTO_ARCHIVES,
   DEFAULT_CUSTOM_LAYOUT,
-  effectiveGroupBy,
-  groupBysFor,
-  NAVIGATION_MODES,
+  GROUP_BYS,
   ROW_ACTIONS,
   ROW_DETAILS,
   SHOW_DAYS,
   SHOW_WINDOWS,
-  TAB_POSITIONS,
 } from "./model"
 import { NavigationLayoutDialog } from "./layout-editor"
-import { useNavigationServerCount } from "./source"
 import { toggleRowAction } from "./row-actions"
 
-/**
- * Settings → Preferences → Navigation: Layout, then Tab position (Tabs) or list settings (Sessions).
- * Tabs have no Group by: tab groups are made from a tab's menu.
- */
+/** Settings → Preferences → Navigation. */
 export function NavigationSettingsSection() {
   const language = useLanguage()
 
   const settings = useSettings()
 
   const navigation = () => settings.navigation.get()
-
-  const servers = useNavigationServerCount()
 
   const dialog = useDialog()
 
@@ -56,114 +46,55 @@ export function NavigationSettingsSection() {
       <h3 class="settings-section-title">{language.t("navigation.page.title")}</h3>
       <Show when={settings.ready()}>
         <SettingsList>
-          <NavigationModeRow />
-          <Show when={navigation().mode === "tabs"}>
-            <SettingsRow
-              title={language.t("navigation.setting.tabPosition.title")}
-              description={language.t("navigation.setting.tabPosition.description")}
-            >
+          <SettingsRow
+            title={language.t("navigation.setting.groupBy.title")}
+            description={language.t("navigation.setting.groupBy.description")}
+          >
+            <Select
+              data-action="settings-navigation-group-by"
+              options={GROUP_BYS.filter((value) => value !== "none")}
+              current={navigation().groupBy}
+              label={(value) => language.t(`navigation.setting.groupBy.${value}`)}
+              onSelect={(value) => value && settings.navigation.set({ groupBy: value })}
+              placement="bottom-end"
+              gutter={6}
+            />
+          </SettingsRow>
+          <SettingsRow
+            title={language.t("navigation.setting.rowDetails.title")}
+            description={language.t("navigation.setting.rowDetails.description")}
+          >
+            <div class="flex items-center gap-1">
+              <Show when={navigation().rowDetails === "custom"}>
+                <Button
+                  type="button"
+                  size="small"
+                  variant="ghost"
+                  data-action="settings-navigation-edit-layout"
+                  onClick={editLayout}
+                >
+                  {language.t("navigation.setting.rowDetails.edit")}
+                </Button>
+              </Show>
               <Select
-                data-action="settings-navigation-tab-position"
-                options={[...TAB_POSITIONS]}
-                current={navigation().tabPosition}
-                label={(value) => language.t(`navigation.setting.tabPosition.${value}`)}
-                onSelect={(value) => value && settings.navigation.set({ tabPosition: value })}
-                placement="bottom-end"
-                gutter={6}
-              />
-            </SettingsRow>
-          </Show>
-          <Show when={navigation().mode === "sessions"}>
-            <SettingsRow
-              title={language.t("navigation.setting.groupBy.title")}
-              description={language.t("navigation.setting.groupBy.description")}
-            >
-              <Select
-                data-action="settings-navigation-group-by"
-                options={groupBysFor(servers())}
-                current={effectiveGroupBy(navigation().groupBy, servers())}
-                label={(value) => language.t(`navigation.setting.groupBy.${value}`)}
-                onSelect={(value) => value && settings.navigation.set({ groupBy: value })}
-                placement="bottom-end"
-                gutter={6}
-              />
-            </SettingsRow>
-            <SettingsRow
-              title={language.t("navigation.setting.rowDetails.title")}
-              description={language.t("navigation.setting.rowDetails.description")}
-            >
-              <div class="flex items-center gap-1">
-                <Show when={navigation().rowDetails === "custom"}>
-                  <Button
-                    type="button"
-                    size="small"
-                    variant="ghost"
-                    data-action="settings-navigation-edit-layout"
-                    onClick={editLayout}
-                  >
-                    {language.t("navigation.setting.rowDetails.edit")}
-                  </Button>
-                </Show>
-                <Select
-                  data-action="settings-navigation-row-details"
-                  options={[...ROW_DETAILS]}
-                  current={navigation().rowDetails}
-                  label={(value) => language.t(`navigation.setting.rowDetails.${value}`)}
-                  onSelect={(value) => {
-                    if (value === "custom") return editLayout()
+                data-action="settings-navigation-row-details"
+                options={[...ROW_DETAILS]}
+                current={navigation().rowDetails}
+                label={(value) => language.t(`navigation.setting.rowDetails.${value}`)}
+                onSelect={(value) => {
+                  if (value === "custom") return editLayout()
 
-                    if (value) settings.navigation.set({ rowDetails: value })
-                  }}
-                  placement="bottom-end"
-                  gutter={6}
-                />
-              </div>
-            </SettingsRow>
-            <SessionListRows />
-          </Show>
+                  if (value) settings.navigation.set({ rowDetails: value })
+                }}
+                placement="bottom-end"
+                gutter={6}
+              />
+            </div>
+          </SettingsRow>
+          <SessionListRows />
         </SettingsList>
       </Show>
     </section>
-  )
-}
-
-function NavigationModeRow() {
-  const language = useLanguage()
-
-  const settings = useSettings()
-
-  const id = createUniqueId()
-
-  const mode = () => settings.navigation.get().mode
-
-  return (
-    <SettingsRow
-      title={language.t("navigation.setting.mode.title")}
-      description={<span class="[text-wrap:balance]">{language.t("navigation.setting.mode.description")}</span>}
-      align="start"
-    >
-      <fieldset data-component="navigation-mode" data-action="settings-navigation-mode">
-        <legend class="sr-only">{language.t("navigation.setting.mode.title")}</legend>
-        <For each={NAVIGATION_MODES}>
-          {(option) => (
-            <label data-slot="navigation-mode-option" data-checked={mode() === option ? "" : undefined}>
-              <input
-                type="radio"
-                name={id}
-                value={option}
-                checked={mode() === option}
-                onChange={() => settings.navigation.set({ mode: option })}
-              />
-              <ModeSketch mode={option === "sessions" ? "list" : settings.navigation.get().tabPosition} />
-              <span data-slot="navigation-mode-name">{language.t(`navigation.setting.mode.${option}`)}</span>
-              <Show when={mode() === option}>
-                <ModeCheck />
-              </Show>
-            </label>
-          )}
-        </For>
-      </fieldset>
-    </SettingsRow>
   )
 }
 

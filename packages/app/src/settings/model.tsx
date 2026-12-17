@@ -29,8 +29,6 @@ export const MODEL_PRESET_STYLES = ["off", "group"] as const
 
 export type ModelPresetStyle = (typeof MODEL_PRESET_STYLES)[number]
 
-export type { TabLayout } from "./navigation-preferences"
-
 export type ReduceMotion = Settings["appearance"]["reduceMotion"]
 
 export type NotificationSettings = Settings["notifications"]
@@ -361,7 +359,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
     const platform = usePlatform()
     const settings = persisted({ key: "settings.v3", sync: true }, settingsPersistence, defaultSettings, platform)
     const [store, setStore] = settings
-    const { ready, tabLayout, homeSearch, ...navigation } = createNavigationSettings(settings, platform)
+    const { ready, ...navigation } = createNavigationSettings(settings, platform)
 
     const showCustomAgents = withFallback(
       () => store.general?.showCustomAgents,
@@ -512,8 +510,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setTerminalFont(value: string) {
           setStore("appearance", "terminal", value.trim() ? value : "")
         },
-        tabLayout,
-        homeSearch,
         sidebarOpen: withFallback(() => store.appearance?.sidebarOpen, true),
         setSidebarOpen(value: boolean) {
           setStore("appearance", "sidebarOpen", value)
