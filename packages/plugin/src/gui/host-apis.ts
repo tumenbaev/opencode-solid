@@ -11,7 +11,7 @@ import type { IconName, Link, SessionPanelMenuItem } from "./registries.js"
  * each time, as a restarted or re-authenticated server gets a new controller under the same id.
  */
 export interface ServerRef {
-  /** Host key: "sidecar", an http URL, or `${plugin}:${id}` for servers a plugin contributes. */
+  /** Host key, such as an HTTP URL or `${plugin}:${id}` for servers a plugin contributes. */
   readonly id: string
   /** Display name; the id when the server has none. */
   readonly name: string
@@ -25,7 +25,7 @@ export interface ServerRef {
   readonly data: Data
   /** The app's own local server, or a loopback http connection to its port. */
   readonly local: boolean
-  /** The app's own server, the desktop sidecar. */
+  /** The server built into the host, if any. */
   readonly builtin: boolean
   /** The server's version works with this app; false after a health check found it incompatible. */
   readonly compatible: boolean
@@ -1066,10 +1066,7 @@ export interface StoreOptions<S extends Schema.ConstraintCodec<object, unknown>>
   readonly from?: StoreFrom | readonly StoreFrom[]
 }
 
-/**
- * Window storage, in the plugin's namespace (`plugin.<id>.<key>`). Synced across windows. On desktop it loads
- * over IPC, so a value is undefined until it loads; on the web it is synchronous.
- */
+/** Browser storage in the plugin's namespace (`plugin.<id>.<key>`). */
 export interface Storage {
   /**
    * Opens a durable, schema-decoded store. For keys only known at runtime, such as one per server and directory;
@@ -1114,7 +1111,7 @@ export interface Storage {
   ): void
 }
 
-/** System services that work on every platform. */
+/** System services available to the browser. */
 export interface System {
   /**
    * Copies text to the clipboard.
@@ -1123,10 +1120,10 @@ export interface System {
    */
   copy(text: string): Promise<void>
   /**
-   * Saves a file: a save dialog on desktop, a download on the web.
+   * Downloads a file.
    *
    * @param file - The suggested name and the content.
-   * @returns False when the user cancelled the desktop dialog; always true on the web.
+   * @returns True once the download has been requested.
    */
   save(file: {
     /** The suggested file name. */
@@ -1143,7 +1140,7 @@ export interface System {
   openExternal(url: string): void
 }
 
-/** Desktop-only abilities; `ctx.desktop` is undefined on the web. */
+/** Optional desktop capabilities; the browser host does not provide `ctx.desktop`. */
 export interface Desktop {
   /** The operating system. */
   readonly os: OS
@@ -1267,8 +1264,8 @@ export interface Servers {
   /** Ids of the servers the app lists (`ServerRef.id`). Reactive. */
   list(): readonly string[]
   /**
-   * A listed server's ref, already authenticated for this window: the desktop's own server included, whose credentials
-   * stay in the main process. The same ref for the same id; read its `client` each time you call it. Reactive.
+   * A listed server's ref, already authenticated for this window. The same ref for the same id; read its `client`
+   * each time you call it. Reactive.
    *
    * @param id - The server's id, as `list()` returns it.
    * @returns Undefined while the app does not list the server, before the app interface mounts, and while a server
@@ -1674,47 +1671,6 @@ export interface Tabs {
    * @param key - The tab's `ShellTab.key`.
    */
   close(key: string): void
-}
-
-/** Props of `Embeds.View`. */
-export interface EmbedProps {
-  /** An embed the plugin's main entry created with `Embeds.create`. Undefined renders the box alone. */
-  readonly id: string | undefined
-  /** The embed should be on screen. The host also hides it while the window is hidden or a dialog is open. */
-  readonly visible: boolean
-  /** Paints a still of the embed in place of the live view, so DOM content can float above it. */
-  readonly frozen?: boolean
-  /**
-   * What the embed shows, such as its URL. While a panel moves, the host paints a still of the embed in its place; a
-   * still taken while this had another value is dropped rather than shown.
-   */
-  readonly page?: string
-  /** Radius of the bottom corners in CSS pixels. */
-  readonly radius?: number
-  /** CSS color the rounded corners show; defaults to the app backdrop behind the panel. */
-  readonly background?: string
-  /** Classes of the box. */
-  readonly class?: string
-  /** Rendered inside the box, under the embed. */
-  readonly children?: JSX.Element
-}
-
-/** Web pages (Electron WebContentsViews) the plugin's main entry placed in the window layout. */
-export interface Embeds {
-  /**
-   * The box a main-process embed fills. The host measures it (webview zoom included), pushes
-   * coalesced layouts, masks the rounded corners, hides the embed while it is invisible or unmounted,
-   * and paints a still of it while floating content covers it. Children render inside the box.
-   *
-   * @param props - The embed and how to show it.
-   */
-  View(props: EmbedProps): JSX.Element
-  /**
-   * A JPEG still of a shown embed; undefined while it is hidden, and always on the web.
-   *
-   * @param id - The embed's id.
-   */
-  capture(id: string): Promise<Uint8Array | undefined>
 }
 
 /** Props of `Ui.Icon`. */

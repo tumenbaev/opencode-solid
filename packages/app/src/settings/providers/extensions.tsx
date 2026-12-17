@@ -20,7 +20,6 @@ import { TruncatedText } from "@opencode/ui/truncated-text"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useData } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
-import { ServerConnection } from "@/runtime/server/registry"
 import { formatServerError } from "@/runtime/server/errors"
 import { showToast } from "@/shell/notifications/toast"
 import { useMcpController } from "@/providers/connect/mcp"
@@ -177,9 +176,6 @@ export const SettingsExtensions: Component<{
     view: (source: Parameters<typeof pluginUpdateView>[1]) => pluginUpdateView(updateState(), source),
     update: (target: string) => dispatchUpdate({ type: "update.requested", target }),
   }
-
-  // The desktop window runs the GUIs of its own server's plugins, so only that server's rows control them.
-  const own = () => !!platform.plugins && ServerConnection.builtin(serverSdk.server)
 
   createEffect(() => {
     if (serverSdk.connection.status() !== "connected") return
@@ -361,11 +357,10 @@ export const SettingsExtensions: Component<{
                   </Show>
                 </div>
               </div>
-              {/* The desktop's own server also lists the plugins main runs, so its rows stay while the list loads. */}
-              <Show when={own() || pluginList()}>
-                <ExtensionPlugins plugins={pluginList() ?? []} own={own()} updates={pluginUpdates} />
+              <Show when={pluginList()}>
+                {(list) => <ExtensionPlugins plugins={list()} updates={pluginUpdates} />}
               </Show>
-              <Show when={plugins.view().status === "loading" && !own()}>
+              <Show when={plugins.view().status === "loading"}>
                 <p class="project-settings-extension-empty-description">{language.t("common.loading")}</p>
               </Show>
               <Show when={plugins.view().status === "error"}>

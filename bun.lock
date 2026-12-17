@@ -177,6 +177,7 @@
       "name": "@opencode/lab",
       "devDependencies": {
         "@opencode/client": "workspace:*",
+        "@opencode/plugin": "workspace:*",
         "@opencode/session-ui": "workspace:*",
         "@opencode/ui": "workspace:*",
         "@playwright/test": "catalog:",

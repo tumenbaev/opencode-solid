@@ -6,7 +6,7 @@ Authoring interfaces and runtime loader support for OpenCode V2 plugins:
 - `@opencode/plugin/effect` — [Effect plugin API](./src/effect/README.md)
 - `@opencode/plugin/rpc` — portable RPC contract definitions
 - `@opencode/plugin/tui` - terminal UI plugin API
-- `@opencode/plugin/gui/browser` - desktop pane contract, including experimental scoped tab handles
+- `@opencode/plugin/gui` — [built-in browser feature API](../gui-plugins/README.md)
 
 ## Packaging And Runtime `effect`
 

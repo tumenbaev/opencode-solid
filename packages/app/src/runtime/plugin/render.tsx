@@ -34,11 +34,7 @@ import {
   type CodeBlockProps,
   type MountedSession,
 } from "@opencode/plugin/gui"
-import { BuiltinAppLink, BuiltinSlot, type BuiltinSlotMap } from "@opencode/plugin/gui/builtin"
-import { usePlatform } from "@/runtime/platform/platform"
-import { useLanguage } from "@/runtime/i18n/language"
-import { showToast } from "@/shell/notifications/toast"
-import { appLinkRoute, createAppLinks } from "./app-links"
+import { BuiltinSlot, type BuiltinSlotMap } from "@opencode/plugin/gui/builtin"
 import { PluginContext } from "@opencode/plugin/gui/host"
 import { usePluginHost, type Item } from "./host"
 import { createLinkCheck } from "./link-check"
@@ -114,16 +110,15 @@ export function PluginStyles() {
 
 /**
  * Lists each contributed theme in the theme picker, keyed by plugin, while it is contributed. Once every plugin the
- * window runs has settled (`loaded`: the plugin list has arrived), a selected theme no plugin contributed is not
+ * window runs has settled, a selected theme no plugin contributed is not
  * coming, and the theme provider shows the default theme.
  */
-export function PluginThemes(props: { loaded: () => boolean }) {
+export function PluginThemes() {
   const host = usePluginHost()
   const theme = useTheme()
 
   const settled = createMemo(
     () =>
-      props.loaded() &&
       host.ready() &&
       host.definitions().every((definition) => {
         if (!definition.windowEntry) return true
@@ -160,7 +155,6 @@ export function PluginThemes(props: { loaded: () => boolean }) {
 export function PluginLinks(props: ParentProps<{ session: MountedSession; active?: boolean }>) {
   const host = usePluginHost()
   const markdown = useMarkdown()
-  const desktop = usePlatform().platform === "desktop"
 
   // Checks untracked: markdown calls this inside its render effect, which must not follow the routed session.
   const localFileExists = createLinkCheck(
@@ -170,7 +164,7 @@ export function PluginLinks(props: ParentProps<{ session: MountedSession; active
 
   const Links = (inner: ParentProps<{ codeBlocks: MarkdownCodeBlocks | false }>) => (
     <MarkdownProvider
-      appLinks={desktop}
+      appLinks={false}
       readImage={markdown?.readImage}
       openLocalFile={(href) => void host.links.open({ href, session: props.session })}
       localFileExists={localFileExists}
@@ -202,21 +196,6 @@ export function PluginLinks(props: ParentProps<{ session: MountedSession; active
  */
 export function createWebLinks(session: () => MountedSession) {
   const host = usePluginHost()
-  const language = useLanguage()
-  const platform = usePlatform()
-
-  if (platform.platform === "desktop") createAppLinks((href) => {
-    const handler = host.items(BuiltinAppLink)[0]
-    const route = appLinkRoute(href, !!handler)
-
-    if (route === "mail") return platform.openExternal(href)
-
-    if (route === "review") return handler?.value.review(href)
-    void navigator.clipboard.writeText(href).then(
-      () => showToast({ title: language.t("common.copied") }),
-      () => showToast({ title: language.t("common.requestFailed") }),
-    )
-  })
 
   makeEventListener(document, "click", (event) => {
     const link = webClick(event, session().server.url)

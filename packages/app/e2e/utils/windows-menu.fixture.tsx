@@ -1,7 +1,6 @@
 import { MemoryRouter, createMemoryHistory } from "@solidjs/router"
 import { createStore } from "solid-js/store"
 import { render } from "solid-js/web"
-import type { Bridge } from "@opencode/plugin/gui/host"
 import { AppBaseProviders, AppInterface } from "../../src/app"
 import { PlatformProvider, type Platform } from "../../src/runtime/platform/platform"
 
@@ -35,25 +34,6 @@ export function mount(input: {
       throw new Error("Unexpected fixture action")
     }
 
-    // No main-process plugins run in this fixture.
-    const bridge: Bridge = {
-      packaged: false,
-      call: unused,
-      subscribe: async () => ({ available: false }),
-      on: () => () => undefined,
-      embed: () => undefined,
-      capture: async () => undefined,
-      runMenubarItem: () => undefined,
-      configure: () => undefined,
-      pluginGuis: async () => ({ plugins: [], reserved: [] }),
-      manager: {
-        list: async () => [],
-        enable: async () => undefined,
-        disable: async () => undefined,
-        reload: async () => undefined,
-      },
-    }
-
     const platform: Platform = {
       platform: "desktop",
       os: input.os ?? "windows",
@@ -62,7 +42,6 @@ export function mount(input: {
       openDirectoryPickerDialog: async () => null,
       notify: async () => undefined,
       restart: unused,
-      plugins: bridge,
       runDesktopMenuAction: (action) => setStore("actions", (actions) => [...actions, action]),
       setTrafficLightsPosition: async (position) => void setStore("trafficLights", { x: position.x, y: position.y }),
     }

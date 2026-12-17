@@ -1,5 +1,4 @@
 import type { Component, Owner } from "solid-js"
-import type { PluginInfo } from "@opencode/client/promise"
 import type {
   CodeBlockProps,
   Context,
@@ -12,7 +11,6 @@ import type {
   SetupContext,
 } from "@opencode/plugin/gui"
 import type { BuiltinContext, BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
-import type { Bridge, BridgeMessage, EnableState, Installed } from "@opencode/plugin/gui/host"
 import type { JSHandle } from "@playwright/test"
 import type { mountCodeBlocks, mountThemes } from "./plugin-host.fixture"
 import { expect, sourceURL, test } from "../../lab/playwright/test"
@@ -1051,15 +1049,16 @@ test("a throwing effect or state reader fails only its own plugin; later plugins
     const thrown = { count: 0 }
 
     const host = mountPlugins({
-      // Creating the broken plugin's instance throws.
-      plugin: (id: string) => {
-        if (id === "broken") throw new Error("instance broke")
-
-        return undefined
-      },
       definitions: [
         { id: "acme", windowEntry: async () => ({ default: () => {} }) },
-        { id: "broken", windowEntry: async () => ({ default: () => {} }) },
+        {
+          id: "broken",
+          windowEntry: async () => ({
+            default: () => {
+              throw new Error("instance broke")
+            },
+          }),
+        },
         {
           id: "later",
           windowEntry: async () => {
@@ -1179,102 +1178,36 @@ test(
   },
 )
 
-test(
-  "a plugin's own main client waits for main, follows its state, and rejects once main cannot answer",
-  async ({ page }) => {
-    const result = await page.evaluate(async (fixture) => {
-      const { mountPlugins, until, Ipc, Schema, createSignal } = await import(fixture)
-      const Awake = Ipc.define({ id: "acme.awake", methods: { get: { output: Schema.Boolean } } })
-      const Other = Ipc.define({ id: "other.ipc", methods: {} })
-      const [available, setAvailable] = createSignal(false)
-      const [awake, setAwake] = createSignal(false)
-      const [failed, setFailed] = createSignal(false)
-      const kept: Kept = {}
-
-      const client = {
-        get: async () => awake(),
-        state: () => ({ awake: awake() }),
-        on: () => () => {},
-      }
-
-      const host = mountPlugins({
-        ipc: (token: { readonly id: string }) => (token.id === Awake.id && available() ? client : undefined),
-        ipcFailed: (token: { readonly id: string }) => token.id === Awake.id && failed(),
-        definitions: [{ id: "acme", windowEntry: async () => ({ default: (ctx: Context) => void (kept.ctx = ctx) }) }],
-      })
-
-      await until(() => !!kept.ctx)
-      const ctx = kept.ctx
-
-      if (!ctx) throw new Error("the plugin never set up")
-
-      const main = ctx.main(Awake)
-      // A call that waits rejects once main fails to answer the window's subscribe, instead of waiting forever.
-      const stuck = main.get()
-      setFailed(true)
-
-      const unanswered = await stuck.then(
-        () => false,
-        (cause: unknown) => String(cause).includes("unavailable: failed"),
-      )
-
-      setFailed(false)
-      const waiting = main.get()
-      const before = main.state()
-      setAwake(true)
-      setAvailable(true)
-      const answered = await waiting
-      const state = main.state()
-
-      const foreign = (() => {
-        try {
-          ctx.main(Other)
-
-          return false
-        } catch (cause) {
-          return String(cause).includes('calls only its own main entry, not Ipc "other.ipc"')
-        }
-      })()
-
-      host.disable(["acme"])
-
-      const rejected = await main.get().then(
-        () => false,
-        (cause: unknown) => String(cause).includes("unavailable"),
-      )
-
-      host.unmount()
-
-      return { unanswered, before, answered, state, foreign, rejected, same: ctx.main(Awake) === main }
-    }, fixture)
-
-    expect(result).toEqual({
-      unanswered: true,
-      before: undefined,
-      answered: true,
-      state: { awake: true },
-      foreign: true,
-      rejected: true,
-      same: true,
-    })
-  },
-)
-
-test("a scoped contract binds the consuming instance, not the plugin that happens to call a saved method", async ({ page }) => {
+test("a scoped contract binds the consuming instance, not the plugin that happens to call a saved method", async ({
+  page,
+}) => {
   const result = await page.evaluate(async (fixture) => {
     const { Contract, mountPlugins, until } = await import(fixture)
     const token: Contract<() => string> = Contract.define("provider.scoped")
     const reads = new Map<string, () => Live<() => string>>()
 
-    const host = mountPlugins({ definitions: [
-      { id: "provider", windowEntry: async () => ({ default: (ctx: BuiltinContext) =>
-        ctx.provideFor(token, (consumer) => () => consumer) }) },
-      ...["one", "two"].map(id => ({ id, windowEntry: async () => ({ default: (ctx: Context) => { reads.set(id, ctx.use(token)) } }) })),
-    ] })
+    const host = mountPlugins({
+      definitions: [
+        {
+          id: "provider",
+          windowEntry: async () => ({
+            default: (ctx: BuiltinContext) => ctx.provideFor(token, (consumer) => () => consumer),
+          }),
+        },
+        ...["one", "two"].map((id) => ({
+          id,
+          windowEntry: async () => ({
+            default: (ctx: Context) => {
+              reads.set(id, ctx.use(token))
+            },
+          }),
+        })),
+      ],
+    })
 
-    await until(() => ["one", "two"].every(id => reads.get(id)?.().status === "active"))
+    await until(() => ["one", "two"].every((id) => reads.get(id)?.().status === "active"))
 
-    const owners = ["one", "two"].map(id => {
+    const owners = ["one", "two"].map((id) => {
       const value = reads.get(id)?.()
 
       return value?.status === "active" && value.value()
@@ -1355,129 +1288,6 @@ test("a contract component reads its provider context and preserves reactive pro
   }, fixture)
 
   expect(result).toEqual({ context: "provider", mounts: 1, before: "before", after: "after" })
-})
-
-test("Extensions › Plugins merges the own server's plugins with the desktop GUIs they run", async ({ page }, info) => {
-  const calls = await page.evaluateHandle(async (fixture) => {
-    const { mountPlugins, until } = await import(fixture)
-    const calls: string[] = []
-
-    const installed: Installed[] = [
-      // A built-in that runs stays hidden; one that failed keeps a row, as nothing else reports it.
-      { id: "review", builtin: true, enabled: true },
-      { id: "terminal", builtin: true, enabled: true },
-      { id: "acme", builtin: false, enabled: true, server: true, tui: true },
-      // A package with only a GUI part has no other part to tag, and here the server list does not name it.
-      { id: "notes", builtin: false, enabled: false, server: false, tui: false },
-      // A plugin whose `os` leaves out this system keeps a row that says so, and never loads.
-      { id: "windows-only", builtin: false, enabled: true, server: true, unsupported: true },
-      // A bundle main could not read never reaches the window.
-      { id: "garbled", builtin: false, enabled: true, error: "SyntaxError: garbled bundle" },
-      { id: "flaky", builtin: false, enabled: true },
-      // A plugin whose GUI has no window entry runs only in main, so main's error is its only status.
-      { id: "main-only", builtin: false, enabled: true, error: "Error: main broke" },
-    ]
-
-    const listed = (id: string, features: PluginInfo["features"]): PluginInfo => ({
-      id,
-      source: { type: "package", target: id },
-      features,
-      state: { status: "active" },
-    })
-
-    const bridge: Bridge = {
-      packaged: false,
-      call: async () => undefined,
-      subscribe: async () => ({ available: false }),
-      on: () => () => {},
-      embed() {},
-      capture: async () => undefined,
-      runMenubarItem() {},
-      configure() {},
-      pluginGuis: async () => ({ plugins: [], reserved: [] }),
-      manager: {
-        initial: Promise.resolve(installed),
-        list: async () => installed,
-        enable: async (id) => void calls.push(`enable ${id}`),
-        disable: async (id) => void calls.push(`disable ${id}`),
-        reload: async (id) => void calls.push(`reload ${id}`),
-      },
-    }
-
-    const fails = (message: string) => async () => ({
-      default: () => {
-        throw new Error(message)
-      },
-    })
-
-    const host = mountPlugins({
-      bridge,
-      plugins: [
-        listed("acme", { gui: true, server: true, tui: true }),
-        listed("windows-only", { gui: true, server: true }),
-        listed("flaky", { gui: true }),
-        // A plugin without a GUI lists its name only.
-        listed("lint-rules", { server: true }),
-        // The server's own built-ins are not listed, as on every server.
-        { ...listed("opencode-builtin", { server: true }), source: { type: "builtin" } },
-      ],
-      definitions: [
-        { id: "review", windowEntry: async () => ({ default: () => {} }) },
-        { id: "terminal", windowEntry: fails("terminal broke") },
-        { id: "acme", windowEntry: async () => ({ default: () => {} }) },
-        { id: "notes", windowEntry: async () => ({ default: () => {} }) },
-        { id: "flaky", windowEntry: fails("flaky broke") },
-        { id: "main-only" },
-      ],
-    })
-
-    await until(() => !!host.container.textContent?.includes("cli.json") && host.status("flaky") === "failed")
-
-    return calls
-  }, fixture)
-
-  const plugins = page.getByTestId("extension-plugins")
-  await plugins.screenshot({ path: info.outputPath("extension-plugins.png") })
-  // One row per plugin id, in the server's order, then what only main reports, then failed built-ins.
-  await expect(plugins.locator(".settings-extension-name")).toHaveText([
-    "acme",
-    "windows-only",
-    "flaky",
-    "lint-rules",
-    "notes",
-    "main-only",
-    "garbled",
-    "terminal",
-  ])
-  // Only plugins from the config tag their other parts, and one note says how to turn those off.
-  await expect(plugins.getByText("Server", { exact: true })).toHaveCount(1)
-  await expect(plugins.getByText("TUI", { exact: true })).toHaveCount(1)
-  await expect(plugins.getByText(/Switches turn off only a plugin's desktop UI/)).toHaveCount(1)
-  await expect(plugins.getByText("Not available on this system.", { exact: true })).toBeVisible()
-  // An error shows its first line; the rest, such as a stack trace, is behind a toggle that a one-line error lacks.
-  await expect(plugins.getByText("SyntaxError: garbled bundle", { exact: true })).toBeVisible()
-  await expect(plugins.getByText("Error: flaky broke", { exact: true })).toBeVisible()
-  await expect(plugins.getByText("Error: terminal broke", { exact: true })).toBeVisible()
-  await expect(plugins.getByText("Error: main broke", { exact: true })).toBeVisible()
-  await expect(plugins.getByRole("button", { name: "Show details" })).toHaveCount(2)
-  const flaky = plugins.locator(".settings-extension-row").filter({ hasText: "flaky" })
-  await flaky.getByRole("button", { name: "Show details" }).press("Enter")
-  await expect(flaky.locator("pre")).toHaveText(/^Error: flaky broke\s+at /)
-  await expect(flaky.getByRole("button", { name: "Hide details" })).toHaveAttribute("aria-expanded", "true")
-  // Every plugin settled: none still says it loads.
-  await expect(plugins.getByText("Failed", { exact: true })).toHaveCount(3)
-  await expect(plugins.getByText("Loading", { exact: true })).toHaveCount(0)
-  await expect(plugins.getByText("Built-in", { exact: true })).toHaveCount(1)
-  // A built-in always runs, so it has no switch; the switches carry on and off without a status label.
-  await expect(plugins.getByRole("switch")).toHaveCount(4)
-  await expect(plugins.getByRole("switch", { name: "terminal" })).toHaveCount(0)
-  await expect(plugins.getByRole("button", { name: "Reload" })).toHaveCount(5)
-  await expect(plugins.getByText("Active", { exact: true })).toHaveCount(0)
-
-  // The fixture mounts below the page, out of the viewport, so the controls are driven from the keyboard.
-  await plugins.getByRole("switch", { name: "acme" }).press("Space")
-  await plugins.getByRole("button", { name: "Reload" }).nth(1).press("Enter")
-  expect(await calls.jsonValue()).toEqual(["disable acme", "reload flaky"])
 })
 
 const invalidSetups = ["promise", "thenable"]
@@ -1575,132 +1385,6 @@ test("declared global stores load before setup, so setup reads the stored value"
   }, fixture)
 
   expect(result).toEqual({ held: { status: "loading", seen: [] }, seen: [true] })
-})
-
-test("startup enable state does not wait for the manager, and live updates beat older replies", async ({ page }) => {
-  const result = await page.evaluate(async (fixture) => {
-    const { Contract, mountPlugins, until } = await import(fixture)
-    const Provider: Contract<number, "disabled.value"> = Contract.define("disabled.value")
-    const observed = { read: (): Live<number> => ({ status: "pending" }) }
-    const initial = Promise.withResolvers<readonly EnableState[]>()
-    const reply = Promise.withResolvers<readonly Installed[]>()
-    const listeners = new Set<(message: BridgeMessage) => void>()
-    const setups: string[] = []
-
-    const list = (disabled: readonly string[]): Installed[] =>
-      ["enabled", "disabled"].map((id) => ({ id, builtin: false, enabled: !disabled.includes(id) }))
-
-    const bridge: Bridge = {
-      packaged: false,
-      call: async () => undefined,
-      subscribe: async () => ({ available: false }),
-      on: (listener) => {
-        listeners.add(listener)
-
-        return () => void listeners.delete(listener)
-      },
-      embed() {},
-      capture: async () => undefined,
-      runMenubarItem() {},
-      configure() {},
-      pluginGuis: async () => ({ plugins: [], reserved: [] }),
-      manager: {
-        initial: initial.promise,
-        list: () => reply.promise,
-        enable: async () => {},
-        disable: async () => {},
-        reload: async () => {},
-      },
-    }
-
-    const host = mountPlugins({
-      bridge,
-      // The consumer comes first; the provider's setting arrives asynchronously from the preload.
-      definitions: [
-        {
-          id: "enabled",
-          windowEntry: async () => ({
-            default: (ctx: Context) => {
-              setups.push("enabled")
-              observed.read = ctx.use(Provider)
-            },
-          }),
-        },
-        {
-          id: "disabled",
-          windowEntry: async () => ({
-            default: (ctx: Context) => {
-              setups.push("disabled")
-              ctx.provide(Provider, 1)
-            },
-          }),
-        },
-      ],
-    })
-
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    const before = [...setups]
-    initial.resolve([{ id: "disabled", enabled: false }])
-    await until(() => host.ready())
-
-    const started = {
-      setups: [...setups],
-      status: host.status("disabled"),
-      live: observed.read(),
-    }
-
-    const unknown: { ready: boolean; setups: string[]; status?: string }[] = []
-
-    // A failed startup reply must not temporarily activate the disabled plugin while list() waits.
-    for (const failure of ["unknown", "rejected"]) {
-      const initial = failure === "unknown" ? Promise.resolve(undefined) : Promise.reject(new Error("snapshot failed"))
-      const reply = Promise.withResolvers<readonly Installed[]>()
-
-      const failed = mountPlugins({
-        bridge: { ...bridge, manager: { ...bridge.manager, initial, list: () => reply.promise } },
-        definitions: [
-          { id: "disabled", windowEntry: async () => ({ default: () => void setups.push("wrongly enabled") }) },
-        ],
-      })
-
-      await new Promise((resolve) => setTimeout(resolve, 50))
-      const blocked = { ready: failed.ready(), setups: [...setups] }
-
-      reply.resolve(list(["disabled"]))
-      await until(() => failed.ready())
-      unknown.push({ ...blocked, status: failed.status("disabled") })
-      failed.unmount()
-    }
-
-    listeners.forEach((listener) => listener({ type: "installed", list: list(["enabled"]) }))
-    await until(() => host.status("disabled") === "active" && host.status("enabled") === "disabled")
-    reply.resolve(list(["disabled"]))
-    await new Promise((resolve) => setTimeout(resolve, 50))
-
-    const updated = {
-      setups: [...setups],
-      status: [host.status("enabled"), host.status("disabled")],
-    }
-
-    host.unmount()
-
-    return { before, started, unknown, updated, listeners: listeners.size }
-  }, fixture)
-
-  expect(result).toEqual({
-    before: [],
-    started: {
-      setups: ["enabled"],
-      status: "disabled",
-      live: { status: "inactive", reason: "disabled" },
-    },
-    unknown: [
-      { ready: false, setups: ["enabled"], status: "disabled" },
-      { ready: false, setups: ["enabled"], status: "disabled" },
-    ],
-    updated: { setups: ["enabled", "disabled"], status: ["disabled", "active"] },
-    listeners: 0,
-  })
 })
 
 test(
@@ -1897,14 +1581,25 @@ test("a selected plugin theme that never returns shows the default theme once pl
     localStorage.setItem("opencode-theme-css-dark", "--background-base:#010203;")
     localStorage.setItem("opencode-theme-css-light", "--background-base:#010203;")
 
-    const host = mountThemes({ definitions: [], pending: true })
-    // The window is ready to show on the cached colors while the plugin list is still on its way.
+    const pending = Promise.withResolvers<void>()
+    const host = mountThemes({
+      definitions: [
+        {
+          id: "pending",
+          windowEntry: async () => {
+            await pending.promise
+            return { default: () => {} }
+          },
+        },
+      ],
+    })
+    // The cached colors stay while a built-in that could supply the theme loads.
     await until(() => host.applied() > 0)
     const waiting = host.selected()
     // The frame's own provider already shows the default theme; mark the root to see this provider apply it.
     root.dataset.theme = "frame"
 
-    host.load()
+    pending.resolve()
     await until(() => root.dataset.theme === "oc-2")
 
     const settled = {

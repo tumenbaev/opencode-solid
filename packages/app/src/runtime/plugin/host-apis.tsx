@@ -13,7 +13,6 @@ import {
 } from "solid-js"
 import { createStore, produce, type Store } from "solid-js/store"
 import type { Schema } from "effect"
-import { useDialog } from "@opencode/ui/context/dialog"
 import { useTheme } from "@opencode/ui/theme/context"
 import { toaster } from "@opencode/ui/toast"
 import { writeClipboard } from "@opencode/session-ui/copy"
@@ -68,8 +67,6 @@ import {
   type HostApiAttachEvent,
 } from "./attach-machine"
 import { closedEntry, createClosedTabs } from "./closed-tabs"
-import { panelsMoving } from "@/shell/panel-motion"
-import { createEmbeds } from "./embeds"
 import {
   createMobileViewState,
   createProjectRequestState,
@@ -136,7 +133,6 @@ type Attached = {
  */
 export function createHostApis() {
   const platform = usePlatform()
-  const dialog = useDialog()
   const language = useLanguage()
   const narrow = createMobile()
   const systemDark = createMediaQuery("(prefers-color-scheme: dark)")
@@ -184,13 +180,6 @@ export function createHostApis() {
 
   // Writes still waiting when the plugin root goes away are dropped.
   if (getOwner()) onCleanup(() => dispatchAttach({ type: "disposed" }))
-
-  const embeds = createEmbeds({
-    bridge: platform.plugins,
-    zoom: () => platform.webviewZoom?.() ?? 1,
-    dialog: () => !!dialog.active,
-    moving: panelsMoving,
-  })
 
   // A server or session store's key needs the server's scope, which the mounted interface provides.
   const target = (
@@ -326,7 +315,6 @@ export function createHostApis() {
             launch: (path, app) => platform.openPath?.(path, app) ?? Promise.resolve(),
             reveal: (path) => platform.revealPath?.(path) ?? Promise.resolve(false),
             installed: (app) => platform.checkAppExists?.(app) ?? Promise.resolve(false),
-            forceFocus: (enabled) => platform.setForceFocus?.(enabled) ?? Promise.resolve(),
             dragOut: (event, path) => startDragOut(platform, event, path),
             async pick(options) {
               if (options?.directory) {
@@ -355,8 +343,7 @@ export function createHostApis() {
       version: platform.version ?? "",
       // SAFETY: the build sets VITE_OPENCODE_CHANNEL to one of the release channels, or leaves it unset locally.
       channel: (import.meta.env.VITE_OPENCODE_CHANNEL ?? "local") as App["channel"],
-      platform: platform.platform,
-      packaged: platform.plugins?.packaged ?? false,
+      platform: "web",
     }),
     locale: () => ({
       locale: language.intl,
@@ -487,7 +474,6 @@ export function createHostApis() {
       draft: (input) => write((value) => value.draft(input)),
       command: (id) => write((value) => value.command(id)),
     }),
-    embeds: () => embeds,
     ui: () => ui,
   }
 

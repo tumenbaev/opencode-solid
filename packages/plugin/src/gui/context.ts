@@ -6,15 +6,10 @@ import type {
   Contract,
   DeclaredIcons,
   DeclaredStores,
-  Ipc,
-  IpcClient,
-  IpcSpec,
   Live,
   Persisted,
   PluginIconName,
   StoreDeclaration,
-  Token,
-  TokenValue,
 } from "./core.js"
 import type {
   Appearance,
@@ -22,7 +17,6 @@ import type {
   Commands,
   Desktop,
   Dialogs,
-  Embeds,
   Keybinds,
   Layout,
   Links,
@@ -41,17 +35,15 @@ import type {
 } from "./host-apis.js"
 
 /**
- * What every window entry gets. Contracts are provided and read at runtime: `ctx.provide` for your own, `ctx.use` for
- * other plugins', `ctx.main` for your main process. The APIs the host always provides are properties, each created
- * on first read.
+ * What every window entry gets. Contracts are provided and read at runtime: `ctx.provide` for your own and `ctx.use`
+ * to follow a provider. The APIs the host always provides are properties, each created on first read.
  * Setup runs under the plugin's root owner: Solid's `onCleanup` in setup runs when the plugin goes away.
  * `usePlugin()` returns the same object inside contributions.
  */
 export interface Context extends BaseContext {
   /**
    * Provides an in-process contract. Withdrawn with the current owner, else with the plugin. Throws for a contract
-   * whose id is not your plugin's id or under it (`<id>.<name>`), and for an Ipc token: Ipcs are provided by the main
-   * entry.
+   * whose id is not your plugin's id or under it (`<id>.<name>`).
    *
    * @param token - The contract.
    * @param impl - Its implementation.
@@ -62,13 +54,13 @@ export interface Context extends BaseContext {
    * ctx.provide(Changes, { diffs, open })
    * ```
    */
-  provide<C extends Contract<unknown>>(token: C, impl: TokenValue<C>): Cleanup
+  provide<T>(token: Contract<T>, impl: NoInfer<T>): Cleanup
   /**
-   * Follows a contract or an Ipc that another plugin provides. Returns a `Live` accessor: pending while its provider
-   * loads, active with its value, inactive while it is turned off or failed. The plugin must keep working while it is
-   * inactive. Branch on it, or follow it with `createKeyed`. The provider is the plugin whose id the token's id names.
+   * Follows a contract. Returns a `Live` accessor: pending while its provider loads, active with its value, inactive
+   * while it is turned off, absent or failed. The plugin must keep working while it is inactive. Branch on it, or
+   * follow it with `createKeyed`. The provider is the plugin whose id the token's id names.
    *
-   * @param token - The contract or Ipc.
+   * @param token - The contract.
    * @returns The provider as a `Live` accessor; the same accessor for every call with the token.
    *
    * @example
@@ -76,23 +68,7 @@ export interface Context extends BaseContext {
    * createKeyed(ctx.use(Changes), (changes) => changes.watch(screen, "files"))
    * ```
    */
-  use<T extends Token>(token: T): Accessor<Live<TokenValue<T>>>
-  /**
-   * The client of an Ipc your own main entry provides. A call waits while the main entry starts, and rejects when it
-   * cannot answer: on the web, while the plugin's main entry is off or failed, or when main throws. A call waits
-   * indefinitely when the plugin has no main entry. `state` and `on`
-   * follow the main entry across restarts. Throws for an Ipc whose id is not your plugin's id or under it.
-   *
-   * @param token - The Ipc.
-   * @returns Its client; the same client for every call with the token.
-   *
-   * @example
-   * ```ts
-   * const awake = ctx.main(KeepAwake)
-   * ctx.add(Command, { id: "awake", title: ctx.t("awake"), run: () => void awake.set(true) })
-   * ```
-   */
-  main<S extends IpcSpec>(token: Ipc<S>): IpcClient<S>
+  use<T>(token: Contract<T>): Accessor<Live<T>>
   /**
    * Side panel tabs, scroll offsets, and the settings and project dialogs.
    *
@@ -132,7 +108,7 @@ export interface Context extends BaseContext {
    */
   readonly storage: Storage
   /**
-   * The clipboard, saving files, and opening URLs in the system browser. Works on every platform.
+   * The clipboard, downloading files, and opening external URLs.
    *
    * @example
    * ```ts
@@ -141,7 +117,7 @@ export interface Context extends BaseContext {
    */
   readonly system: System
   /**
-   * Desktop-only abilities; undefined on the web.
+   * Optional desktop capabilities; not provided by the browser host.
    *
    * @example
    * ```ts
@@ -206,15 +182,6 @@ export interface Context extends BaseContext {
    * ```
    */
   readonly links: Links
-  /**
-   * Shows the web pages the main entry created.
-   *
-   * @example
-   * ```ts
-   * <ctx.embeds.View id={embed()} visible={visible()} />
-   * ```
-   */
-  readonly embeds: Embeds
   /**
    * The app's own components: icons, buttons, tooltips, menus and menu rows, the loading indicator, the dialog frame,
    * switches, text fields, selects, keybind chips, Markdown, highlighted code, and settings pages, sections and rows.

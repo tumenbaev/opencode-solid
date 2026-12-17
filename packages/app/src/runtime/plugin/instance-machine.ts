@@ -13,8 +13,6 @@ export type PluginSetup = (ctx: never) => Cleanup | void
 type Listing = { readonly listed: Entry; readonly override: Entry | undefined }
 
 export type PluginEntry<I> =
-  /** Listed while startup waits for the enable settings; nothing loads yet. */
-  | (Listing & { readonly status: "waiting" })
   | (Listing & { readonly status: "disabled" })
   /** The window entry and the current language's catalog load. */
   | (Listing & { readonly status: "loading"; readonly attempt: number })
@@ -38,8 +36,7 @@ export type PluginEntry<I> =
 type Running<I> = Extract<PluginEntry<I>, { status: "loading" | "preparing" | "active" }>
 
 export type PluginHostState<I> = {
-  /** `configuring` until the enable settings are known, when nothing may start. */
-  readonly status: "configuring" | "running" | "disposed"
+  readonly status: "running" | "disposed"
   readonly issued: number
   readonly plugins: Readonly<Record<string, PluginEntry<I>>>
 }
@@ -48,8 +45,7 @@ export type PluginHostEvent<I> =
   | {
       readonly type: "reconcile"
       readonly definitions: readonly Entry[]
-      /** Undefined while startup waits for the enable settings. */
-      readonly disabled: ReadonlySet<string> | undefined
+      readonly disabled: ReadonlySet<string>
     }
   /** `next` replaces the definition, e.g. after a development hot update. */
   | { readonly type: "reload"; readonly id: string; readonly next: Entry | undefined }
@@ -114,7 +110,7 @@ export type PluginHostTransition<I> = {
 }
 
 export function createPluginHostState<I>(): PluginHostState<I> {
-  return { status: "configuring", issued: 0, plugins: {} }
+  return { status: "running", issued: 0, plugins: {} }
 }
 
 export function transitionPluginHost<I>(state: PluginHostState<I>, event: PluginHostEvent<I>): PluginHostTransition<I> {
@@ -158,8 +154,8 @@ export function transitionPluginHost<I>(state: PluginHostState<I>, event: Plugin
   if (event.type === "reload") {
     const override = event.next ?? entry.override
 
-    // A plugin that is off, or still waits for the settings, starts the replacement once it may start.
-    if (entry.status === "waiting" || entry.status === "disabled") {
+    // A disabled plugin starts its replacement when enabled again.
+    if (entry.status === "disabled") {
       if (override === entry.override) return step(state)
 
       return step(put(state, event.id, { ...entry, override }))
@@ -243,11 +239,11 @@ export function transitionPluginHost<I>(state: PluginHostState<I>, event: Plugin
   return fail(state, event.id, entry, new Error("Plugin activation timed out"))
 }
 
-/** What `host.status` reports: a plugin that waits for the settings has none yet. */
+/** What `host.status` reports for a registered plugin. */
 export function selectPluginStatus<I>(state: PluginHostState<I>, id: string): PluginStatus | undefined {
   const entry = state.plugins[id]
 
-  if (!entry || entry.status === "waiting") return undefined
+  if (!entry) return undefined
 
   if (entry.status === "preparing") return "loading"
 
@@ -297,7 +293,7 @@ export function selectPluginDefinitions<I>(state: PluginHostState<I>, definition
 function reconcile<I>(
   state: PluginHostState<I>,
   definitions: readonly Entry[],
-  disabled: ReadonlySet<string> | undefined,
+  disabled: ReadonlySet<string>,
 ): PluginHostTransition<I> {
   const ids = new Set(definitions.map((definition) => definition.id))
 
@@ -306,8 +302,7 @@ function reconcile<I>(
     ids.has(id) ? [] : [...teardown(id, entry), { type: "forget", id } as const],
   )
 
-  const status: PluginHostState<I>["status"] = disabled ? "running" : state.status
-  const initial = { state: { status, issued: state.issued, plugins: {} }, effects: removed }
+  const initial = { state: { status: state.status, issued: state.issued, plugins: {} }, effects: removed }
 
   const next = definitions.reduce<PluginHostTransition<I>>((current, definition) => {
     const id = definition.id
@@ -317,8 +312,6 @@ function reconcile<I>(
     const replaced = previous && !kept ? [...teardown(id, previous), { type: "forget", id } as const] : []
     const listing = { listed: definition, override: kept?.override }
     const effects = [...current.effects, ...replaced]
-
-    if (!disabled) return { state: put(current.state, id, kept ?? { ...listing, status: "waiting" }), effects }
 
     if (disabled.has(id)) {
       if (kept?.status === "disabled") return { state: put(current.state, id, kept), effects }
@@ -331,8 +324,7 @@ function reconcile<I>(
     }
 
     // A loading, running or failed plugin keeps going; a failed one waits for Reload or a new revision.
-    if (kept && kept.status !== "waiting" && kept.status !== "disabled")
-      return { state: put(current.state, id, kept), effects }
+    if (kept && kept.status !== "disabled") return { state: put(current.state, id, kept), effects }
 
     const started = start(current.state, id, listing.listed, listing.override)
 
@@ -341,7 +333,6 @@ function reconcile<I>(
 
   const same =
     next.effects.length === 0 &&
-    next.state.status === state.status &&
     Object.keys(state.plugins).length === definitions.length &&
     definitions.every((definition) => next.state.plugins[definition.id] === state.plugins[definition.id])
 

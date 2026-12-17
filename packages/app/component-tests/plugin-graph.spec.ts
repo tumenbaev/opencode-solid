@@ -22,9 +22,7 @@ test("built-ins: each activates without each other built-in", async ({ page }) =
       import(modules.builtins),
     ])
 
-    // The window this host serves has no OS, so OS-specific built-ins are left out as the app leaves them out.
-    const composition: readonly Entry[] = builtins
-    const definitions = composition.filter((definition) => !definition.os)
+    const definitions: readonly Entry[] = builtins
     const rows = ["", ...definitions.map((definition) => definition.id)]
     const results = []
 

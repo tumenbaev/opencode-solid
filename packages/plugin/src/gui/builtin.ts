@@ -3,25 +3,19 @@
 
 import type { Schema } from "effect"
 import type { Context } from "./context.js"
-import { Registry, type Catalog, type Cleanup, type Contract, type Messages, type Persisted, type StoreDeclaration, type StoreFrom } from "./core.js"
+import {
+  Registry,
+  type Catalog,
+  type Cleanup,
+  type Contract,
+  type Messages,
+  type Persisted,
+  type StoreDeclaration,
+  type StoreFrom,
+} from "./core.js"
 import type { Desktop, Layout, Locale, OpenOptions, SessionRef, StorageScope, StoreOptions } from "./host-apis.js"
-import type { MainContext } from "./main.js"
 import type { Command, IconName, Panel, PanelTab, SlotMap } from "./registries.js"
 import { type JSX } from "solid-js"
-
-/** Receives a person's activation of an application link on the desktop session screen. Unlike Links.open, this
- * registry is not a programmatic way to open a URL.
- * @example
- * ```ts
- * ctx.add(BuiltinAppLink, { review: (href) => review(href) })
- * ```
- */
-export const BuiltinAppLink = Registry.define<{
-  /** Reviews the target; never launches the address directly.
-   * @param href - The written target, not the link's label.
-   */
-  review(href: string): void
-}>("app-link")
 
 /**
  * Runs fn when the main thread is idle (a short timeout where requestIdleCallback is missing, e.g. Safari). Load lazy
@@ -71,7 +65,7 @@ export interface BuiltinPromptGate {
 
 /**
  * Gates the host waits for before it sends a prompt or a command to a session. Use it for what the session's first
- * step must already find, such as a desktop attachment that adds tools; never for work that can finish later.
+ * step must already find; never for work that can finish later.
  *
  * @example
  * ```ts
@@ -334,12 +328,6 @@ export interface BuiltinStorage extends WindowStorage {
 /** `Desktop` with the abilities only built-ins use. */
 export interface BuiltinDesktop extends Desktop {
   /**
-   * Keeps the window focused for automation and debugging.
-   *
-   * @param enabled - Turns it on or off.
-   */
-  forceFocus(enabled: boolean): Promise<void>
-  /**
    * Hands a file row's drag to the system, so the file drops into other apps (a file manager, a browser, a chat app)
    * as the file itself. Call it from `dragstart` after setting the drag's data: a drop back into the app reads as
    * that data, as the row's own drag would. The host cancels the event's drag when it hands it over; when the file is
@@ -403,7 +391,7 @@ export interface BuiltinContext extends Context {
    * @returns Withdraws the contract early.
    */
   provideFor<T>(token: Contract<T>, bind: (consumer: string, signal: AbortSignal) => T): Cleanup
-  /** Desktop-only abilities, `forceFocus` included; undefined on the web. */
+  /** Optional desktop capabilities, including `dragOut`; not provided by the browser host. */
   readonly desktop: BuiltinDesktop | undefined
   /** The interface language and its writing direction, which `setDirection` overrides. */
   readonly locale: BuiltinLocale
@@ -432,114 +420,6 @@ export function builtinContext(ctx: Context): BuiltinContext {
 }
 
 /**
- * An older home of a built-in's main store value, imported once while the store holds nothing. Where `from` takes a
- * list, it names several, newest first, and the first that holds a value is imported. The older home keeps its copy
- * until the store is removed.
- * - `{ settings, file? }`: a key of a desktop settings file, the app's own unless `file` names another.
- * - `{ state }`: a key of another main storage namespace.
- *
- * @example
- * ```ts
- * builtinMainContext(ctx).storage.store("keepScreenActive", {
- *   schema: Schema.Boolean,
- *   initial: false,
- *   from: { state: ["opencode.settings", "keepScreenActive"] },
- * })
- * ```
- */
-export type MainStoreFrom =
-  | {
-      /** The key in the settings file, e.g. `ssh.servers`. */
-      readonly settings: string
-      /** Another settings file of the desktop app, e.g. `opencode.updater`. Defaults to the app's settings file. */
-      readonly file?: string
-    }
-  | {
-      /** The storage namespace and the key in it, e.g. `["opencode.settings", "keepScreenActive"]`. */
-      readonly state: readonly [namespace: string, key: string]
-    }
-
-type MainStorage = MainContext["storage"]
-
-/** Main storage with older homes a built-in's values are imported from once. */
-export interface BuiltinMainStorage extends MainStorage {
-  /**
-   * Opens a store, as `Storage.store` does in main.
-   *
-   * @param key - The store's key in your namespace.
-   * @param options - The store's options.
-   */
-  store<S extends Schema.ConstraintCodec<unknown, unknown>>(
-    key: string,
-    options: {
-      /** Decodes the stored JSON; any schema. */
-      readonly schema: S
-      /** The value before anything is stored, and after `remove`. */
-      readonly initial: S["Type"]
-      /** Older homes to import the value from once, while the key holds nothing. See `MainStoreFrom`. */
-      readonly from?: MainStoreFrom | readonly MainStoreFrom[]
-    },
-  ): Persisted<S["Type"], S["Type"]>
-  /**
-   * Deletes the value, so opening the key again reads its `initial`. Pass the store's `from`: every older home it names
-   * is deleted too, so none is imported again.
-   *
-   * @param key - The store's key in your namespace.
-   * @param options - The store's options.
-   */
-  remove(
-    key: string,
-    options?: {
-      /** The store's `from`. */
-      readonly from?: MainStoreFrom | readonly MainStoreFrom[]
-    },
-  ): void
-}
-
-/** The app process's lifetime. */
-export interface Lifecycle {
-  /**
-   * Marks the app as quitting and disposes every plugin but the caller, then runs handoff (e.g. quitAndInstall) or
-   * relaunches. The caller outlives shutdown until the handoff settles, and keeps running when it fails: the other
-   * plugins start again, then the promise rejects, so the caller can retry at once. It also rejects when a restart is
-   * already in progress or the app is quitting.
-   *
-   * @param handoff - Runs once the others are disposed; omit it to relaunch.
-   *
-   * @example
-   * ```ts
-   * await builtinMainContext(ctx).lifecycle.restart(() => updater.quitAndInstall())
-   * ```
-   */
-  restart(handoff?: () => void | Promise<void>): Promise<void>
-}
-
-/** The main context as the desktop host builds it for every plugin, with the members only built-ins use. */
-export interface BuiltinMainContext extends MainContext {
-  /** Synchronous storage whose stores may import older homes. */
-  readonly storage: BuiltinMainStorage
-  /** Restarts the app, keeping this plugin through a handoff. */
-  readonly lifecycle: Lifecycle
-}
-
-/**
- * The members only built-ins use, on a main context.
- *
- * @param ctx - The plugin's main context.
- * @returns The same object, typed with the built-in members.
- *
- * @example
- * ```ts
- * const lifecycle = builtinMainContext(ctx).lifecycle
- * ```
- */
-export function builtinMainContext(ctx: MainContext): BuiltinMainContext {
-  // SAFETY: the desktop host builds every main context as a `BuiltinMainContext` (it types the context it builds by
-  // it), and built-ins run only in that host.
-  return ctx as BuiltinMainContext
-}
-
-/**
  * A built-in's copy by locale: English inline, and other locales inline or as a loader the host calls when the user
  * picks that locale, so a built-in's translations load only when used. A loader that fails leaves English.
  *
@@ -561,13 +441,12 @@ export type BuiltinCatalog = {
 }
 
 /**
- * Declares a built-in's catalog with lazily loaded locales. Both hosts load a locale's loader when the user picks it;
- * a plugin bundle's catalog is checked to be inline.
+ * Declares a built-in's catalog with lazily loaded locales. The host calls a locale's loader when the user picks it.
  *
  * @param catalog - English inline, other locales inline or as loaders.
  * @returns The catalog, as `Plugin.define` takes it.
  */
 export function builtinCatalog(catalog: BuiltinCatalog): Catalog {
-  // SAFETY: both hosts read a catalog as `BuiltinCatalog` and call a locale's loader; only built-ins pass one.
+  // SAFETY: the host reads a catalog as `BuiltinCatalog` and calls a locale's loader; only built-ins pass one.
   return catalog as Catalog
 }

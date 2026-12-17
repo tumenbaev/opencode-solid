@@ -10,7 +10,6 @@ import {
   createSignal,
   ErrorBoundary,
   getOwner,
-  on,
   onCleanup,
   onMount,
   runWithOwner,
@@ -22,14 +21,7 @@ import {
   type ParentProps,
 } from "solid-js"
 import { createStore } from "solid-js/store"
-import {
-  LifetimeContext,
-  liveAccessor,
-  PluginContext,
-  pluginIconName,
-  type Bridge,
-  type Entry,
-} from "@opencode/plugin/gui/host"
+import { LifetimeContext, liveAccessor, PluginContext, pluginIconName, type Entry } from "@opencode/plugin/gui/host"
 import type { BuiltinCatalog, BuiltinContext } from "@opencode/plugin/gui/builtin"
 import { Predicate } from "effect"
 import { useDialog } from "@opencode/ui/context/dialog"
@@ -48,17 +40,11 @@ import {
   type Live,
   type Messages,
   type Persisted,
-  type PluginOptions,
   type Registry,
   type SelectOptions,
-  type Ipc,
-  type IpcClient,
-  type IpcSpec,
   type SessionRef,
   type SetupContext,
-  type Token,
 } from "@opencode/plugin/gui"
-import { OpenCode, type OpenCodeClient } from "@opencode/client/promise"
 import { useLanguage } from "@/runtime/i18n/language"
 import {
   createPluginDialogState,
@@ -67,7 +53,7 @@ import {
   type PluginDialogEvent,
 } from "./dialog-machine"
 import { PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog } from "./dialogs"
-import { selectDisabled, selectHostReady, selectInstalled, selectMainFailed, selectServersReady } from "./machine"
+import { selectHostReady, selectServersReady } from "./machine"
 import {
   createPluginHostState,
   selectPluginDefinitions,
@@ -107,11 +93,8 @@ type Instance = {
   preload(session: SessionRef): void
 }
 
-/** What a plugin's GUI reads of its plugin: its options, and the client of the server that runs it, read each time. */
-export type PluginInput = { readonly options: PluginOptions; readonly client: () => OpenCodeClient | undefined }
-
 /** The APIs a window context exposes as properties. */
-type HostApis = Omit<BuiltinContext, keyof BaseContext | "provide" | "provideFor" | "use" | "main">
+type HostApis = Omit<BuiltinContext, keyof BaseContext | "provide" | "provideFor" | "use">
 
 /**
  * Creates one HostApi for a plugin instance, on the instance's first read of it. `register` withdraws what it is
@@ -161,10 +144,8 @@ export function usePluginHost() {
 
 type HostInput = {
   definitions: Accessor<readonly Entry[]>
-  /** The plugins that stay off. Omitted with a bridge, whose plugin manager holds the user's settings. */
+  /** The plugins that stay off. All definitions are enabled by default. */
   disabled?: Accessor<ReadonlySet<string>>
-  /** Main's side of a desktop window: its plugin manager lists the plugins and their enable settings. */
-  bridge?: Bridge
   /** The ids of the plugins that ship with the app, which always run. */
   builtins?: ReadonlySet<string>
   /** Startup also waits for the servers plugins contribute (`PluginServersProvider`). */
@@ -175,14 +156,6 @@ type HostInput = {
    * Returns a cancel for a run that still waits.
    */
   whenMounted: (run: () => void) => () => void
-  /** The renderer client of an Ipc while it is available; omitted where there is no main process. */
-  ipc?: (token: Ipc) => IpcClient<IpcSpec> | undefined
-  /** What a plugin's GUI reads of its plugin: its options, and the client of the server that runs it. */
-  plugin?: (id: string) => PluginInput | undefined
-  /** How many times an Ipc became available. Reactive. */
-  generation?: (token: Ipc) => number
-  /** Main did not answer the window's subscribe to an Ipc. Reactive. */
-  ipcFailed?: (token: Ipc) => boolean
 }
 
 export function PluginHostProvider(props: ParentProps<HostInput>) {
@@ -217,23 +190,9 @@ function createHost(input: HostInput) {
 
   // The definitions the host starts with (the built-ins) hold the gate; plugins that join later never do.
   const startup = createStartupGate({
-    bridge: input.bridge,
     plugins: untrack(all).flatMap((definition) => (definition.windowEntry ? [definition.id] : [])),
     servers: input.servers ?? false,
   })
-
-  // Undefined while startup waits for the enable settings: nothing activates before then.
-  const disabled = createMemo(
-    () =>
-      input.disabled?.() ??
-      selectDisabled(
-        startup.state(),
-        all().map((definition) => definition.id),
-        input.builtins ?? new Set<string>(),
-      ),
-    undefined,
-    { equals: (a, b) => a === b || (!!a && !!b && a.size === b.size && [...a].every((id) => b.has(id))) },
-  )
 
   const providerOf = (id: string) => {
     const current = providers.get(id)
@@ -250,17 +209,10 @@ function createHost(input: HostInput) {
     return found?.id
   }
 
-  // Why a token has no active provider. Main-side providers report through the installed list.
-  const absent = (id: string, main: boolean): Absent => {
+  const absent = (id: string): Absent => {
     const plugin = providerOf(id)
 
     if (!plugin) return inactive.disabled
-
-    if (main) {
-      if (disabled()?.has(plugin)) return inactive.disabled
-
-      return selectMainFailed(startup.state(), plugin) ? inactive.failed : pending
-    }
 
     const status = selectPluginStatus(machine(), plugin)
 
@@ -277,7 +229,7 @@ function createHost(input: HostInput) {
   const contractLive = (token: Contract<unknown>, consumer: string, signal: AbortSignal): Live<unknown> => {
     void state.contracts[token.id]
 
-    return provided.get(token.id)?.(consumer, signal) ?? absent(token.id, false)
+    return provided.get(token.id)?.(consumer, signal) ?? absent(token.id)
   }
 
   // Reuses each item object while its value is unchanged so keyed renders do not remount.
@@ -656,156 +608,19 @@ function createHost(input: HostInput) {
       return cleanup
     }
 
-    const clients = new Map<string, { client: IpcClient<IpcSpec>; live: Live<unknown> }>()
-
     // One accessor per token, and one Live object per transition, so readers re-run only when the provider changes.
-    const ipcLive = (token: Ipc): Live<unknown> => {
-      if (!input.ipc) return inactive.disabled
-
-      const client = input.ipc(token)
-
-      if (!client) {
-        const reason = absent(token.id, true)
-
-        // A provider that may still start, but whose subscribe failed, is not coming until main provides it again.
-        return reason === pending && input.ipcFailed?.(token) ? inactive.failed : reason
-      }
-
-      const generation = input.generation?.(token) ?? 1
-      const cached = clients.get(token.id)
-
-      if (cached?.client === client && cached.live.status === "active" && cached.live.generation === generation)
-        return cached.live
-
-      const value = Object.assign({}, client, {
-        on: (name: string, listener: Parameters<typeof client.on>[1]) => register(client.on(name, listener)),
-      })
-
-      const live = { status: "active", value, generation } as const
-
-      clients.set(token.id, { client, live })
-
-      return live
-    }
-
     const lives = new Map<string, Accessor<Live<unknown>>>()
 
-    const liveOf = (token: Token) => {
+    const liveOf = (token: Contract<unknown>) => {
       const existing = lives.get(token.id)
 
       if (existing) return existing
 
-      const read = liveAccessor(token.kind === "contract" ? () => contractLive(token, plugin, controller.signal) : () => ipcLive(token))
+      const read = liveAccessor(() => contractLive(token, plugin, controller.signal))
 
       lives.set(token.id, read)
 
       return read
-    }
-
-    const mains = new Map<string, IpcClient<IpcSpec>>()
-
-    // The client of the plugin's own Ipc: calls wait while its main entry starts and reject once it cannot answer.
-    const mainClient = (token: Ipc): IpcClient<IpcSpec> => {
-      if (!owns(plugin, token.id)) throw new Error(`${plugin} calls only its own main entry, not Ipc "${token.id}"`)
-
-      const existing = mains.get(token.id)
-
-      if (existing) return existing
-
-      // SAFETY: an Ipc's active value is the client `ipcLive` builds for it.
-      const read = liveOf(token) as Accessor<Live<IpcClient<IpcSpec>>>
-
-      const unavailable = (reason: string) => new Error(`Ipc "${token.id}" is unavailable: ${reason}`)
-
-      const ready = (): Promise<IpcClient<IpcSpec>> => {
-        // A client kept past the plugin's instance never reaches main again, even while main still provides.
-        if (controller.signal.aborted) return Promise.reject(unavailable("the plugin went away"))
-
-        const current = untrack(read)
-
-        if (current.status === "active") return Promise.resolve(current.value)
-
-        if (current.status === "inactive") return Promise.reject(unavailable(current.reason))
-
-        return new Promise((resolve, reject) =>
-          runWithOwner(owner, () =>
-            createRoot((dispose) => {
-              const stop = () => {
-                controller.signal.removeEventListener("abort", aborted)
-                dispose()
-              }
-
-              const aborted = () => {
-                stop()
-                reject(unavailable("the plugin went away"))
-              }
-
-              controller.signal.addEventListener("abort", aborted)
-
-              createRenderEffect(
-                on(
-                  read,
-                  (live) => {
-                    if (live.status === "pending") return
-
-                    stop()
-
-                    if (live.status === "active") return resolve(live.value)
-
-                    reject(unavailable(live.reason))
-                  },
-                  { defer: true },
-                ),
-              )
-            }),
-          ),
-        )
-      }
-
-      const methods = Object.fromEntries(
-        Object.keys(token.spec.methods).map((name) => [
-          name,
-          (...args: readonly unknown[]) =>
-            ready().then((client) => {
-              const method = Predicate.hasProperty(client, name) ? client[name] : undefined
-
-              if (!isMethod(method)) throw unavailable(`no method "${name}"`)
-
-              return method(...args)
-            }),
-        ]),
-      )
-
-      const client = Object.assign(methods, {
-        state() {
-          const live = read()
-
-          return live.status === "active" ? live.value.state() : undefined
-        },
-        on(name: string, listener: Parameters<IpcClient<IpcSpec>["on"]>[1]) {
-          // Follows the main entry across restarts: each active client gets the listener, removed when it changes.
-          return register(
-            runWithOwner(root, () =>
-              createRoot((dispose) => {
-                createRenderEffect(() => {
-                  const live = read()
-
-                  if (live.status === "active") live.value.on(name, listener)
-                })
-
-                return dispose
-              }),
-            ) ?? (() => {}),
-          )
-        },
-      })
-
-      // SAFETY: `methods` has one function per method of the token's spec, as `IpcClient` types it.
-      const typed = client as IpcClient<IpcSpec>
-
-      mains.set(token.id, typed)
-
-      return typed
     }
 
     const stores: Stores = {}
@@ -823,14 +638,8 @@ function createHost(input: HostInput) {
     // here, which fails the plugin as it starts.
     own(registerIcons(Object.fromEntries(declared.map((icon) => [icon.id, icon.source]))))
 
-    const gui = input.plugin?.(plugin)
-
     const context = {
       id: plugin,
-      options: gui?.options ?? {},
-      get client() {
-        return gui?.client() ?? unavailableClient()
-      },
       signal: controller.signal,
       add<T>(registry: Registry<T>, item: T | (() => T | undefined)) {
         if (late()) return () => {}
@@ -855,9 +664,7 @@ function createHost(input: HostInput) {
         )
       },
       list,
-      provide<T>(token: Contract<T> | Ipc, impl: T) {
-        if (token.kind === "ipc") throw new Error("Ipcs are provided by a plugin's main entry")
-
+      provide<T>(token: Contract<T>, impl: T) {
         return context.provideFor(token, () => impl)
       },
       provideFor<T>(token: Contract<T>, bind: (consumer: string, signal: AbortSignal) => T) {
@@ -892,7 +699,6 @@ function createHost(input: HostInput) {
         })
       },
       use: liveOf,
-      main: mainClient,
       stores,
       icons,
       t(key: string, params?: Record<string, string | number | boolean>) {
@@ -925,7 +731,8 @@ function createHost(input: HostInput) {
           {
             enumerable: true,
             get() {
-              if (!created.has(name)) created.set(name, create(plugin, root, typed, register, !gui))
+              if (!created.has(name))
+                created.set(name, create(plugin, root, typed, register, input.builtins?.has(plugin) ?? false))
 
               return created.get(name)
             },
@@ -1003,7 +810,7 @@ function createHost(input: HostInput) {
   const fail = (id: string, cause: unknown) => dispatch({ type: "render.failed", id, cause })
 
   // A memo, so every disabled status publishes before render effects read it.
-  createMemo(() => dispatch({ type: "reconcile", definitions: all(), disabled: disabled() }))
+  createMemo(() => dispatch({ type: "reconcile", definitions: all(), disabled: input.disabled?.() ?? new Set() }))
 
   // Tells the startup gate as each plugin it waits for settles.
   createRenderEffect(() => {
@@ -1024,21 +831,16 @@ function createHost(input: HostInput) {
     state,
     /** The app interface renders. Once open it stays open, so enabling or reloading a plugin never unmounts it. */
     ready: createMemo(() => selectHostReady(startup.state())),
-    /** The contributed servers are known too, which the desktop app waits for. */
+    /** The contributed servers are known too. */
     serversReady: createMemo(() => selectServersReady(startup.state())),
-    /** The plugins main lists; empty on the web and until main answers. */
-    installed: createMemo(() => selectInstalled(startup.state())),
     /** Whether the plugin ships with the app. What only built-ins may contribute is read through it. */
     builtin: (id: string) => input.builtins?.has(id) ?? false,
-    /** A plugin's main entry cannot answer. Reactive. */
-    mainFailed: (id: string) => selectMainFailed(startup.state(), id),
     /** Reports what the startup gate waits for. */
     gate: startup.dispatch,
     list,
     items,
     links,
     definitions: () => selectPluginDefinitions(machine(), all()),
-    /** Undefined while the plugin waits for the enable settings. Reactive. */
     status: (id: string) => selectPluginStatus(machine(), id),
     /** The plugin's last error, while it failed or a contribution of its running instance did. Reactive. */
     failure: (id: string) => selectPluginFailure(machine(), id),
@@ -1056,28 +858,6 @@ function createHost(input: HostInput) {
 /** The window's declared stores. */
 function windowStores(definition: Entry) {
   return Object.entries(definition.stores ?? {})
-}
-
-/** The client `unavailableClient` made, once a plugin first read it. */
-type Unavailable = { client?: OpenCodeClient }
-
-const unavailable: Unavailable = {}
-
-/** The client a plugin reads while the server that runs it is unreachable: every call rejects. */
-function unavailableClient() {
-  return (unavailable.client ??= OpenCode.make({
-    baseUrl: "http://unavailable.invalid/",
-    fetch: Object.assign(() => Promise.reject(new Error("The server that runs this plugin is unavailable")), {
-      preconnect() {},
-    }),
-  }))
-}
-
-// An Ipc client from the bridge is plain JavaScript; check a method before calling it.
-// SAFETY: the method's output schema decodes its reply; the `IpcClient` the plugin holds types it.
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- see SAFETY above
-function isMethod(value: unknown): value is (...args: readonly unknown[]) => Promise<unknown> {
-  return Predicate.isFunction(value)
 }
 
 /** Whether a plugin owns a token: its id is the plugin's, or is under it (`<plugin>.<name>`). */

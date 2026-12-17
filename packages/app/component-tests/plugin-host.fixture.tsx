@@ -1,4 +1,4 @@
-import type { PluginInfo, SessionMessageInfo } from "@opencode/client/promise"
+import type { SessionMessageInfo } from "@opencode/client/promise"
 import { DialogProvider, useDialog } from "@opencode/ui/context/dialog"
 import { Icon } from "@opencode/ui/icon"
 import { Menu } from "@opencode/ui/menu"
@@ -13,9 +13,6 @@ import {
   type Router,
   type Servers,
   type SessionScreen,
-  type Ipc,
-  type IpcClient,
-  type IpcSpec,
   type Plugin,
   type Storage,
   type StoreOptions,
@@ -40,9 +37,9 @@ import { render } from "solid-js/web"
 import { PlatformProvider, type Platform } from "@/runtime/platform/platform"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { ServerScope } from "@/runtime/server/scope"
-import { PluginHostProvider, usePluginHost, type HostApiFactories, type PluginInput } from "../src/runtime/plugin/host"
+import { PluginHostProvider, usePluginHost, type HostApiFactories } from "../src/runtime/plugin/host"
 import { createHostApis } from "../src/runtime/plugin/host-apis"
-import type { Bridge, Entry } from "@opencode/plugin/gui/host"
+import type { Entry } from "@opencode/plugin/gui/host"
 import { createRegion, RegionContent } from "../src/runtime/plugin/panels"
 import { createSessionScreenLayout } from "../src/session/screen-layout"
 import type { SessionModel } from "../src/session/model"
@@ -52,7 +49,6 @@ import { Markdown } from "@opencode/session-ui/markdown"
 import { ThemeProvider, useTheme, type ColorScheme } from "@opencode/ui/theme/context"
 import { persistedHandle } from "../src/runtime/plugin/stores"
 import { LanguageProvider } from "../src/runtime/i18n/language"
-import { ExtensionPlugins } from "../src/runtime/plugin/extension-plugins"
 import { SessionPluginPills } from "../src/session/composer/plugin-pills"
 import { ui } from "../src/runtime/plugin/ui"
 
@@ -64,7 +60,6 @@ export {
   ComposerPill,
   Contract,
   createKeyed,
-  Ipc,
   Panel,
   Slot,
   Store,
@@ -105,7 +100,7 @@ const layout: BuiltinLayout = {
   command() {},
 }
 
-const about: App = { name: "opencode", version: "", channel: "dev", platform: "desktop", packaged: false }
+const about: App = { name: "opencode", version: "", channel: "dev", platform: "web" }
 
 const locale: BuiltinLocale = { locale: () => "en", direction: () => "ltr", setDirection() {} }
 
@@ -135,7 +130,6 @@ function fakeApis(storage: (plugin: string) => Storage): HostApiFactories {
     layout: () => layout,
     storage,
     system: () => ({ copy: async () => {}, save: async () => false, openExternal() {} }),
-    embeds: () => ({ View: () => null, capture: async () => undefined }),
     toast: () => ({ show: () => ({ dismiss() {} }) }),
     tabs: () => ({ list: () => [], open() {}, focus() {}, move() {}, close() {} }),
     attention: () => ({ notify: async () => ({ notification: false, sound: false }) }),
@@ -230,22 +224,13 @@ export function mountPluginHost() {
 
 /**
  * Mounts the real host over these definitions, before any session mounts, with the HostApis faked at their
- * boundary. Storage is the real persisted store of a desktop window whose reads wait until `release()`; `stored` seeds
+ * boundary. Storage is a real persisted store whose reads wait until `release()`; `stored` seeds
  * it. Renders the `window.bottom` slot once the startup gate opens.
  */
 export function mountPlugins(input: {
   definitions: readonly Entry[]
   disabled?: readonly string[]
-  bridge?: Bridge
   stored?: Readonly<Record<string, Json>>
-  /** Shows the production Extensions › Plugins rows of the desktop app's own server, which lists these plugins. */
-  plugins?: readonly PluginInfo[]
-  /** The client of an Ipc while main provides it, as a desktop window's bridge reports it. Omitted: the web. */
-  ipc?: (token: Ipc) => IpcClient<IpcSpec> | undefined
-  /** Whether main failed to answer the window's subscribe to an Ipc. */
-  ipcFailed?: (token: Ipc) => boolean
-  /** What a plugin's GUI reads of its server plugin. Omitted: every plugin is a built-in. */
-  plugin?: (id: string) => PluginInput | undefined
 }) {
   const held = Promise.withResolvers<void>()
   const saved = { ...input.stored }
@@ -255,9 +240,9 @@ export function mountPlugins(input: {
   const container = document.createElement("div")
   document.body.appendChild(container)
 
+  // Only the async persistence adapter honors injected storage. The host's app API stays web-only.
   const platform: Platform = {
     platform: "desktop",
-    plugins: input.bridge,
     windowID: "plugin-host-fixture",
     openExternal: () => undefined,
     openDirectoryPickerDialog: async () => null,
@@ -296,13 +281,6 @@ export function mountPlugins(input: {
 
     return (
       <Show when={host.ready()}>
-        <Show when={input.plugins}>
-          {(plugins) => (
-            <div data-testid="extension-plugins">
-              <ExtensionPlugins plugins={plugins()} own />
-            </div>
-          )}
-        </Show>
         <PluginSlot at="window.bottom" input={{}} />
       </Show>
     )
@@ -323,16 +301,11 @@ export function mountPlugins(input: {
         <PlatformProvider value={platform}>
           <LanguageProvider locale="en">
             <DialogProvider>
-              {/* With a bridge, main's plugin manager holds the enable settings, as in a desktop window. */}
               <PluginHostProvider
                 definitions={definitions}
-                disabled={input.bridge ? undefined : disabled}
-                bridge={input.bridge}
+                disabled={disabled}
                 apis={fakeApis(storage)}
                 whenMounted={mounted}
-                ipc={input.ipc}
-                ipcFailed={input.ipcFailed}
-                plugin={input.plugin}
               >
                 <Capture />
               </PluginHostProvider>
@@ -722,11 +695,10 @@ export function mountSessionRegion(input: {
  * provider's `onThemeApplied` calls, which show a desktop window. `preview`, `previewScheme`, `commit` and `cancel`
  * drive the provider's preview, as the Lab does.
  */
-export function mountThemes(input: { definitions: readonly Entry[]; pending?: true }) {
+export function mountThemes(input: { definitions: readonly Entry[] }) {
   const container = document.createElement("div")
   document.body.appendChild(container)
   const [disabled, setDisabled] = createSignal<ReadonlySet<string>>(new Set())
-  const [loaded, setLoaded] = createSignal(!input.pending)
   const hosts: PluginHost[] = []
   const themes: ReturnType<typeof useTheme>[] = []
   const applied = { count: 0 }
@@ -749,7 +721,7 @@ export function mountThemes(input: { definitions: readonly Entry[]; pending?: tr
               apis={fakeApis(unused)}
               whenMounted={mounted}
             >
-              <PluginThemes loaded={loaded} />
+              <PluginThemes />
               <Capture />
             </PluginHostProvider>
           </DialogProvider>
@@ -770,7 +742,6 @@ export function mountThemes(input: { definitions: readonly Entry[]; pending?: tr
     commit: () => themes[0]?.commitPreview(),
     cancel: () => themes[0]?.cancelPreview(),
     applied: () => applied.count,
-    load: () => setLoaded(true),
     disable: (id: string) => setDisabled(new Set([id])),
     enable: () => setDisabled(new Set<string>()),
     unmount: () => {

@@ -3,7 +3,6 @@ import type { AsyncStorage, SyncStorage } from "@solid-primitives/storage"
 import type { Accessor } from "solid-js"
 import type { DesktopMenuAction, DesktopZoomLevel } from "@/shell/commands/desktop-menu"
 import type { DraftStore } from "@/runtime/persistence/drafts"
-import type { Bridge } from "@opencode/plugin/gui/host"
 
 type PickerPaths = string | string[] | null
 
@@ -167,9 +166,6 @@ type PlatformBase = {
   /** Export collected diagnostic logs (desktop only) */
   exportDebugLogs?(): Promise<string>
 
-  /** Force focus styles on interactive elements through desktop devtools (desktop only) */
-  setForceFocus?(enabled: boolean): Promise<void>
-
   /** Record a fatal renderer error in platform logs (desktop only) */
   recordFatalRendererError?(error: FatalRendererErrorLog): Promise<void>
 
@@ -178,9 +174,6 @@ type PlatformBase = {
 
   /** Open (or focus and navigate) Settings in a separate window. Returns true if opened. */
   openSettingsWindow?(url: string): Promise<boolean> | boolean
-
-  /** GUI plugin bridge to the main-process plugin host (desktop only). */
-  plugins?: Bridge
 }
 
 export type Platform = PlatformBase &

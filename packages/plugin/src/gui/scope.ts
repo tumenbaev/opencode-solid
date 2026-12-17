@@ -2,9 +2,8 @@ import type { Cleanup } from "./core.js"
 
 /**
  * A lifetime, named after Effect's `Scope` without its runtime. Closing it aborts `signal`, then runs its finalizers
- * in reverse order, each isolated from the others' failures, under a deadline. The main host makes one per plugin
- * instance, closed when the plugin is disabled, reloaded, removed, or the app quits; a plugin reaches it through
- * `ctx.signal` and `ctx.onCleanup`.
+ * in reverse order, each isolated from the others' failures, under a deadline. Use it for host-managed lifetimes
+ * that need to wait for asynchronous teardown.
  *
  * @example
  * ```ts
@@ -52,7 +51,7 @@ type Options = {
 type Finalizer = { readonly label?: string; readonly run: Cleanup }
 
 /**
- * Creates scopes. The main host makes one per plugin instance.
+ * Creates scopes for host-managed lifetimes.
  *
  * @example
  * ```ts

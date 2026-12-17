@@ -164,26 +164,6 @@ test("an enabled plugin without a window entry is active at once", () => {
   expect(selectPluginInstances(run.state)).toEqual([])
 })
 
-// Before, a reload while startup waited for the settings changed nothing the watcher would see; a failed plugin
-// stayed failed once the settings arrived, and a windowless replacement left the old status.
-test("a reload while startup waits for the settings starts the replacement once they arrive", () => {
-  const next: Entry = { id: "acme", windowEntry: async () => ({ default: () => {} }) }
-
-  const waiting = replay([
-    { type: "reconcile", definitions: [acme], disabled: undefined },
-    { type: "reload", id: "acme", next },
-  ])
-
-  expect(waiting.effects).toEqual([])
-  expect(selectPluginStatus(waiting.state, "acme")).toBeUndefined()
-  expect(selectPluginDefinitions(waiting.state, [acme])).toEqual([next])
-  expect(selectPluginSettled(waiting.state, "acme")).toBe(false)
-
-  const started = transitionPluginHost(waiting.state, { type: "reconcile", definitions: [acme], disabled: enabled })
-
-  expect(started.effects[0]).toMatchObject({ type: "load", attempt: 1, definition: next, load: next.windowEntry })
-})
-
 test("a failed plugin reloaded with a windowless replacement is active", () => {
   const failed = replay([
     { type: "reconcile", definitions: [acme], disabled: enabled },

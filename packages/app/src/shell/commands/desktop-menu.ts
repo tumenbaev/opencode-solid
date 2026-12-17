@@ -1,4 +1,6 @@
-import type { DesktopNativeKey } from "@/runtime/i18n/desktop-native"
+import type { dict } from "@/runtime/i18n/en"
+
+type MenuLabel = Extract<keyof typeof dict, `desktop.menu.${string}`>
 
 export type DesktopMenuPlatform = "macos" | "windows"
 
@@ -43,7 +45,7 @@ export type DesktopMenuRole =
 
 export type DesktopMenuItem = {
   type: "item"
-  labelKey?: DesktopNativeKey
+  labelKey?: MenuLabel
   command?: string
   action?: DesktopMenuAction
   role?: DesktopMenuRole
@@ -75,7 +77,7 @@ export function nextDesktopZoomLevel(factor: number, direction: "in" | "out"): D
 
 export type DesktopMenu = {
   id: string
-  labelKey: DesktopNativeKey
+  labelKey: MenuLabel
   role?: DesktopMenuRole
   items?: DesktopMenuEntry[]
   platforms?: DesktopMenuPlatform[]
@@ -292,31 +294,4 @@ export const DESKTOP_MENU: DesktopMenu[] = [
 
 export function desktopMenuVisible(item: { platforms?: DesktopMenuPlatform[] }, platform: DesktopMenuPlatform) {
   return !item.platforms || item.platforms.includes(platform)
-}
-
-/** What a GUI plugin's menubar item names in `after`: a built-in item's command, action, or role. */
-export function desktopMenuKey(entry: DesktopMenuEntry) {
-  if (entry.type === "separator") return undefined
-
-  return entry.command ?? entry.action ?? entry.role
-}
-
-/** A menu entry with the key a plugin item's `after` can name. */
-export type DesktopMenuPlaced<Entry> = { readonly key?: string; readonly entry: Entry }
-
-/** Places plugin items after the entry their `after` names, or at the end of the menu. */
-export function desktopMenuWithPlugins<Entry, Extra extends { readonly id: string; readonly after?: string }>(
-  base: readonly DesktopMenuPlaced<Entry>[],
-  extra: readonly Extra[],
-) {
-  const list: DesktopMenuPlaced<Entry | Extra>[] = [...base]
-
-  extra.forEach((item) => {
-    const next = { key: item.id, entry: item }
-    const index = item.after ? list.findIndex((entry) => entry.key === item.after) : -1
-
-    list.splice(index < 0 ? list.length : index + 1, 0, next)
-  })
-
-  return list
 }

@@ -1,5 +1,5 @@
 import { createResource, onCleanup, type JSX } from "solid-js"
-import { pluginIconName, type Entry } from "@opencode/plugin/gui/host"
+import { PluginContext, pluginIconName, type Entry } from "@opencode/plugin/gui/host"
 import { pluralCategory } from "@opencode/ui/context/i18n"
 import { registerIcons } from "@opencode/ui/icons/registry"
 import { useTheme } from "@opencode/ui/theme/context"
@@ -7,8 +7,7 @@ import { toaster } from "@opencode/ui/toast"
 import { useLanguage } from "@/runtime/i18n/language"
 import { ui } from "@/runtime/plugin/ui"
 import { showToast } from "@/shell/notifications/toast"
-import type { BuiltinLocale } from "../../plugin/src/gui/builtin"
-import { PluginContext } from "../../plugin/src/gui/internal"
+import type { BuiltinLocale } from "@opencode/plugin/gui/builtin"
 import {
   type App,
   type Appearance,
@@ -23,7 +22,7 @@ import {
   type Servers,
   type Toasts,
   type Workspaces,
-} from "../../plugin/src/gui/index"
+} from "@opencode/plugin/gui"
 
 const definitions = import.meta.glob<Entry>("../../gui-plugins/src/*/index.ts", { eager: true, import: "default" })
 const styles = import.meta.glob<string>("../../gui-plugins/src/*/*.css", {
@@ -59,7 +58,7 @@ function createLabContext(id: string, definition: Entry) {
   const [catalog] = createResource(language.locale, (locale) => loadMessages(definition.i18n, locale), {
     initialValue: definition.i18n?.en ?? {},
   })
-  const apis = createLabHostApis("web")
+  const apis = createLabHostApis()
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   const unavailable = (name: string) => () => {
@@ -80,10 +79,7 @@ function createLabContext(id: string, definition: Entry) {
     list: () => [],
     provide: unavailable("ctx.provide"),
     ...Object.fromEntries(Object.entries(apis).map(([name, create]) => [name, create()])),
-    // Pages render built-ins on the web, outside any route: no plugin options or plugin server client.
     desktop: undefined,
-    options: {},
-    client: undefined,
     t: (key: string, params?: Params) => {
       const template = catalog.latest[key]
       if (template !== undefined) return resolveTemplate(template, params)
@@ -97,7 +93,7 @@ function createLabContext(id: string, definition: Entry) {
     },
   }
   // The HostApis a page has no stand-in for fail when read.
-  ;["layout", "sessions", "screen", "storage", "system", "dialogs", "tabs", "links", "embeds"].forEach((name) =>
+  ;["layout", "sessions", "screen", "storage", "system", "dialogs", "tabs", "links"].forEach((name) =>
     Object.defineProperty(context, name, { get: unavailable(`ctx.${name}`) }),
   )
   return context as unknown as Context
@@ -107,9 +103,9 @@ function createLabContext(id: string, definition: Entry) {
  * The host's app, locale, appearance, router, keybind, server, workspace, toast, attention, command and UI APIs for a
  * page, by context property.
  */
-export function createLabHostApis(platform: App["platform"]) {
+export function createLabHostApis() {
   const language = useLanguage()
-  const app: App = { name: "opencode", version: "", channel: "dev", platform, packaged: false }
+  const app: App = { name: "opencode", version: "", channel: "dev", platform: "web" }
   // Built-ins such as the debug bar also override the direction.
   const locale: BuiltinLocale = {
     locale: language.intl,

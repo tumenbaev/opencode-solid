@@ -7,16 +7,13 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { matchKeybind, parseKeybind, useCommand } from "@/shell/commands/command"
 import {
   DESKTOP_MENU,
-  desktopMenuKey,
   desktopMenuVisible,
-  desktopMenuWithPlugins,
   type DesktopMenu,
   type DesktopMenuAction,
   type DesktopMenuEntry,
 } from "@/shell/commands/desktop-menu"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useLanguage } from "@/runtime/i18n/language"
-import { useMenubarItems } from "@/runtime/plugin/menubar-items"
 
 const accelerators = DESKTOP_MENU.flatMap((menu) => menu.items ?? []).flatMap((entry) => {
   if (entry.type === "separator" || !entry.action || !entry.accelerator?.windows) return []
@@ -37,15 +34,7 @@ export function WindowsAppMenu(props: {
 }) {
   let lastFocused: HTMLElement | undefined
   const language = useLanguage()
-  const menubar = useMenubarItems()
-
-  const entries = (menu: DesktopMenu) =>
-    desktopMenuWithPlugins(
-      (menu.items ?? [])
-        .filter((entry) => desktopMenuVisible(entry, "windows"))
-        .map((entry) => ({ key: desktopMenuKey(entry), entry })),
-      menubar?.items().filter((item) => item.menu === menu.id) ?? [],
-    )
+  const entries = (menu: DesktopMenu) => menu.items?.filter((entry) => desktopMenuVisible(entry, "windows"))
 
   const rememberFocus = () => {
     const active = document.activeElement
@@ -129,19 +118,7 @@ export function WindowsAppMenu(props: {
               {(menu) => (
                 <DesktopMenuSubmenu label={language.t(menu.labelKey)}>
                   <For each={entries(menu)}>
-                    {(item) => {
-                      const entry = item.entry
-
-                      // Static menu data: an early return keeps the union narrowing a Show fallback would lose.
-                      if ("menu" in entry)
-                        return (
-                          <DesktopMenuItem
-                            label={entry.label}
-                            disabled={!entry.enabled}
-                            onSelect={() => menubar?.run(entry.id)}
-                          />
-                        )
-
+                    {(entry) => {
                       if (entry.type === "separator") return <Menu.Separator />
 
                       // Plain accessors rather than conditional JSX expressions, which compile to memos created

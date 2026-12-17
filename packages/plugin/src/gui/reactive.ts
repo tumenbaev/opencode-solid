@@ -37,7 +37,7 @@ type Run = { readonly value: unknown; readonly generation?: number } | undefined
  * Runs `fn` once per key, like `<Show keyed>`: each active generation of a `Live` accessor, or each identity of a plain
  * accessor's value. Each run, and each run of `otherwise` while there is no key, has its own owner: its
  * `onCleanup` and its registrations end with it. This is the way plugin code runs side effects reactively; use it
- * only to sync with something outside Solid (the DOM, a widget, an Ipc subscription), never to set state from state.
+ * only to sync with something outside Solid (the DOM, a widget, a subscription), never to set state from state.
  * Call it under an owner: in setup, or in a component.
  *
  * A plain accessor that builds an object, such as `{ directory, tab }`, gives a new key each time it reads, even when

@@ -34,7 +34,8 @@ and `--cli` builds just the CLI. See [browser setup](packages/app/README.md) for
 - `bun run test` runs the app's unit and simulated browser suites. For other workspaces, run
   `bun run --cwd packages/session-ui test` or substitute the package you changed.
 - See [app testing](packages/app/README.md) for Playwright. `packages/lab` supports component tests.
-  Some shared plugin code and tests use desktop types or fixtures; the web build does not run Electron.
+- The [GUI host](packages/gui-plugins/README.md) runs built-in browser features only. Desktop browsers
+  and mobile PWAs use the same build. Server plugins run on the OpenCode service, not in the page.
 
 ## Provenance
 

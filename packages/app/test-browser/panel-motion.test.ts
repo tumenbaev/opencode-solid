@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "bun:test"
 import { batch, createRoot, createSignal } from "solid-js"
-import { createPanelMotion, guardClosingFocus, holdLandingWidth, panelsMoving } from "../src/shell/panel-motion"
+import { createPanelMotion, guardClosingFocus, holdLandingWidth } from "../src/shell/panel-motion"
 
 let frames: Map<number, FrameRequestCallback>
 
@@ -195,19 +195,6 @@ it("runs settled work once the flight lands, dropping work queued before a turna
   expect(ran).toEqual(["closed"])
   panel.motion.whenSettled(() => ran.push("at rest"))
   expect(ran).toEqual(["closed", "at rest"])
-})
-
-it("reports a flight from its first frame until it lands, for native views to hide", () => {
-  const panel = setup(true)
-  expect(panelsMoving()).toBe(false)
-
-  panel.setOpen(false)
-  expect(panelsMoving()).toBe(true)
-  frame()
-  panel.setOpen(true)
-  expect(panelsMoving()).toBe(true)
-  settle()
-  expect(panelsMoving()).toBe(false)
 })
 
 it("holds content beside the panel at its landing width for the flight, its anchor's edge travelling smoothly", () => {

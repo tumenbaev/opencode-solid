@@ -1,4 +1,4 @@
-// The window host's internals that the public SDK's helpers read. `gui/host` re-exports them for the hosts; the
+// The window host's internals that the public SDK's helpers read. `gui/host` re-exports them for the app; the
 // public `@opencode/plugin/gui` does not.
 
 import { createContext, type Accessor, type JSX } from "solid-js"

@@ -1,7 +1,5 @@
 import { Match } from "effect"
-import { createEffect, createMemo, Show, type ParentProps } from "solid-js"
-import { usePlatform } from "@/runtime/platform/platform"
-import { ServerConnection, useServers } from "@/runtime/server/registry"
+import { createMemo, Show, type ParentProps } from "solid-js"
 import { useCurrentRoute } from "@/shell/state/layout"
 import { useTabs } from "@/shell/tabs/tabs"
 import { Contribution } from "./render"
@@ -81,33 +79,4 @@ export function PluginServerCover(props: ParentProps) {
       </Show>
     </div>
   )
-}
-
-/** Tells main the server endpoints so main plugins can reach them. */
-export function PluginServerEndpoints() {
-  const servers = useServers()
-  const bridge = usePlatform().plugins
-
-  if (bridge) {
-    const sent = { value: "" }
-    createEffect(() => {
-      const endpoints = servers.list.flatMap((conn) => {
-        // Main knows the built-in server first-hand; a contributed server has no endpoint until it is ready.
-        const http = ServerConnection.http(conn)
-
-        if (conn.type === "sidecar" || !http) return []
-        const endpoint = { id: ServerConnection.key(conn), url: http.url }
-
-        return [http.password ? { ...endpoint, password: http.password } : endpoint]
-      })
-
-      const value = JSON.stringify(endpoints)
-
-      if (value === sent.value) return
-      sent.value = value
-      bridge.configure(endpoints)
-    })
-  }
-
-  return null
 }

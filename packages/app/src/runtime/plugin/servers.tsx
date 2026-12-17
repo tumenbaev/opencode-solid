@@ -78,11 +78,9 @@ function createPluginServers() {
 
   const sources = createMemo(() => host.items(Server).toSorted((a, b) => (a.value.order ?? 0) - (b.value.order ?? 0)))
 
-  // Startup waits once for every source to report or for its main entry to fail; one that reloads later does not hide
-  // the app again.
+  // Startup waits once for every source to report. Later reloads do not hide the app again.
   createRenderEffect(() => {
-    if (host.ready() && sources().every((item) => item.value.ready || host.mainFailed(item.plugin)))
-      host.gate({ type: "sources.settled" })
+    if (host.ready() && sources().every((item) => item.value.ready)) host.gate({ type: "sources.settled" })
   })
 
   // Only a ready source reports its complete inventory. One that reloads, fails or has not started keeps its last

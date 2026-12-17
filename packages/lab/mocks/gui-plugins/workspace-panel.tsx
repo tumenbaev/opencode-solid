@@ -8,9 +8,9 @@ import { Contribution, PluginStyles } from "@/runtime/plugin/render"
 import { persistedHandle } from "@/runtime/plugin/stores"
 import { builtins } from "../../../gui-plugins/src/renderer"
 import { fileTabId } from "../../../gui-plugins/src/file/path"
-import { BuiltinPanel, type BuiltinLayout } from "../../../plugin/src/gui/builtin"
-import { PanelContext } from "../../../plugin/src/gui/host"
-import type { ComposerDelivery, Layout, PanelFrame, Storage } from "../../../plugin/src/gui"
+import { BuiltinPanel, type BuiltinLayout } from "@opencode/plugin/gui/builtin"
+import { PanelContext } from "@opencode/plugin/gui/host"
+import type { ComposerDelivery, Layout, PanelFrame, Storage } from "@opencode/plugin/gui"
 import { createLabHostApis } from "../../src/plugin"
 import { createWorkspace, type ChangesScenario } from "./workspace"
 
@@ -56,7 +56,7 @@ export default function WorkspacePanel(props: {
 
   if (props.path?.includes("/")) workspace.screen.file.tree.expand(props.path.slice(0, props.path.lastIndexOf("/")))
 
-  const apis = createLabHostApis("web")
+  const apis = createLabHostApis()
 
   const [tab, setTab] = createSignal(
     props.plugin === "review" ? "changes" : props.path ? fileTabId(workspace.screen.file, props.path) : "open",
@@ -125,7 +125,6 @@ export default function WorkspacePanel(props: {
             save: async () => false,
             openExternal() {},
           }),
-          embeds: () => ({ View: () => null, capture: async () => undefined }),
           tabs: () => ({ list: () => [], open() {}, focus() {}, move() {}, close() {} }),
         }}
         whenMounted={(run) => {
