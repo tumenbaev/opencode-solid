@@ -1208,9 +1208,6 @@ export const dict = {
   "sidebar.recent.unpin": "Ապամրացնել",
   "sidebar.recent.moveUp": "Տեղափոխել վեր",
   "sidebar.recent.moveDown": "Տեղափոխել վար",
-  "settings.experimental.row.newTimeline.title": "Նոր ժամանակագիծ",
-  "settings.experimental.row.newTimeline.description":
-    "Վերանախագծված նիստի ժամանակագիծ, որը խմբավորում է գործակալի արածը՝ մեկ կարգավիճակի տողով քայլի տակ",
   "settings.experimental.row.sidebarOrganize.title": "Կազմակերպել ուղղահայաց կողագոտին",
   "settings.experimental.row.sidebarOrganize.description":
     "Ընտրեք, թե ինչպես են նիստերը ցուցադրվում կողագոտում։ Կիրառվում է միայն կողային ներդիրների դեպքում։",

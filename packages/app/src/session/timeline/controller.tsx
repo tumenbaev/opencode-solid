@@ -35,10 +35,8 @@ import {
   type SessionHeaderTitleEffect,
   type SessionHeaderTitleEvent,
 } from "./header-actions-machine"
-import { createTimelineProjection } from "./projection"
-import { createNextTimelineProjection } from "@opencode/session-ui/timeline-next"
+import { createTimelineProjection } from "@opencode/session-ui/timeline/projection"
 import { useServer } from "@/runtime/server/current"
-import type { ReasoningMode } from "@opencode/session-ui/timeline/projection"
 
 const emptyMessages: SessionMessageInfo[] = []
 
@@ -74,11 +72,9 @@ export type TimelineSessionSource = {
 export function createTimelineController(input: {
   session: TimelineSessionSource
   active: Accessor<boolean>
-  /** Whether this timeline is the New timeline experiment. */
-  next: boolean
   /** The server's `full_codemode` flag: without it, a script's changes neither show nor count. */
   scriptDiffs: Accessor<boolean>
-  /** Flatten Code Mode scripts into native rows in the New timeline even when `full_codemode` is on. */
+  /** Flatten Code Mode scripts into native rows even when `full_codemode` is on. */
   flattenCodeMode?: Accessor<boolean>
 }) {
   const navigate = useNavigate()
@@ -202,17 +198,7 @@ export function createTimelineController(input: {
     }
   })
 
-  const reasoningMode = (): ReasoningMode =>
-    timelineDetail().thinking.placement === "hidden"
-      ? "hidden"
-      : timelineDetail().thinking.details === "expanded"
-        ? "full"
-        : "compact"
-
-  const shellToolPartsExpanded = () => timelineDetail().shell.details === "expanded"
-  const editToolPartsExpanded = () => timelineDetail().edit.details === "expanded"
-
-  const projectionInput = {
+  const projection = createTimelineProjection({
     sessionMessages: projectedMessages,
     status: input.session.data.status,
     timelineDetail,
@@ -220,19 +206,8 @@ export function createTimelineController(input: {
     queuedCompactionIDs,
     turnDiffs: settings.general.showTurnDiffs,
     scriptDiffs: input.scriptDiffs,
-  }
-
-  const projection = input.next
-    ? createNextTimelineProjection({
-        ...projectionInput,
-        flattenCodeMode: input.flattenCodeMode,
-      })
-    : createTimelineProjection({
-        ...projectionInput,
-        reasoningMode,
-        shellToolDefaultOpen: shellToolPartsExpanded,
-        editToolDefaultOpen: editToolPartsExpanded,
-      })
+    flattenCodeMode: input.flattenCodeMode,
+  })
 
   const errorMessage = (cause: unknown) =>
     Option.match(decodeErrorData(cause), {
@@ -438,9 +413,6 @@ export function createTimelineController(input: {
       showHeader,
       projection,
       timelineDetail,
-      reasoningMode,
-      shellToolPartsExpanded,
-      editToolPartsExpanded,
     },
     title: {
       view: createMemo(() => selectSessionHeaderTitleView(titleState())),

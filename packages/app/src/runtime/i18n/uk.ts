@@ -1309,9 +1309,6 @@ export const dict = {
   "sidebar.recent.unpin": "Відкріпити",
   "sidebar.recent.moveUp": "Перемістити вгору",
   "sidebar.recent.moveDown": "Перемістити вниз",
-  "settings.experimental.row.newTimeline.title": "Нова хронологія",
-  "settings.experimental.row.newTimeline.description":
-    "Перероблена хронологія сесії, що групує дії агента, з одним рядком статусу під кроком",
   "settings.experimental.row.sidebarOrganize.title": "Упорядкування вертикальної бічної панелі",
   "settings.experimental.row.sidebarOrganize.description":
     "Виберіть, як показувати сесії на бічній панелі. Застосовується лише до бічних вкладок.",

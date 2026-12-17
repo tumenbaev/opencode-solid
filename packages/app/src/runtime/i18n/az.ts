@@ -1215,9 +1215,6 @@ export const dict = {
   "sidebar.recent.unpin": "Sancağı götür",
   "sidebar.recent.moveUp": "Yuxarı köçür",
   "sidebar.recent.moveDown": "Aşağı köçür",
-  "settings.experimental.row.newTimeline.title": "Yeni zaman xətti",
-  "settings.experimental.row.newTimeline.description":
-    "Agentin etdiklərini qruplaşdıran və gedişin altında bir status sətri göstərən yenidən dizayn edilmiş sessiya zaman xətti",
   "settings.experimental.row.sidebarOrganize.title": "Şaquli yan paneli təşkil et",
   "settings.experimental.row.sidebarOrganize.description":
     "Sessiyaların yan paneldə necə siyahılanacağını seçin. Yalnız yan tablara aiddir.",

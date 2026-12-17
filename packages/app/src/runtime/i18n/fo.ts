@@ -1205,9 +1205,6 @@ export const dict = {
   "sidebar.recent.unpin": "Loys",
   "sidebar.recent.moveUp": "Flyt upp",
   "sidebar.recent.moveDown": "Flyt niður",
-  "settings.experimental.row.newTimeline.title": "Nýggj tíðarlinja",
-  "settings.experimental.row.newTimeline.description":
-    "Ein umskipað setutíðarlinja, sum bólkar tað, agenturin gjørdi, við einari støðulinju undir umfarinum",
   "settings.experimental.row.sidebarOrganize.title": "Skipa loddrættu síðulinjuna",
   "settings.experimental.row.sidebarOrganize.description":
     "Vel hvussu setur verða listaðar í síðulinjuni. Er bert galdandi fyri síðuflipar.",

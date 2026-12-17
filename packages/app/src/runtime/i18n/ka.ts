@@ -1212,9 +1212,6 @@ export const dict = {
   "sidebar.recent.unpin": "მიმაგრების მოხსნა",
   "sidebar.recent.moveUp": "ზემოთ გადატანა",
   "sidebar.recent.moveDown": "ქვემოთ გადატანა",
-  "settings.experimental.row.newTimeline.title": "ახალი დროის ხაზი",
-  "settings.experimental.row.newTimeline.description":
-    "სესიის გადამუშავებული დროის ხაზი, რომელიც აჯგუფებს აგენტის ქმედებებს და სვლის ქვემოთ აჩვენებს ერთ სტატუსის ხაზს",
   "settings.experimental.row.sidebarOrganize.title": "ვერტიკალური გვერდითი ზოლის ორგანიზება",
   "settings.experimental.row.sidebarOrganize.description":
     "აირჩიეთ, როგორ ჩამოითვალოს სესიები გვერდით ზოლში. ეხება მხოლოდ გვერდით ჩანართებს.",

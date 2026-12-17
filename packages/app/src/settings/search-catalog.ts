@@ -162,16 +162,9 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   },
   {
     tab: "experimental",
-    label: "settings.experimental.row.newTimeline.title",
-    target: "settings-new-timeline",
-    description: "settings.experimental.row.newTimeline.description",
-    keywords: "new timeline redesign activity explored edited ran grouping status",
-  },
-  {
-    tab: "experimental",
     label: "settings.experimental.row.newCodeModeTimeline.title",
     target: "settings-new-code-mode-timeline",
-    description: "settings.experimental.row.newCodeModeTimeline.description",
+    description: "settings.experimental.row.flattenCodeMode.description",
     keywords: "new code mode timeline flatten execute scripts tools",
   },
   // Matches newNavigationAvailable in settings/model.tsx (local and dev builds, and any dev server); that module is

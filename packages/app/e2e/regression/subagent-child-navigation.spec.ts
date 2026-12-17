@@ -79,7 +79,9 @@ test("keeps the parent title anchored when opening a subagent", async ({ page })
     // Measuring before then can read the detached heading, whose empty bounds put the start at 0.
     const card = page.locator(`a[href="${sessionHref(childID)}"]`)
     await expect(card).toBeVisible()
-    const start = await titleInlineStart(page.locator("[data-session-title]").getByRole("heading", { name: parentTitle }))
+    const start = await titleInlineStart(
+      page.locator("[data-session-title]").getByRole("heading", { name: parentTitle }),
+    )
 
     await card.click()
     await expectSessionTitle(page, taskDescription)
@@ -175,7 +177,7 @@ test("navigates from a running subagent card without a background control", asyn
   })
   const hint = page.getByRole("button", { name: /move running work to the background/i })
   await expect(hint).toHaveCount(0)
-  await page.locator('[data-component="task-tool-card"]').click()
+  await page.locator(`a[href$="/session/${runningChildID}"]`).click()
   await expect(page).toHaveURL(new RegExp(`/session/${runningChildID}$`))
   await expect(hint).toHaveCount(0)
 })

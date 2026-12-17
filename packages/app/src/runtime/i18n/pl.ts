@@ -1266,9 +1266,6 @@ export const dict = {
   "sidebar.recent.unpin": "Odepnij",
   "sidebar.recent.moveUp": "Przenieś w górę",
   "sidebar.recent.moveDown": "Przenieś w dół",
-  "settings.experimental.row.newTimeline.title": "Nowa oś czasu",
-  "settings.experimental.row.newTimeline.description":
-    "Przeprojektowana oś czasu sesji, która grupuje działania agenta, z jednym wierszem statusu pod turą",
   "settings.experimental.row.sidebarOrganize.title": "Porządkuj pionowy pasek boczny",
   "settings.experimental.row.sidebarOrganize.description":
     "Wybierz sposób wyświetlania sesji na pasku bocznym. Dotyczy tylko kart bocznych.",

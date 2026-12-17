@@ -8,7 +8,7 @@ import {
 } from "@tanstack/solid-virtual"
 import { isScrollKeyTarget, scrollKey, scrollKeyOwner, ScrollView } from "@opencode/ui/scroll-view"
 import { Predicate } from "effect"
-import { Timeline, TimelineRow } from "@opencode/session-ui/timeline/projection"
+import { resolveContent, TimelineRow, type createTimelineProjection } from "@opencode/session-ui/timeline/projection"
 import { useLanguage } from "@/runtime/i18n/language"
 import {
   batch,
@@ -23,11 +23,10 @@ import {
   type Accessor,
   type JSX,
 } from "solid-js"
-import { createStore, reconcile } from "solid-js/store"
+import { createStore } from "solid-js/store"
 import { Key } from "@solid-primitives/keyed"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createDesktop } from "@/runtime/platform/layout"
-import type { createTimelineProjection } from "./projection"
 import { observeElementOffsetReconnectAware } from "./observe-element-offset"
 import { filterVirtualIndexes } from "./virtual-items"
 import {
@@ -96,8 +95,6 @@ type Input = {
   active?: Accessor<boolean>
   sessionKey: Accessor<string>
   presentationKey?: Accessor<string>
-  /** Whether what the user opened or closed survives a change of detail setting, as in the New timeline. */
-  keepsDisclosure?: boolean
   projection: Projection
   showHeader: Accessor<boolean>
   /** Whether the timeline follows the newest content. Drives every anchoring decision. */
@@ -169,9 +166,8 @@ export function createTimelineVirtualizer(input: Input) {
   const [viewRoot, setViewRoot] = createSignal<HTMLDivElement>()
   const bottomInset = () => input.bottomInset?.() ?? 0
 
-  const [toolOpen, setToolOpen] = createStore<Record<string, boolean | undefined>>(
-    (input.keepsDisclosure ? entry : cached)?.toolOpen ?? {},
-  )
+  // Disclosure belongs to the session, even when a detail change invalidates the measurements.
+  const [toolOpen, setToolOpen] = createStore<Record<string, boolean | undefined>>(entry?.toolOpen ?? {})
 
   const patchGroupKeys = cached?.patchGroupKeys ?? new Map<string, string>()
   createEffect(
@@ -179,8 +175,6 @@ export function createTimelineVirtualizer(input: Input) {
       () => input.presentationKey?.(),
       () => {
         patchGroupKeys.clear()
-
-        if (!input.keepsDisclosure) setToolOpen(reconcile({}))
       },
       { defer: true },
     ),
@@ -511,7 +505,7 @@ export function createTimelineVirtualizer(input: Input) {
     if (!active()) return false
 
     const matches = (ref: { messageID: string; partID: string }) => {
-      const content = Timeline.resolveContent(input.projection.messageByID().get(ref.messageID), ref.partID)
+      const content = resolveContent(input.projection.messageByID().get(ref.messageID), ref.partID)
 
       return (
         content?.type === "tool" &&

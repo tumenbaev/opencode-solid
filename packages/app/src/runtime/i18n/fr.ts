@@ -1264,9 +1264,6 @@ export const dict = {
   "sidebar.recent.unpin": "Désépingler",
   "sidebar.recent.moveUp": "Monter",
   "sidebar.recent.moveDown": "Descendre",
-  "settings.experimental.row.newTimeline.title": "Nouvelle chronologie",
-  "settings.experimental.row.newTimeline.description":
-    "Une chronologie de session repensée qui regroupe les actions de l’agent, avec une seule ligne d’état sous le tour",
   "settings.experimental.row.sidebarOrganize.title": "Organiser la barre latérale verticale",
   "settings.experimental.row.sidebarOrganize.description":
     "Choisissez comment les sessions sont listées dans la barre latérale. S’applique uniquement aux onglets latéraux.",

@@ -1257,9 +1257,6 @@ export const dict = {
   "sidebar.recent.unpin": "Zrušiť pripnutie",
   "sidebar.recent.moveUp": "Posunúť nahor",
   "sidebar.recent.moveDown": "Posunúť nadol",
-  "settings.experimental.row.newTimeline.title": "Nová časová os",
-  "settings.experimental.row.newTimeline.description":
-    "Prepracovaná časová os relácie, ktorá zoskupuje činnosť agenta, s jedným stavovým riadkom pod krokom",
   "settings.experimental.row.sidebarOrganize.title": "Usporiadanie zvislého bočného panela",
   "settings.experimental.row.sidebarOrganize.description":
     "Vyberte, ako sa relácie zobrazujú v bočnom paneli. Platí iba pre bočné karty.",

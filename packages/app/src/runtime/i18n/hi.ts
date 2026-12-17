@@ -1210,9 +1210,6 @@ export const dict = {
   "sidebar.recent.unpin": "अनपिन करें",
   "sidebar.recent.moveUp": "ऊपर ले जाएँ",
   "sidebar.recent.moveDown": "नीचे ले जाएँ",
-  "settings.experimental.row.newTimeline.title": "नई टाइमलाइन",
-  "settings.experimental.row.newTimeline.description":
-    "नए डिज़ाइन वाली सेशन टाइमलाइन जो एजेंट के कार्यों को समूहित करती है, और टर्न के नीचे एक स्थिति पंक्ति दिखाती है",
   "settings.experimental.row.sidebarOrganize.title": "लंबवत साइडबार व्यवस्थित करें",
   "settings.experimental.row.sidebarOrganize.description":
     "चुनें कि साइडबार में सेशन कैसे सूचीबद्ध हों। केवल साइड टैब पर लागू होता है।",

@@ -1214,9 +1214,6 @@ export const dict = {
   "sidebar.recent.unpin": "Nyahsemat",
   "sidebar.recent.moveUp": "Alih ke atas",
   "sidebar.recent.moveDown": "Alih ke bawah",
-  "settings.experimental.row.newTimeline.title": "Garis masa baharu",
-  "settings.experimental.row.newTimeline.description":
-    "Garis masa sesi yang direka semula yang mengumpulkan perkara yang dilakukan ejen, dengan satu baris status di bawah giliran",
   "settings.experimental.row.sidebarOrganize.title": "Susun bar sisi menegak",
   "settings.experimental.row.sidebarOrganize.description":
     "Pilih cara sesi disenaraikan dalam bar sisi. Hanya terpakai pada tab sisi.",

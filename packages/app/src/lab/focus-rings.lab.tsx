@@ -234,7 +234,7 @@ const groups: Group[] = [
       {
         name: "Collapsible trigger",
         source: "ui/src/components/collapsible.css",
-        note: "Was background only, like a list row, though it is a standalone disclosure (Settings › Timeline › Advanced). Now the default ring, with a 4px radius. The new timeline's tool rows ring their line of text instead (timeline-next.css).",
+        note: "Was background only, like a list row, though it is a standalone disclosure (Settings › Timeline › Advanced). Now the default ring, with a 4px radius. The timeline's tool rows ring their line of text instead (timeline.css).",
         render: () => (
           <Collapsible variant="ghost">
             <Collapsible.Trigger>

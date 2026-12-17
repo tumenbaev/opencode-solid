@@ -66,7 +66,20 @@ test("merges adjacent reads when tools render outside a Used group", async ({ mo
   const reads = root.locator('[data-timeline-row="AssistantPart"] [data-component="read-tool-group"]')
   await expect(reads).toHaveCount(9)
 
-  for (const [index, text] of runs.entries())
+  await expect(reads.locator('[data-slot="basic-tool-tool-subtitle"]')).toHaveText([
+    "5 files",
+    "4 files",
+    "4 files",
+    "context.tsx",
+    "7 files",
+    "10 files",
+    "12 files",
+    "9 files",
+    "11 files",
+  ])
+  for (const [index, text] of runs.entries()) {
+    if (index < 3) await reads.nth(index).click()
     await expect(reads.nth(index).locator('[data-slot="basic-tool-tool-subtitle"]')).toHaveText(text)
+  }
   await expect(root.locator('[data-component="reasoning-part"]')).toHaveCount(8)
 })

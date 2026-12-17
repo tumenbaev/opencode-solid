@@ -22,10 +22,7 @@ describe("place", () => {
         { kind: "text", id: "a" },
       ],
       custom({ commentary: { placement: "grouped" } }),
-      {
-        timeline: "next",
-        commentary: [true, false],
-      },
+      [true, false],
     )
 
     expect(placed.map((item) => [item.category, item.group])).toEqual([
@@ -37,69 +34,80 @@ describe("place", () => {
   test("commentary follows the commentary setting", () => {
     const text = [{ kind: "text" as const }]
 
-    const placement = (detail: TimelineDetail) =>
-      place(text, detail, { timeline: "current", commentary: [true] })[0]!.placement
+    const placement = (detail: TimelineDetail) => place(text, detail, [true])[0]!.placement
 
     expect(placement(custom({ commentary: { placement: "grouped" } }))).toBe("grouped")
     expect(placement(custom({ commentary: { placement: "hidden" } }))).toBe("hidden")
-    expect(place(text, custom({}), { timeline: "current" })[0]).toEqual({ placement: "separate", group: "part" })
+    expect(place(text, custom({}))[0]).toEqual({ placement: "separate", group: "part", opens: false })
   })
 
-  test("thoughts follow the thinking setting, and open only in the current timeline", () => {
+  test("thoughts follow the thinking setting, and start collapsed", () => {
     const detail = custom({ thinking: { placement: "grouped", details: "expanded" } })
 
-    expect(place([{ kind: "thought" }], detail, { timeline: "current" })[0]).toEqual({
+    expect(place([{ kind: "thought" }], detail)[0]).toEqual({
       category: "thinking",
       placement: "grouped",
       group: "context",
-      opens: true,
+      opens: false,
     })
-    expect(place([{ kind: "thought" }], detail, { timeline: "next" })[0]!.opens).toBe(false)
   })
 
-  test("a failure shows where its setting hides it, and opens in the current timeline", () => {
-    const detail = custom({ tools: { placement: "hidden" } })
+  test("failures remain visible without changing grouping or opening rules", () => {
     const failed = call({ status: "error", failed: true })
+    for (const id of ["quiet", "text-only"]) {
+      expect(place([failed, call({})], preset(id)).map((item) => item.placement)).toEqual(["separate", "hidden"])
+    }
 
-    expect(place([failed], detail, { timeline: "current" })[0]).toMatchObject({ placement: "separate", opens: true })
-    expect(place([call({})], detail, { timeline: "current" })[0]!.placement).toBe("hidden")
+    expect(place([failed], custom({ tools: { placement: "grouped" } }))[0]).toMatchObject({
+      placement: "grouped",
+      group: "context",
+      opens: false,
+    })
+    expect(
+      place(
+        [call({ name: "shell", tool: "shell", mode: "run", background: true, failed: true })],
+        preset("compact"),
+      )[0],
+    ).toMatchObject({ placement: "separate", group: "events" })
   })
 
-  test("a call stopped before it was written hides in the New timeline", () => {
+  test("todo updates never leave an empty row, even on failure", () => {
+    const todo = labTool("todo", "todowrite", "error", { todos: [] })
+    for (const preset of timelinePresets) expect(placeContent(todo, preset.value).placement).toBe("hidden")
+  })
+
+  test("a call stopped before it was written hides", () => {
     const stopped = call({ status: "error", stopped: true, called: false })
 
-    expect(place([stopped], preset("everything"), { timeline: "next" })[0]!.placement).toBe("hidden")
-    expect(place([{ ...stopped, called: true }], preset("everything"), { timeline: "next" })[0]!.placement).toBe(
-      "separate",
-    )
+    expect(place([stopped], preset("everything"))[0]!.placement).toBe("hidden")
+    expect(place([{ ...stopped, called: true }], preset("everything"))[0]!.placement).toBe("separate")
   })
 
-  test("background work stands alone in the New timeline unless its setting groups it", () => {
+  test("background work stands alone unless its setting groups it", () => {
     const shell = call({ name: "shell", tool: "shell", mode: "run", background: true })
 
-    expect(place([shell], preset("everything"), { timeline: "next" })[0]!.group).toBe("events")
-    expect(place([shell], preset("compact"), { timeline: "next" })[0]!.group).toBe("context")
-    expect(place([{ ...shell, failed: true }], preset("compact"), { timeline: "next" })[0]!.group).toBe("events")
+    expect(place([shell], preset("everything"))[0]!.group).toBe("events")
+    expect(place([shell], preset("compact"))[0]!.group).toBe("context")
+    expect(place([{ ...shell, failed: true }], preset("compact"))[0]!.group).toBe("events")
   })
 
   test("the placer places each call once", () => {
     const tool = labTool("r", "read", "completed", { path: "/a.ts" })
     let reads = 0
-    const placeOf = placer(preset("detailed"), "current", (part) => (reads++, placeFactOf(part)))
+    const placeOf = placer(preset("detailed"), (part) => (reads++, placeFactOf(part)))
 
     expect(placeOf(tool)).toBe(placeOf(tool))
     expect(reads).toBe(1)
-    expect(placeOf(tool)).toEqual(placeContent(tool, preset("detailed"), "current"))
+    expect(placeOf(tool)).toEqual(placeContent(tool, preset("detailed")))
   })
 })
 
 describe("placeNotice", () => {
   const switched: SessionMessageInfo = { id: "m", type: "agent-switched", agent: "plan", time: { created: 0 } }
 
-  test("what changed the session stands alone in the New timeline only", () => {
+  test("what changed the session stands alone even when notices are hidden", () => {
     const detail = custom({ notices: { placement: "hidden" } })
 
-    expect(placeNotice(switched, detail, "next")).toBe("separate")
-    expect(placeNotice(switched, detail, "current")).toBe("hidden")
+    expect(placeNotice(switched, detail)).toBe("separate")
   })
 })

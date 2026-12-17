@@ -1214,9 +1214,6 @@ export const dict = {
   "sidebar.recent.unpin": "Lösgör",
   "sidebar.recent.moveUp": "Flytta upp",
   "sidebar.recent.moveDown": "Flytta ned",
-  "settings.experimental.row.newTimeline.title": "Ny tidslinje",
-  "settings.experimental.row.newTimeline.description":
-    "En omgjord sessionstidslinje som grupperar vad agenten gjorde, med en statusrad under turen",
   "settings.experimental.row.sidebarOrganize.title": "Ordna vertikalt sidofält",
   "settings.experimental.row.sidebarOrganize.description":
     "Välj hur sessioner listas i sidofältet. Gäller endast sidoflikar.",

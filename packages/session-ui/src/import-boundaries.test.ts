@@ -31,7 +31,7 @@ describe("Session UI package boundaries", () => {
     expect(exports["./document"]).toBe("./src/document.ts")
     expect(exports["./message"]).toBe("./src/message/current-message.tsx")
     expect(exports["./message-part"]).toBe("./src/components/message-part.tsx")
-    expect(exports["./timeline"]).toBe("./src/timeline/session-timeline.tsx")
+    expect(exports["./timeline"]).toBe("./src/timeline/index.ts")
     expect(exports["./timeline/projection"]).toBe("./src/timeline/projection.ts")
   })
 })

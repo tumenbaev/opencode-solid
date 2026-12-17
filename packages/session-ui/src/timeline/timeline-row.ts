@@ -1,5 +1,4 @@
 import { Data, Match, Predicate } from "effect"
-import { isScriptFilePartID } from "./facts"
 import type { TurnLimitKind } from "./turn-phase-machine"
 
 export type PartRef = {
@@ -57,8 +56,6 @@ export namespace TimelineRow {
   export class AssistantPart extends Data.TaggedClass("AssistantPart")<{
     userMessageID: string
     group: PartGroup
-    previousAssistantPart: boolean
-    spacing?: "tool" | "content"
   }> {}
 
   /** The thought the model is writing, after the finished thoughts (`before`) it follows with nothing between. */
@@ -116,7 +113,7 @@ export namespace TimelineRow {
     files: readonly string[]
   }> {}
 
-  /** How long a turn the user stopped worked, in the New timeline where the setting hides all the agent's activity. */
+  /** How long a turn the user stopped worked, in the timeline where the setting hides all the agent's activity. */
   export class Worked extends Data.TaggedClass("Worked")<{
     userMessageID: string
   }> {}
@@ -175,10 +172,7 @@ export namespace TimelineRow {
       other.from === row.from,
     TurnDivider: () => (other: TimelineRow) => Predicate.isTagged(other, "TurnDivider"),
     AssistantPart: (row) => (other: TimelineRow) =>
-      Predicate.isTagged(other, "AssistantPart") &&
-      other.previousAssistantPart === row.previousAssistantPart &&
-      other.spacing === row.spacing &&
-      sameGroup(other.group, row.group),
+      Predicate.isTagged(other, "AssistantPart") && sameGroup(other.group, row.group),
     Thinking: (row) => (other: TimelineRow) =>
       Predicate.isTagged(other, "Thinking") &&
       sameRef(other.ref, row.ref) &&
@@ -212,17 +206,6 @@ export namespace TimelineRow {
     Activity: () => (other: TimelineRow) => Predicate.isTagged(other, "Activity"),
   })
 
-  /**
-   * A row of the changes a script made, drawn as their own cards, which belongs to the script's block above it. Changes
-   * grouped into a summary row with other edits stand apart from the script, as any other block does.
-   */
-  export function scriptChanges(row: TimelineRow) {
-    if (!Predicate.isTagged(row, "AssistantPart") || row.group.type !== "file") return false
-    const refs = row.group.refs
-
-    return refs.length > 0 && refs.every((ref) => isScriptFilePartID(ref.partID))
-  }
-
   export function equals(a: TimelineRow, b: TimelineRow) {
     return a === b || (a.userMessageID === b.userMessageID && sameFields(a)(b))
   }
@@ -246,36 +229,4 @@ function sameGroup(a: PartGroup, b: PartGroup) {
 
 function sameRef(a: PartRef, b: PartRef) {
   return a.messageID === b.messageID && a.partID === b.partID
-}
-
-export type TimelineRowMap = {
-  TurnGap: { userMessageID: string }
-  UserMessage: { userMessageID: string }
-  Shell: { userMessageID: string; messageID: string }
-  Notice: { userMessageID: string; messageID: string }
-  TurnDivider: { userMessageID: string }
-  AssistantPart: {
-    userMessageID: string
-    group: PartGroup
-    previousAssistantPart: boolean
-    spacing?: "tool" | "content"
-  }
-  Thinking: { userMessageID: string; ref: PartRef; before?: readonly PartRef[] }
-  Retry: { userMessageID: string; attempt: number; message: string; next: number }
-  Error: {
-    userMessageID: string
-    text: string
-    kind?: TurnLimitKind
-    resetAt?: number
-    goWindow?: "5 hour" | "weekly" | "monthly"
-    goUseBalance?: string
-    goUpgrade?: string
-    goProduct?: "go-plus" | "go-teams"
-    goActionKind?: "renew" | "pay" | "update_payment" | "resume" | "add_balance"
-    goActionURL?: string
-  }
-  CompactionQueued: { userMessageID: string; inboxID: string }
-  TurnDiff: { userMessageID: string; messageID: string; from: string; files: readonly string[] }
-  Worked: { userMessageID: string }
-  Activity: { userMessageID: string }
 }

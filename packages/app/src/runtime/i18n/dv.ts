@@ -1247,9 +1247,6 @@ export const dict = {
   "sidebar.recent.unpin": "ޕިން ނަގާ",
   "sidebar.recent.moveUp": "މައްޗަށް ގެންދާ",
   "sidebar.recent.moveDown": "ތިރިއަށް ގެންދާ",
-  "settings.experimental.row.newTimeline.title": "އާ ޓައިމްލައިން",
-  "settings.experimental.row.newTimeline.description":
-    "އޭޖެންޓް ކުރި ކަންތައްތައް ގްރޫޕްކޮށް، ޓަރނުގެ ތިރީގައި އެއް ސްޓޭޓަސް ލައިން ދައްކާ އަލުން ޑިޒައިންކުރި ސެޝަން ޓައިމްލައިން",
   "settings.experimental.row.sidebarOrganize.title": "ވަރޓިކަލް ސައިޑްބާރ ތަރުތީބުކުރާ",
   "settings.experimental.row.sidebarOrganize.description":
     "ސައިޑްބާރުގައި ސެޝަންތައް ލިސްޓްކުރާނެ ގޮތް ހޮވާށެވެ. ފަރާތުގެ ޓެބްތަކަށް އެކަނި ފުދޭ.",

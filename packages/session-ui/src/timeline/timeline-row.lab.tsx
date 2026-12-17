@@ -10,7 +10,7 @@ import { createStore } from "solid-js/store"
 import type { SessionDocument } from "../document"
 import { SessionTimeline } from "./session-timeline"
 import { CommentCard, commentCardTarget } from "../message/comment-card"
-import type { ReasoningMode } from "./projection"
+import type { ReasoningMode } from "./session-timeline"
 import { CurrentSessionProviders, CurrentSessionTimelineLab } from "../lab/current-session-lab"
 import {
   CURRENT_SESSION_ID,
@@ -737,6 +737,15 @@ const InterruptedTurn = {
   ),
 }
 
+// A run of switches with no work between them shows only its net change.
+const modelPrompt = (id: string, text: string, created: number): SessionMessageUser => ({
+  type: "user",
+  id,
+  text,
+  time: { created },
+  metadata: { agent: "build", model: LAB_MODEL },
+})
+
 const AliasedModelNotices = {
   render: () => (
     <CurrentSessionTimelineLab
@@ -753,6 +762,7 @@ const AliasedModelNotices = {
             previous: { providerID: "company-gateway", id: "long-context" },
             time: { created: 1_735_689_590_000 },
           },
+          modelPrompt("msg_lab_prompt_xhigh", "Check the header.", 1_735_689_590_050),
           {
             id: "msg_lab_fast_nano_default",
             type: "model-switched",
@@ -760,6 +770,7 @@ const AliasedModelNotices = {
             previous: { providerID: "company-gateway", id: "fast-nano", variant: "xhigh" },
             time: { created: 1_735_689_590_100 },
           },
+          modelPrompt("msg_lab_prompt_default", "Check the footer.", 1_735_689_590_150),
           {
             id: "msg_lab_fast_nano_high",
             type: "model-switched",
@@ -767,6 +778,7 @@ const AliasedModelNotices = {
             previous: { providerID: "company-gateway", id: "fast-nano" },
             time: { created: 1_735_689_590_200 },
           },
+          modelPrompt("msg_lab_prompt_high", "Review both.", 1_735_689_590_250),
           {
             id: "msg_lab_long_context",
             type: "model-switched",

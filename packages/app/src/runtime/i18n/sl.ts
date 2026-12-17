@@ -1255,9 +1255,6 @@ export const dict = {
   "sidebar.recent.unpin": "Odpni",
   "sidebar.recent.moveUp": "Premakni gor",
   "sidebar.recent.moveDown": "Premakni dol",
-  "settings.experimental.row.newTimeline.title": "Nova časovnica",
-  "settings.experimental.row.newTimeline.description":
-    "Prenovljena časovnica seje, ki združi, kaj je agent naredil, z eno vrstico stanja pod korakom",
   "settings.experimental.row.sidebarOrganize.title": "Organiziraj navpično stransko vrstico",
   "settings.experimental.row.sidebarOrganize.description":
     "Izberite, kako so seje navedene v stranski vrstici. Velja samo za stranske zavihke.",

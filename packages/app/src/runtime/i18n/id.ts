@@ -1273,9 +1273,6 @@ export const dict = {
   "sidebar.recent.unpin": "Lepas sematan",
   "sidebar.recent.moveUp": "Pindahkan ke atas",
   "sidebar.recent.moveDown": "Pindahkan ke bawah",
-  "settings.experimental.row.newTimeline.title": "Garis waktu baru",
-  "settings.experimental.row.newTimeline.description":
-    "Garis waktu sesi yang didesain ulang, mengelompokkan apa yang dilakukan agen, dengan satu baris status di bawah giliran",
   "settings.experimental.row.sidebarOrganize.title": "Atur bilah sisi vertikal",
   "settings.experimental.row.sidebarOrganize.description":
     "Pilih cara sesi dicantumkan di bilah sisi. Hanya berlaku untuk tab samping.",

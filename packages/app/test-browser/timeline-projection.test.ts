@@ -1,17 +1,14 @@
 import { describe, expect, test } from "bun:test"
-import type { SessionMessageAssistant, SessionMessageInfo, SessionStatus } from "@opencode/client/promise"
+import type {
+  SessionMessageAssistant,
+  SessionMessageAssistantTool,
+  SessionMessageInfo,
+  SessionStatus,
+} from "@opencode/client/promise"
+import { timelinePresets } from "@opencode/session-ui/timeline/detail"
+import { createTimelineProjection, resolveContent, TimelineRow } from "@opencode/session-ui/timeline/projection"
 import { createComputed, createRoot } from "solid-js"
 import { createStore, produce } from "solid-js/store"
-import {
-  createReactiveTimelineProjection,
-  reuseTimelineRows,
-  Timeline,
-  TimelineRow,
-  type ReasoningMode,
-} from "@opencode/session-ui/timeline/projection"
-import { createNextTimelineProjection } from "@opencode/session-ui/timeline-next"
-import { timelinePresets } from "@opencode/session-ui/timeline/detail"
-import { createTimelineProjection } from "../src/session/timeline/projection"
 
 const assistant = (id: string, content: SessionMessageAssistant["content"]): SessionMessageAssistant => ({
   id,
@@ -22,342 +19,229 @@ const assistant = (id: string, content: SessionMessageAssistant["content"]): Ses
   content,
 })
 
-for (const factory of [createTimelineProjection, createReactiveTimelineProjection]) {
-  describe(factory.name, () => {
-    test("only crosses the renderable boundary on text deltas, while retaining live content", () => {
-      createRoot((dispose) => {
-        let visits = 0
+const compact = timelinePresets[2].value
+const prompt = { id: "user", type: "user", text: "question", time: { created: 1 } } satisfies SessionMessageInfo
 
-        const [state, setState] = createStore<{ messages: SessionMessageInfo[] }>({
-          messages: [
-            {
-              id: "old",
-              type: "user",
-              text: "history",
-              get time() {
-                visits++
-
-                return { created: 0 }
-              },
+describe("reactive timeline projection", () => {
+  test("only rebuilds rows when text crosses the renderable boundary, while retaining live content", () => {
+    createRoot((dispose) => {
+      let visits = 0
+      const [state, setState] = createStore<{ messages: SessionMessageInfo[] }>({
+        messages: [
+          {
+            id: "old",
+            type: "user",
+            text: "history",
+            time: { created: 0 },
+            // Count visits to the old prompt when the projection decides which rows to show.
+            get contextReplacement() {
+              visits++
+              return undefined
             },
-            assistant("old-answer", [{ type: "text", text: "History remains visible." }]),
-            { id: "user", type: "user", text: "question", time: { created: 1 } },
-            assistant("answer", [{ type: "text", text: "" }]),
-          ],
-        })
-
-        const projection = factory({
-          sessionMessages: () => state.messages,
-          status: () => ({ type: "busy" }),
-          reasoningMode: () => "compact",
-          shellToolDefaultOpen: () => false,
-          editToolDefaultOpen: () => false,
-          pendingInputIDs: () => new Set(),
-        })
-
-        const update = (text: string) =>
-          setState(
-            "messages",
-            3,
-            produce((message) => {
-              if (message.type === "assistant" && message.content[0].type === "text") message.content[0].text = text
-            }),
-          )
-
-        const empty = projection.rows()
-        visits = 0
-        update(" \n\t")
-        expect(projection.rows()).toBe(empty)
-        expect(visits).toBe(0)
-        update("The first visible answer.")
-        const visible = projection.rows()
-        expect(visible.length).toBe(empty.length + 1)
-        expect(visits).toBeGreaterThan(0)
-        visits = 0
-        update("The first visible answer. More streamed words.")
-        expect(projection.rows()).toBe(visible)
-        expect(visits).toBe(0)
-        expect(Timeline.resolveContent(projection.messageByID().get("answer"), "answer:text:0")).toMatchObject({
-          text: "The first visible answer. More streamed words.",
-        })
-        update("")
-        expect(projection.rows()).toEqual(empty)
-        expect(visits).toBeGreaterThan(0)
-        dispose()
+          },
+          assistant("old-answer", [{ type: "text", text: "History remains visible." }]),
+          prompt,
+          assistant("answer", [{ type: "text", text: "" }]),
+        ],
       })
-    })
 
-    test("matches full construction through grouping, notices, history and preference transitions", () => {
-      createRoot((dispose) => {
-        const [state, setState] = createStore<{
-          messages: SessionMessageInfo[]
-          status: SessionStatus
-          reasoning: ReasoningMode
-          shell: boolean
-          edit: boolean
-          pending: Set<string>
-        }>({
-          messages: [
-            assistant("answer", [
-              { type: "reasoning", text: "Inspect the source", time: { created: 1 } },
-              {
-                type: "tool",
-                id: "read",
-                name: "read",
-                state: { status: "completed", input: {}, content: [{ type: "text", text: "read" }], metadata: {} },
-                time: { created: 1 },
-              },
-              { type: "text", text: "" },
-              {
-                type: "tool",
-                id: "shell",
-                name: "shell",
-                state: { status: "running", input: {}, metadata: {} },
-                time: { created: 1 },
-              },
-              {
-                type: "tool",
-                id: "question",
-                name: "question",
-                state: { status: "running", input: {}, metadata: {} },
-                time: { created: 1 },
-              },
-            ]),
-          ],
-          status: { type: "busy" },
-          reasoning: "compact",
-          shell: false,
-          edit: false,
-          pending: new Set<string>(),
-        })
-
-        const projection = factory({
-          sessionMessages: () => state.messages,
-          status: () => state.status,
-          reasoningMode: () => state.reasoning,
-          shellToolDefaultOpen: () => state.shell,
-          editToolDefaultOpen: () => state.edit,
-          pendingInputIDs: () => state.pending,
-        })
-
-        let previous: TimelineRow.TimelineRow[] | undefined
-
-        const verify = () => {
-          const full = Timeline.constructSessionMessageRows(
-            state.messages,
-            state.reasoning !== "hidden",
-            state.status,
-            state.pending,
-            state.shell,
-            state.edit,
-          )
-
-          previous = reuseTimelineRows(previous, full.rows)
-          expect(projection.rows()).toEqual(previous)
-          expect(projection.activeMessageID()).toBe(full.activeMessageID)
-          expect([...projection.rowByKey().keys()]).toEqual(previous.map(TimelineRow.key))
-          expect([...projection.messageByID().keys()]).toEqual(state.messages.map((message) => message.id))
-          previous.forEach((row, index) => {
-            expect(projection.messageRowIndex().get(row.userMessageID)).toBe(
-              previous!.findIndex((item) => item.userMessageID === row.userMessageID),
-            )
-            expect(projection.messageLastRowIndex().get(row.userMessageID)).toBe(
-              previous!.findLastIndex((item) => item.userMessageID === row.userMessageID),
-            )
-            expect(projection.rowByKey().get(TimelineRow.key(row))).toBe(projection.rows()[index])
-          })
-        }
-
-        const change = (update: (message: SessionMessageAssistant) => void) => {
-          setState(
-            "messages",
-            (message) => message.id === "answer",
-            produce((message) => {
-              if (message.type === "assistant") update(message)
-            }),
-          )
-          verify()
-        }
-
-        verify()
-        change((message) => {
-          if (message.content[2].type === "text") message.content[2].text = "Split the context group"
-        })
-        change((message) => {
-          if (message.content[2].type === "text") message.content[2].text = " \n"
-        })
-        change((message) => {
-          if (message.content[0].type === "reasoning") message.content[0].text += " and its callers"
-        })
-        setState("reasoning", "hidden")
-        verify()
-        setState("reasoning", "full")
-        verify()
-        change((message) => {
-          if (message.content[1].type === "tool" && message.content[1].state.status === "completed")
-            message.content[1].state.metadata = { loaded: ["src/example.ts"] }
-        })
-        change((message) => {
-          if (message.content[3].type === "tool")
-            message.content[3].state = {
-              status: "completed",
-              input: {},
-              metadata: {},
-              content: [{ type: "text", text: "ok" }],
-            }
-        })
-        setState("shell", true)
-        verify()
-        change((message) => {
-          if (message.content[4].type === "tool")
-            message.content[4].state = {
-              status: "completed",
-              input: {},
-              metadata: {},
-              content: [{ type: "text", text: "answered" }],
-            }
-        })
-        change((message) => {
-          message.content.push({
-            type: "tool",
-            id: "edit",
-            name: "edit",
-            state: {
-              status: "completed",
-              input: {},
-              metadata: { files: [{ status: "deleted" }] },
-              content: [{ type: "text", text: "edited" }],
-            },
-            time: { created: 1 },
-          })
-        })
-        setState("edit", true)
-        verify()
-        change((message) => {
-          const tool = message.content.at(-1)
-
-          if (tool?.type === "tool" && tool.state.status === "completed")
-            tool.state.metadata = { files: [{ status: "modified" }] }
-        })
-        change((message) => {
-          message.content.push({ type: "reasoning", text: "Working", time: { created: 3 } })
-        })
-        expect(projection.rows().at(-1)?._tag).toBe("Thinking")
-        change((message) => {
-          const part = message.content.at(-1)
-
-          if (part?.type === "reasoning") part.time = { created: 3, completed: 4 }
-        })
-        change((message) => {
-          message.retry = { attempt: 1, at: 3, error: { type: "Retry", message: "retry" } }
-        })
-        change((message) => {
-          message.retry = undefined
-          message.error = { type: "Interrupted", message: "stopped" }
-        })
-        change((message) => {
-          message.error = { type: "Error", message: "failed" }
-        })
-        change((message) => {
-          message.error = undefined
-          message.time.completed = 5
-        })
-        setState("status", { type: "idle" })
-        verify()
-        setState(
-          "messages",
-          produce((messages) =>
-            messages.unshift({ id: "user", type: "user", text: "Earlier page", time: { created: 0 } }),
-          ),
-        )
-        verify()
-        expect(projection.assistantMessagesByParent().get("user")?.[0].id).toBe("answer")
-        expect(projection.userContextByID().get("user")?.agent).toBe("build")
-        setState(
-          "messages",
-          produce((messages) =>
-            messages.push(
-              { id: "notice", type: "synthetic", text: "hidden", time: { created: 6 } },
-              assistant("later", [{ type: "text", text: "Later work" }]),
-            ),
-          ),
-        )
-        verify()
-        setState("messages", (message) => message.id === "notice", { description: "Visible notice" })
-        verify()
-        setState(
-          "messages",
-          produce((messages) => messages.push({ id: "pending", type: "user", text: "Steer", time: { created: 8 } })),
-        )
-        setState("pending", new Set(["pending"]))
-        verify()
-        expect(projection.activeMessageID()).toBe("user")
-        setState("pending", new Set())
-        verify()
-        expect(projection.activeMessageID()).toBe("pending")
-        const all = [...state.messages]
-        setState("messages", (messages) => messages.slice(0, 2))
-        verify()
-        setState("messages", all)
-        verify()
-        change((message) => {
-          message.content = [{ type: "text", text: "Replacement" }]
-        })
-        setState("messages", [])
-        verify()
-        setState("messages", [assistant("new-session", [{ type: "text", text: "New session" }])])
-        verify()
-        dispose()
+      const projection = createTimelineProjection({
+        sessionMessages: () => state.messages,
+        status: () => ({ type: "busy" }),
+        timelineDetail: () => compact,
       })
+
+      const update = (text: string) =>
+        setState(
+          "messages",
+          3,
+          produce((message) => {
+            if (message.type === "assistant" && message.content[0].type === "text") message.content[0].text = text
+          }),
+        )
+
+      const empty = projection.rows()
+      visits = 0
+      update(" \n\t")
+      expect(projection.rows()).toBe(empty)
+      expect(visits).toBe(0)
+
+      update("The first visible answer.")
+      const visible = projection.rows()
+      expect(visible.length).toBe(empty.length + 1)
+      expect(visible[0]).toBe(empty[0])
+      expect(visits).toBeGreaterThan(0)
+
+      visits = 0
+      update("The first visible answer. More streamed words.")
+      expect(projection.rows()).toBe(visible)
+      expect(visits).toBe(0)
+      expect(resolveContent(projection.messageByID().get("answer"), "answer:text:0")).toMatchObject({
+        text: "The first visible answer. More streamed words.",
+      })
+
+      update("")
+      expect(projection.rows()).toEqual(empty)
+      expect(visits).toBeGreaterThan(0)
+      dispose()
     })
   })
-}
 
-test("the New timeline drops a thought that ends without text in one step", () => {
-  createRoot((dispose) => {
-    const [state, setState] = createStore<{ messages: SessionMessageInfo[] }>({
-      messages: [{ id: "user", type: "user", text: "question", time: { created: 1 } }],
+  test("moves the active turn and row indexes when a waiting prompt is delivered", () => {
+    createRoot((dispose) => {
+      const [state, setState] = createStore<{
+        messages: SessionMessageInfo[]
+        status: SessionStatus
+        pending: ReadonlySet<string>
+      }>({
+        messages: [prompt, assistant("answer", [{ type: "text", text: "Working" }])],
+        status: { type: "busy" },
+        pending: new Set(),
+      })
+
+      const projection = createTimelineProjection({
+        sessionMessages: () => state.messages,
+        status: () => state.status,
+        timelineDetail: () => compact,
+        pendingInputIDs: () => state.pending,
+      })
+      const verify = (expected: string[]) => {
+        const rows = projection.rows()
+        expect(rows.map(TimelineRow.key)).toEqual(expected)
+        expect([...projection.rowByKey().keys()]).toEqual(expected)
+        rows.forEach((row, index) => expect(projection.rowByKey().get(expected[index])).toBe(row))
+      }
+      const accepted = ["user-message:user", "assistant-part:part:part:answer:answer:text:0"]
+      const steer = ["turn-gap:pending", "user-message:pending"]
+      verify(accepted)
+
+      setState({
+        messages: [...state.messages, { id: "pending", type: "user", text: "Steer", time: { created: 8 } }],
+        pending: new Set(["pending"]),
+      })
+      verify([...accepted, "activity", ...steer])
+      expect(projection.activeMessageID()).toBe("user")
+      expect([...projection.messageRowIndex()]).toEqual([
+        ["user", 0],
+        ["pending", 3],
+      ])
+      expect([...projection.messageLastRowIndex()]).toEqual([
+        ["user", 2],
+        ["pending", 4],
+      ])
+
+      setState("pending", new Set())
+      verify([...accepted, ...steer])
+      expect(projection.activeMessageID()).toBe("pending")
+      expect([...projection.messageRowIndex()]).toEqual([
+        ["user", 0],
+        ["pending", 2],
+      ])
+      expect([...projection.messageLastRowIndex()]).toEqual([
+        ["user", 1],
+        ["pending", 3],
+      ])
+
+      setState({
+        messages: [assistant("new-session", [{ type: "text", text: "New session" }])],
+        status: { type: "idle" },
+      })
+      verify(["assistant-part:part:part:new-session:new-session:text:0"])
+      expect(projection.activeMessageID()).toBe("new-session")
+      expect([...projection.messageByID().keys()]).toEqual(["new-session"])
+      expect([...projection.messageRowIndex()]).toEqual([["new-session", 0]])
+      dispose()
+    })
+  })
+
+  test("updates read grouping when the detail setting changes or a read loads instructions", () => {
+    const read = (id: string, path: string): SessionMessageAssistantTool => ({
+      id,
+      name: "read",
+      type: "tool",
+      state: { status: "completed", input: { path }, content: [{ type: "text", text: "contents" }], metadata: {} },
+      time: { created: 2, completed: 3 },
     })
 
-    const projection = createNextTimelineProjection({
-      sessionMessages: () => state.messages,
-      status: () => ({ type: "busy" }),
-      timelineDetail: () => timelinePresets.find((preset) => preset.id === "compact")!.value,
+    createRoot((dispose) => {
+      const [state, setState] = createStore<{ messages: SessionMessageInfo[]; preset: "compact" | "everything" }>({
+        messages: [prompt, assistant("answer", [read("source", "src/a.ts"), read("instructions", "src/AGENTS.md")])],
+        preset: "compact",
+      })
+      const projection = createTimelineProjection({
+        sessionMessages: () => state.messages,
+        status: () => ({ type: "idle" }),
+        timelineDetail: () => (state.preset === "compact" ? compact : timelinePresets[0].value),
+      })
+      const groups = () =>
+        projection.rows().flatMap((row) => {
+          if (row._tag !== "AssistantPart") return []
+          const refs = row.group.type === "part" ? [row.group.ref] : row.group.refs
+          return [[row.group.type, ...refs.map((ref) => ref.partID)]]
+        })
+
+      expect(groups()).toEqual([["context", "source", "instructions"]])
+      setState("preset", "everything")
+      expect(groups()).toEqual([["read", "source", "instructions"]])
+
+      setState(
+        "messages",
+        1,
+        produce((message) => {
+          if (message.type !== "assistant") return
+          const tool = message.content[1]
+          if (tool.type === "tool" && tool.state.status === "completed") {
+            tool.state.metadata = { loaded: ["src/AGENTS.md"] }
+          }
+        }),
+      )
+      expect(groups()).toEqual([
+        ["read", "source"],
+        ["part", "instructions"],
+      ])
+      dispose()
     })
+  })
 
-    const published: string[][] = []
+  test("drops a live thought that ends without text in one update", () => {
+    createRoot((dispose) => {
+      const [state, setState] = createStore<{ messages: SessionMessageInfo[] }>({ messages: [prompt] })
+      const projection = createTimelineProjection({
+        sessionMessages: () => state.messages,
+        status: () => ({ type: "busy" }),
+        timelineDetail: () => compact,
+      })
+      const published: string[][] = []
 
-    // Row renderers read the messages and the rows together. That builds the rows of a new step before its thought's
-    // visibility is watched, so the rows hear that the thought ended before its visibility does.
-    createComputed(() => {
-      projection.messageByID()
-      published.push(projection.rows().map(TimelineRow.key))
+      // Renderers read messages as well as rows; that makes the rows hear about a thought ending
+      // before they hear about its resulting visibility change.
+      createComputed(() => {
+        projection.messageByID()
+        published.push(projection.rows().map(TimelineRow.key))
+      })
+
+      setState("messages", 1, assistant("answer", []))
+      setState(
+        "messages",
+        1,
+        produce((message) => {
+          if (message.type === "assistant") message.content.push({ type: "reasoning", text: "", time: { created: 2 } })
+        }),
+      )
+      expect(published.at(-1)).toEqual(["user-message:user", "thinking:user"])
+      published.length = 0
+
+      // Some providers stream thinking with no readable text, so the thought ends as empty as it started.
+      setState(
+        "messages",
+        1,
+        produce((message) => {
+          if (message.type === "assistant" && message.content[0].type === "reasoning")
+            message.content[0].time = { created: 2, completed: 3 }
+        }),
+      )
+      expect(published).toEqual([["user-message:user"]])
+      dispose()
     })
-
-    // The step and its thought arrive as events, after the projection exists.
-    setState("messages", 1, assistant("answer", []))
-    setState(
-      "messages",
-      1,
-      produce((message) => {
-        if (message.type === "assistant") message.content.push({ type: "reasoning", text: "", time: { created: 2 } })
-      }),
-    )
-    expect(published.at(-1)).toEqual(["user-message:user", "thinking:user"])
-    published.length = 0
-
-    // Some providers stream thinking with no readable text, so the thought ends as empty as it started.
-    setState(
-      "messages",
-      1,
-      produce((message) => {
-        if (message.type === "assistant" && message.content[0].type === "reasoning")
-          message.content[0].time = { created: 2, completed: 3 }
-      }),
-    )
-
-    // Rows built from the thought's old visibility would publish it once more, as a row nothing can draw.
-    expect(published).toEqual([["user-message:user"]])
-    dispose()
   })
 })

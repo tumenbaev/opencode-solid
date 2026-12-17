@@ -2,7 +2,7 @@ import type { JsonValue, SessionMessageAssistant, SessionMessageInfo } from "@op
 import { labTool } from "../lab/current-session-scenarios"
 import { timelinePresets, type TimelineDetail } from "./detail"
 
-// Turns and settings whose projected rows the placement tests pin for both timelines.
+// Turns and settings whose projected rows the placement tests pin.
 
 const assistant = (
   id: string,

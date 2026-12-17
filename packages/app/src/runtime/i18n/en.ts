@@ -1149,12 +1149,8 @@ export const dict = {
   "settings.tab.extensions": "Extensions",
   "settings.tab.experimental": "Experimental",
   "settings.experimental.description": "Try experimental features",
-  "settings.experimental.row.newTimeline.title": "New timeline",
-  "settings.experimental.row.newTimeline.description":
-    "A redesigned session timeline that groups what the agent did, with one status line below the turn",
   "settings.experimental.row.newCodeModeTimeline.title": "New Code Mode timeline",
-  "settings.experimental.row.newCodeModeTimeline.description":
-    "Flatten Code Mode scripts into native timeline rows when New timeline is enabled",
+  "settings.experimental.row.flattenCodeMode.description": "Flatten Code Mode scripts into native timeline rows",
   "settings.experimental.row.transcriptMedia.title": "Media in the timeline",
   "settings.experimental.row.transcriptMedia.description":
     "Show the images, video and audio a reply names, under the line that names them",

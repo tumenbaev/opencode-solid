@@ -1,4 +1,4 @@
-import type { SessionMessageAssistant, SessionMessageInfo } from "@opencode/client/promise"
+import type { SessionMessageAssistant } from "@opencode/client/promise"
 import { Predicate } from "effect"
 import { TimelineRow, type PartRef } from "./timeline-row"
 
@@ -19,27 +19,14 @@ export type ScriptOutputLayout = {
 
 export function scriptOutputLayout(
   rows: readonly TimelineRow.TimelineRow[],
-  messageByID: ReadonlyMap<string, SessionMessageInfo>,
+  contentOf: (ref: PartRef) => SessionMessageAssistant["content"][number] | undefined,
   /** The flat execute layout (`full_codemode`); without it every Output row stays under its steps. */
   flat: boolean,
-  /** Which timeline draws the rows; the New timeline reads a script's changes from the row after its own row only. */
-  timeline: "current" | "next" = "current",
 ): ScriptOutputLayout {
   const afterChanges = new Set<string>()
   const outputAfter = new Map<string, Tool>()
 
   if (!flat) return { afterChanges, outputAfter }
-
-  const script = (messageID: string, partID: string) => {
-    const message = messageByID.get(messageID)
-
-    const part =
-      message?.type === "assistant"
-        ? message.content.find((item) => item.type === "tool" && item.id === partID)
-        : undefined
-
-    return part?.type === "tool" && part.name === "execute" ? part : undefined
-  }
 
   const place = (tool: Tool, changes: readonly PartRef[]) => {
     const last = changes.at(-1)
@@ -54,22 +41,14 @@ export function scriptOutputLayout(
     const refs = row.group.type === "part" ? [row.group.ref] : row.group.refs
 
     refs.forEach((ref, at) => {
-      const tool = script(ref.messageID, ref.partID)
-
-      if (!tool) return
+      const tool = contentOf(ref)
+      if (tool?.type !== "tool" || tool.name !== "execute") return
 
       // Its changes follow it in the same group.
       if (at < refs.length - 1) return place(tool, changesOf(refs, at + 1, tool.id))
 
       // Or they are the row after its own, drawn as cards.
-      const next = rows[index + 1]
-
-      if (timeline === "next") return place(tool, changesAfter(row, next))
-
-      if (!next || !Predicate.isTagged(next, "AssistantPart") || !TimelineRow.scriptChanges(next)) return
-      const nextRefs = next.group.type === "part" ? [next.group.ref] : next.group.refs
-
-      place(tool, changesOf(nextRefs, 0, tool.id))
+      place(tool, changesAfter(row, rows[index + 1]))
     })
   })
 

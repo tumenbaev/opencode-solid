@@ -26,8 +26,6 @@ export type TurnErrorInfo = {
   readonly goActionURL?: string
 }
 
-export type TurnThinkingPlacement = "separate" | "grouped" | "hidden"
-
 /**
  * Where one turn stands. `working` means the model runs, between steps too; `thinking` is working with a reasoning part
  * still streaming where the reader can see it. `retrying`, `failed` and `interrupted` end the live phase even while the
@@ -36,7 +34,7 @@ export type TurnThinkingPlacement = "separate" | "grouped" | "hidden"
 export type TurnPhase =
   | { readonly status: "idle" }
   | { readonly status: "working" }
-  | { readonly status: "thinking"; readonly ref: PartRef; readonly placement: "separate" | "grouped" }
+  | { readonly status: "thinking"; readonly ref: PartRef }
   | { readonly status: "retrying"; readonly attempt: number; readonly message: string; readonly next: number }
   | { readonly status: "failed"; readonly error: TurnErrorInfo }
   | { readonly status: "interrupted" }
@@ -48,8 +46,7 @@ export type TurnPhaseEvent =
       readonly type: "step"
       readonly active: boolean
       readonly session: "idle" | "busy" | "retry"
-      readonly completed: boolean
-      readonly reasoning?: { readonly ref: PartRef; readonly placement: TurnThinkingPlacement }
+      readonly streamingReasoningRef?: PartRef
       readonly retry?: { readonly attempt: number; readonly message: string; readonly next: number }
       readonly error?: { readonly interrupted: true } | { readonly interrupted: false; readonly info: TurnErrorInfo }
     }
@@ -73,12 +70,10 @@ export function transitionTurnPhase(state: TurnPhase, event: TurnPhaseEvent): Tu
 
   if (!event.active || event.session === "idle") return IDLE_TURN_PHASE
 
-  if (event.session === "busy" && !event.completed && event.reasoning && event.reasoning.placement !== "hidden")
-    return state.status === "thinking" &&
-      state.placement === event.reasoning.placement &&
-      sameRef(state.ref, event.reasoning.ref)
+  if (event.session === "busy" && event.streamingReasoningRef)
+    return state.status === "thinking" && sameRef(state.ref, event.streamingReasoningRef)
       ? state
-      : { status: "thinking", ref: event.reasoning.ref, placement: event.reasoning.placement }
+      : { status: "thinking", ref: event.streamingReasoningRef }
 
   return WORKING_TURN_PHASE
 }
@@ -93,7 +88,6 @@ export function viewTurnPhase(state: TurnPhase) {
     settled: state.status === "idle" || state.status === "failed" || state.status === "interrupted",
     /** The reply is not final yet, so it offers no Copy. */
     hideCopy: live || state.status === "retrying",
-    separateThinkingRef: state.status === "thinking" && state.placement === "separate" ? state.ref : undefined,
     streamingReasoningRef: state.status === "thinking" ? state.ref : undefined,
     retry: state.status === "retrying" ? state : undefined,
     error: state.status === "failed" ? state.error : undefined,
@@ -103,7 +97,7 @@ export function viewTurnPhase(state: TurnPhase) {
 export function sameTurnPhase(a: TurnPhase, b: TurnPhase) {
   if (a === b) return true
 
-  if (a.status === "thinking") return b.status === "thinking" && a.placement === b.placement && sameRef(a.ref, b.ref)
+  if (a.status === "thinking") return b.status === "thinking" && sameRef(a.ref, b.ref)
 
   if (a.status === "retrying")
     return b.status === "retrying" && a.attempt === b.attempt && a.message === b.message && a.next === b.next

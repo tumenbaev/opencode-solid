@@ -1211,9 +1211,6 @@ export const dict = {
   "sidebar.recent.unpin": "पिन हटाउनुहोस्",
   "sidebar.recent.moveUp": "माथि सार्नुहोस्",
   "sidebar.recent.moveDown": "तल सार्नुहोस्",
-  "settings.experimental.row.newTimeline.title": "नयाँ समयरेखा",
-  "settings.experimental.row.newTimeline.description":
-    "एजेन्टले गरेका कामलाई समूहबद्ध गर्ने, पालोको तल एउटा स्थिति लाइनसहितको पुनः डिजाइन गरिएको सत्र समयरेखा",
   "settings.experimental.row.sidebarOrganize.title": "ठाडो साइडबार व्यवस्थित गर्नुहोस्",
   "settings.experimental.row.sidebarOrganize.description":
     "साइडबारमा सत्रहरू कसरी सूचीबद्ध हुने छान्नुहोस्। साइड ट्याबहरूमा मात्र लागू हुन्छ।",

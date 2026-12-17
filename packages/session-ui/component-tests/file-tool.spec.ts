@@ -1,33 +1,31 @@
 import { expect, test } from "../../lab/playwright/test"
 
-test("keeps grouped file choices when the Used group reopens", async ({ mount }) => {
-  const root = await mount("current-session-research-agents--agent-research", { args: { scenario: "workflow" } })
-  const group = root.locator('[data-component="collapsed-tool-group"]').filter({ hasText: "Patch" })
-  const disclosure = group.getByRole("button", { name: /^Used \d+ .*Edit.*Write.*Patch$/ })
+test("keeps grouped file choices when the activity group reopens", async ({ mount }) => {
+  const root = await mount("current-session-file-changes--appending-tool-calls")
+  const group = root.locator('[data-timeline-part-ids="tool_shell_existing,tool_patch_existing"]')
+  const disclosure = group.getByRole("button", { name: "Edited a.ts, b.ts · 1 command", exact: true })
   await disclosure.click()
 
-  const files = group.locator(
-    '[data-timeline-part-ids="tool_family_edit,tool_family_write,tool_family_write_extra,tool_family_patch"] [data-slot="accordion-item"]',
-  )
+  const files = group.locator('[data-timeline-part-id="tool_patch_existing"] [data-slot="accordion-item"]')
+  const first = files.filter({ hasText: "a.ts" })
+  const second = files.filter({ hasText: "b.ts" })
+  await expect(files).toHaveCount(2)
+  await expect(files.getByRole("button", { expanded: false })).toHaveCount(2)
+  await expect(files.locator('[data-component="file"]')).toHaveCount(0)
 
-  await expect(files).toHaveCount(3)
-
-  for (const file of await files.all()) {
-    const trigger = file.locator('[data-slot="accordion-trigger"]')
-    await expect(trigger).toHaveAttribute("aria-expanded", "false")
-    await expect(file.locator('[data-component="file"]')).toHaveCount(0)
-    await trigger.click()
-    await expect(file.getByRole("region")).toBeVisible()
-  }
+  await first.getByRole("button").click()
+  await expect(first.getByRole("region")).toBeVisible()
+  await expect(second.getByRole("button")).toHaveAttribute("aria-expanded", "false")
 
   await disclosure.click()
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false")
+  await expect(files).toHaveCount(0)
   await disclosure.click()
-  await expect(files).toHaveCount(3)
-
-  for (const file of await files.all()) {
-    await expect(file.locator('[data-slot="accordion-trigger"]')).toHaveAttribute("aria-expanded", "true")
-    await expect(file.getByRole("region")).toBeVisible()
-  }
+  await expect(files).toHaveCount(2)
+  await expect(first.getByRole("button")).toHaveAttribute("aria-expanded", "true")
+  await expect(first.getByRole("region")).toBeVisible()
+  await expect(second.getByRole("button")).toHaveAttribute("aria-expanded", "false")
+  await expect(second.getByRole("region")).toHaveCount(0)
 })
 
 for (const tool of ["edit", "write"]) {

@@ -1,20 +1,21 @@
 import { expect, test } from "../../lab/playwright/test"
 
 // Moved from packages/app/e2e/regression/session-timeline-notices.spec.ts
-test("shows a delegating row while subagent input streams", async ({ mount }) => {
+test("does not report a subagent launch while its input streams", async ({ mount }) => {
   const timeline = await mount("current-session-research-agents--agent-research", { args: { scenario: "delegation" } })
-  const delegating = timeline.locator('[data-component="task-tool-delegating"]')
-  await expect(delegating).toBeVisible()
-  await expect(delegating).toHaveText("Delegating agent…")
-  await expect(delegating).toHaveCSS("line-height", "16px")
-  await expect(delegating.locator('[data-component="session-progress-indicator-v2"]')).toBeVisible()
-  await expect(timeline.locator('[data-component="task-tool-card"]')).toHaveCount(0)
+  await expect(
+    timeline.getByText("Find why the Session header shifts after the first streamed response."),
+  ).toBeVisible()
+  await expect(timeline.locator('[data-slot="timeline-event-item"][data-kind="subagent"]')).toHaveCount(0)
   await expect(timeline.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
 })
 
 // Moved from packages/app/e2e/regression/session-timeline-notices.spec.ts
-test("waits for completion before labeling requested background work", async ({ mount }) => {
+test("shows a started event for requested background work", async ({ mount }) => {
   const timeline = await mount("current-session-research-agents--agent-research", { args: { scenario: "background" } })
-  await expect(timeline.locator('[data-component="task-tool-card"]')).toContainText("Inspect code")
-  await expect(timeline.locator('[data-component="task-tool-card"]')).not.toContainText("(background)")
+  const event = timeline.locator('[data-slot="timeline-event-item"][data-kind="subagent"]')
+  await expect(event).toBeVisible()
+  await expect(event).toContainText("Started")
+  await expect(event).toContainText("Inspect code")
+  await expect(event).not.toContainText("(background)")
 })

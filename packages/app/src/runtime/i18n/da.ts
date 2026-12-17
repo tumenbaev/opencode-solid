@@ -1262,9 +1262,6 @@ export const dict = {
   "sidebar.recent.unpin": "Frigør",
   "sidebar.recent.moveUp": "Flyt op",
   "sidebar.recent.moveDown": "Flyt ned",
-  "settings.experimental.row.newTimeline.title": "Ny tidslinje",
-  "settings.experimental.row.newTimeline.description":
-    "En nydesignet sessionstidslinje, der grupperer, hvad agenten gjorde, med én statuslinje under turen",
   "settings.experimental.row.sidebarOrganize.title": "Organiser lodret sidepanel",
   "settings.experimental.row.sidebarOrganize.description":
     "Vælg, hvordan sessioner vises i sidepanelet. Gælder kun sidefaner.",

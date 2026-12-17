@@ -146,7 +146,7 @@ const consecutiveSubagentsDocument = labDocument([
   consecutiveSubagent("tool_consecutive_timers", "review", "audit b-timers", "session_child_timers"),
   {
     type: "text",
-    text: "Each subagent keeps its own card, spaced as any two blocks are.",
+    text: "Each subagent keeps its own event row.",
   },
 ])
 
@@ -216,7 +216,7 @@ function CodebaseExplorationLab() {
         </button>
       </div>
       <CurrentSessionProviders document={document()}>
-        <SessionTimeline document={document()} />
+        <SessionTimeline document={document()} timelineDetail={timelinePresets[2].value} />
       </CurrentSessionProviders>
     </section>
   )
@@ -248,6 +248,7 @@ const SearchResultsAndFiles = {
   render: () => (
     <CurrentSessionTimelineLab
       title="Search results and opened files"
+      timelineDetail={timelinePresets[2].value}
       description="Grouped file searches show their match counts and the filename that was inspected."
       document={labDocument([
         labTool(

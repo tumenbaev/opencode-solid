@@ -12,15 +12,14 @@ import { Menu } from "@opencode/ui/menu"
 import { InlineInput } from "@opencode/ui/inline-input"
 import { Keybind } from "@opencode/ui/keybind"
 import { TextShimmer } from "@opencode/ui/text-shimmer"
-import type { BackgroundTask, MountedSession, SessionScreen } from "@opencode/plugin/gui"
+import type { MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { PluginSlot } from "@/runtime/plugin/render"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 import { useServer } from "@/runtime/server/current"
 import { useWorkspaceLocation } from "@/workspaces/location"
-import { Timeline } from "@opencode/session-ui/timeline/projection"
-import { createSessionTimelineRowRenderer } from "@opencode/session-ui/timeline/row"
-import { createNextTimelineRowRenderer, laneGap, StatusLane, timelineStatus } from "@opencode/session-ui/timeline-next"
+import { resolveContent } from "@opencode/session-ui/timeline/projection"
+import { createTimelineRowRenderer, laneGap, StatusLane, timelineStatus } from "@opencode/session-ui/timeline"
 import { getReadyMarkdown, preloadMarkdown } from "@opencode/session-ui/markdown-cache"
 import { createTimelineController, type TimelineController, type TimelineSessionSource } from "./controller"
 import type { TimelineFollow } from "./follow"
@@ -46,7 +45,6 @@ import type { BlockingTask } from "@/session/requests/background"
 
 type SessionBackground = {
   blocking: Accessor<BlockingTask[]>
-  tasks: Accessor<readonly BackgroundTask[]>
   move: () => Promise<void>
 }
 
@@ -108,26 +106,20 @@ type MessageTimelineProps = {
 export function MessageTimeline(props: MessageTimelineProps) {
   const settings = useSettings()
 
-  // The New timeline experiment (and its flattened Code Mode layout) builds its own projection and rows, so toggling
-  // either mounts the timeline again.
+  // Remount on a Code Mode layout change: flattened calls have different identities and measurements.
   return (
-    <Show
-      when={settings.general.newTimeline() ? (settings.general.newCodeModeTimeline() ? "flatten" : "next") : false}
-      keyed
-      fallback={<MountedTimeline {...props} next={false} flattenCodeMode={false} />}
-    >
-      {(mode) => <MountedTimeline {...props} next flattenCodeMode={mode === "flatten"} />}
+    <Show when={settings.general.newCodeModeTimeline() ? "flatten" : "block"} keyed>
+      {(mode) => <MountedTimeline {...props} flattenCodeMode={mode === "flatten"} />}
     </Show>
   )
 }
 
-function MountedTimeline(props: MessageTimelineProps & { next: boolean; flattenCodeMode: boolean }) {
+function MountedTimeline(props: MessageTimelineProps & { flattenCodeMode: boolean }) {
   const data = useData()
 
   const controller = createTimelineController({
     session: props.session,
     active: () => props.active !== false,
-    next: props.next,
     scriptDiffs: () => data.flag("full_codemode"),
     flattenCodeMode: () => props.flattenCodeMode,
   })
@@ -138,7 +130,7 @@ function MountedTimeline(props: MessageTimelineProps & { next: boolean; flattenC
     const message = controller.data.projection.messageByID().get(tail.group.ref.messageID)
 
     if (message?.type === "assistant" && message.time.completed !== undefined) {
-      const content = Timeline.resolveContent(message, tail.group.ref.partID)
+      const content = resolveContent(message, tail.group.ref.partID)
 
       // Start the required worker job while the rest of the selected view is constructed.
       if (content?.type === "text" && content.text.trim()) {
@@ -154,7 +146,6 @@ function MountedTimeline(props: MessageTimelineProps & { next: boolean; flattenC
 
 function MessageTimelineView(
   props: MessageTimelineProps & {
-    next: boolean
     flattenCodeMode: boolean
     data: TimelineController["data"]
     action: TimelineController["action"]
@@ -211,7 +202,6 @@ function MessageTimelineView(
   const messageByID = projection.messageByID
 
   const laneSpacing = createMemo(() => {
-    if (!props.next) return
     const active = projection.activeMessageID()
 
     if (!active) return
@@ -222,10 +212,7 @@ function MessageTimelineView(
   const virtualized = createTimelineVirtualizer({
     active: () => props.active !== false,
     sessionKey: () => `${server.key}/${props.data.sessionID()}`,
-    // Each timeline measures and opens its own rows, so they keep separate caches.
-    presentationKey: () =>
-      `${props.next ? (props.flattenCodeMode ? "next-cm:" : "next:") : ""}${JSON.stringify(props.data.timelineDetail())}`,
-    keepsDisclosure: props.next,
+    presentationKey: () => JSON.stringify([props.flattenCodeMode, props.data.timelineDetail()]),
     projection,
     showHeader,
     follow: props.follow,
@@ -236,7 +223,7 @@ function MessageTimelineView(
     onContentResize: props.onContentResize,
     bottomInset: () => props.bottomInset ?? 0,
     reading: () => props.reading ?? false,
-    // The status line's gap above it (--timeline-gap-* in timeline-next.css) past the old lane's 16px.
+    // The status line's gap above it (--timeline-gap-* in timeline.css) past the old lane's 16px.
     tailExtra: () => ({ s: 0, m: 4, l: 16 })[laneSpacing() ?? "s"],
     setVisibleRef: props.setVisibleRef,
     onScheduleScrollState: props.onScheduleScrollState,
@@ -284,11 +271,9 @@ function MessageTimelineView(
       const message = messageByID().get(row.group.ref.messageID)
 
       if (message?.type !== "assistant" || message.time.completed === undefined) return false
-      const content = Timeline.resolveContent(message, row.group.ref.partID)
+      const content = resolveContent(message, row.group.ref.partID)
 
-      if (content?.type === "reasoning")
-        // The New timeline's finished thoughts start closed, so they render at once like any closed row.
-        return !(disclosure[row.group.ref.partID] ?? (!props.next && props.data.reasoningMode() === "full"))
+      if (content?.type === "reasoning") return !disclosure[row.group.ref.partID]
 
       return (
         content?.type === "text" &&
@@ -346,7 +331,7 @@ function MessageTimelineView(
 
   const settings = useSettings()
 
-  const rowInput = {
+  const rowRenderer = createTimelineRowRenderer({
     foldUserMessages: settings.general.foldUserMessages,
     sessionID: () => sessionID()!,
     status: sessionStatus,
@@ -370,23 +355,8 @@ function MessageTimelineView(
     padding: turnPadding,
     anchor: props.anchor,
     revealPart: virtualized.revealPart,
-  }
-
-  const nextRenderer = props.next
-    ? createNextTimelineRowRenderer({
-        ...rowInput,
-        flattenCodeMode: () => props.flattenCodeMode,
-      })
-    : undefined
-
-  const rowRenderer =
-    nextRenderer ??
-    createSessionTimelineRowRenderer({
-      ...rowInput,
-      reasoningMode: props.data.reasoningMode,
-      shellToolDefaultOpen: props.data.shellToolPartsExpanded,
-      editToolDefaultOpen: props.data.editToolPartsExpanded,
-    })
+    flattenCodeMode: () => props.flattenCodeMode,
+  })
 
   const blockingPartID = createMemo(() => {
     const blocking = new Set(props.background.blocking().map((task) => task.partID))
@@ -401,13 +371,12 @@ function MessageTimelineView(
       .findLast((ref) => blocking.has(ref.partID))?.partID
   })
 
-  // The New timeline's button to move work to the background waits until the shell has run for a moment,
+  // The button to move work to the background waits until the shell has run for a moment,
   // so a quick command does not flash it. The wait counts from when the call started, so a call already running when
   // the timeline opens shows it at once.
   const [settledBlockingPartID, setSettledBlockingPartID] = createSignal<string>()
 
   createEffect(() => {
-    if (!props.next) return
     const partID = blockingPartID()
     const started = props.background.blocking().find((task) => task.partID === partID)?.started
 
@@ -418,8 +387,6 @@ function MessageTimelineView(
 
   const backgroundHintPartID = () => {
     const partID = blockingPartID()
-
-    if (!props.next) return partID
 
     return partID && settledBlockingPartID() === partID ? partID : undefined
   }
@@ -433,76 +400,8 @@ function MessageTimelineView(
     1000,
   )
 
-  const showWorking = createMemo(() => {
-    const id = sessionID()
-
-    if (!id || sessionStatus().type !== "busy") return false
-
-    if (data.session.permission.list(id)?.length || data.session.form.list(id)?.length) return false
-    const active = projection.activeMessageID()
-
-    if (!active) return false
-    const assistant = projection.assistantMessagesByParent().get(active)?.at(-1)
-
-    if (assistant?.retry) return false
-
-    // Pending steers still project under the previous response until delivery.
-    // Its error must not hide feedback for a newly submitted prompt.
-    if (
-      assistant?.error &&
-      !data.session.pending.list(id).some((item) => item.type === "user" && item.delivery === "steer")
-    )
-      return false
-    const content = assistant?.content.at(-1)
-
-    if (
-      assistant?.time.completed === undefined &&
-      assistant?.time.streamed === undefined &&
-      content?.type === "text" &&
-      content.text.trim()
-    )
-      return false
-    const background = new Set(props.background.tasks().map((task) => task.id))
-
-    return !projection.rows().some((row) => {
-      if (row.userMessageID !== active) return false
-
-      if (Predicate.isTagged(row, "Thinking")) return true
-
-      if (Predicate.isTagged(row, "Notice")) {
-        const message = messageByID().get(row.messageID)
-
-        return message?.type === "compaction" && message.status === "running"
-      }
-
-      if (!Predicate.isTagged(row, "AssistantPart")) return false
-
-      // A live group of only thoughts reads as Thinking and stands in for Working.
-      if (row.group.type === "context" && projection.lastAssistantGroupKey().get(active) === row.group.key)
-        return row.group.refs.every(
-          (ref) => Timeline.resolveContent(messageByID().get(ref.messageID), ref.partID)?.type === "reasoning",
-        )
-
-      // Used and read groups keep the fallback, so each new read does not swap Working out for its short call.
-      if (row.group.type === "context" || row.group.type === "read") return false
-
-      return (row.group.type === "part" ? [row.group.ref] : row.group.refs).some((ref) => {
-        const content = Timeline.resolveContent(messageByID().get(ref.messageID), ref.partID)
-
-        if (content?.type !== "tool") return false
-
-        if (content.state.status === "streaming" || content.state.status === "running") return true
-        const taskID = content.state.metadata?.[content.name === "subagent" ? "sessionID" : "shellID"]
-
-        return Predicate.isString(taskID) && background.has(taskID)
-      })
-    })
-  })
-
-  // In the New timeline, the status line is the one live indicator: it stays below the turn while it works and says
-  // the most useful thing happening, in place of each group showing its own.
-  const nextStatus = createMemo(() => {
-    if (!props.next) return
+  // Live status stays below the turn and describes the most useful thing happening.
+  const laneStatus = createMemo(() => {
     const id = sessionID()
     const active = projection.activeMessageID()
 
@@ -521,7 +420,6 @@ function MessageTimelineView(
   // A thought the model is writing stands in for Working, as its row says Thinking. A wait still shows, so the user
   // sees what to act on.
   const liveThought = createMemo(() => {
-    if (!props.next) return false
     const active = projection.activeMessageID()
 
     return projection.rows().some((row) => Predicate.isTagged(row, "Thinking") && row.userMessageID === active)
@@ -529,7 +427,6 @@ function MessageTimelineView(
 
   // A running compaction shows its own Compacting indicator, so Working steps aside for it too.
   const liveCompaction = createMemo(() => {
-    if (!props.next) return false
     const active = projection.activeMessageID()
 
     return projection.rows().some((row) => {
@@ -541,8 +438,7 @@ function MessageTimelineView(
   })
 
   const working = () => {
-    if (!props.next) return showWorking()
-    const status = nextStatus()
+    const status = laneStatus()
 
     return !!status && (status !== "working" || (!liveThought() && !liveCompaction()))
   }
@@ -576,31 +472,17 @@ function MessageTimelineView(
         "md:max-w-session md:mx-auto": props.centered,
       }}
     >
-      <Show
-        when={props.next}
-        fallback={
-          <div class={`flex h-9 items-center gap-2 pt-3 text-[13px] font-[530] leading-text-compact ${turnPadding()}`}>
-            <Show when={live() && showWorking()}>
-              <div data-component="session-working" role="status">
-                <TextShimmer text={language.t("session.timeline.working")} active />
-              </div>
-            </Show>
-            {hint(live)}
-          </div>
-        }
-      >
-        {/* The status line sits where the turn's next row will, so that row takes its place without moving; the
+      {/* The status line sits where the turn's next row will, so that row takes its place without moving; the
             thought the model is writing takes the lane's place, so the lane folds away under it. */}
-        <StatusLane
-          class={turnPadding()}
-          spacing={laneSpacing()}
-          inRow={inRow}
-          label={live() && working() ? language.t(`session.timeline.status.${nextStatus() ?? "working"}`) : undefined}
-          collapsed={live() && liveThought() && !working() && !backgroundHintPresence.present()}
-        >
-          {hint(live)}
-        </StatusLane>
-      </Show>
+      <StatusLane
+        class={turnPadding()}
+        spacing={laneSpacing()}
+        inRow={inRow}
+        label={live() && working() ? language.t(`session.timeline.status.${laneStatus() ?? "working"}`) : undefined}
+        collapsed={live() && liveThought() && !working() && !backgroundHintPresence.present()}
+      >
+        {hint(live)}
+      </StatusLane>
     </div>
   )
 
@@ -609,7 +491,7 @@ function MessageTimelineView(
       bottomSpacer={activity(() => !activityRow())}
       deferred={(row) => {
         if (!Predicate.isTagged(row, "AssistantPart") || row.group.type !== "part") return false
-        const content = Timeline.resolveContent(messageByID().get(row.group.ref.messageID), row.group.ref.partID)
+        const content = resolveContent(messageByID().get(row.group.ref.messageID), row.group.ref.partID)
 
         return content?.type === "tool" && ["edit", "write"].includes(content.name)
       }}
@@ -624,10 +506,10 @@ function MessageTimelineView(
             // row: Working hides and returns several times in one step, and each change would move that input 36px.
             const shown = createMemo((was) => was || working() || backgroundHintPresence.present(), false)
 
-            // In the New timeline the row above holds a row's gap. A waiting message brings a turn gap for that;
+            // The row above holds a row's gap. A waiting message brings a turn gap for that;
             // a queued compaction has none, so this row holds its gap, whether or not live status shows.
             return (
-              <div data-timeline={nextRenderer && "next"} data-timeline-gap={nextRenderer?.gap(row())}>
+              <div data-timeline="" data-timeline-gap={rowRenderer.gap(row())}>
                 <Show when={shown()}>{activity(() => true, true)}</Show>
               </div>
             )

@@ -1234,9 +1234,6 @@ export const dict = {
   "sidebar.recent.unpin": "Откачи",
   "sidebar.recent.moveUp": "Помери горе",
   "sidebar.recent.moveDown": "Помери доле",
-  "settings.experimental.row.newTimeline.title": "Нова временска линија",
-  "settings.experimental.row.newTimeline.description":
-    "Редизајнирана временска линија сесије која групише шта је агент урадио, са једним статусним редом испод корака",
   "settings.experimental.row.sidebarOrganize.title": "Организација вертикалне бочне траке",
   "settings.experimental.row.sidebarOrganize.description":
     "Изаберите како се сесије приказују на бочној траци. Важи само за бочне картице.",

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import type { SessionInboxInfo, SessionMessageInfo } from "@opencode/client/promise"
 import { createRoot } from "solid-js"
-import { applyTimelineMessageHandoff, visibleTimelineMessages } from "./controller-projection"
-import { createTimelineProjection } from "./projection"
+import { createTimelineProjection } from "@opencode/session-ui/timeline/projection"
 import { timelinePresets } from "@opencode/session-ui/timeline/detail"
+import { applyTimelineMessageHandoff, visibleTimelineMessages } from "./controller-projection"
 
 const messages = [
   { id: "msg_1", type: "user", text: "first", time: { created: 1 } },
@@ -62,9 +62,6 @@ describe("visibleTimelineMessages", () => {
       const projection = createTimelineProjection({
         sessionMessages: () => visible,
         status: () => ({ type: "busy" }),
-        reasoningMode: () => "compact",
-        shellToolDefaultOpen: () => false,
-        editToolDefaultOpen: () => false,
         timelineDetail: () => timelinePresets[2].value,
         pendingInputIDs: () => new Set([steer.id]),
       })
@@ -92,7 +89,6 @@ describe("visibleTimelineMessages", () => {
         ["msg_1", 2],
         ["msg_3", 4],
       ])
-      expect([...projection.lastAssistantGroupKey()]).toEqual([["msg_1", "context:msg_5:tool_read"]])
       expect(projection.rowByKey().get("user-message:msg_1")).toBe(projection.rows()[0])
       expect(projection.rowByKey().size).toBe(projection.rows().length)
       dispose()

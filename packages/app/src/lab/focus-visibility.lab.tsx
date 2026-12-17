@@ -385,7 +385,7 @@ const surfaces: Surface[] = [
         { name: "Execute call", slot: "execute-tool-call", source: "components/message-part.css" },
         { name: "More search results", slot: "exa-tool-more", source: "components/message-part.css" },
         { name: "Fetched page link", slot: "webfetch-link", source: "components/basic-tool.css" },
-        { name: "Timeline event link", slot: "timeline-event-item", source: "timeline-next/timeline-next.css" },
+        { name: "Timeline event link", slot: "timeline-event-item", source: "timeline/timeline.css" },
       ].map(
         (example): Case => ({
           name: `${example.name}: thin accent outline`,
@@ -396,7 +396,7 @@ const surfaces: Surface[] = [
           source: `session-ui/src/${example.source}`,
           fix: "Replace the 1px accent outline with the shared 2px ring and rounded corners.",
           render: () => (
-            <div data-timeline="next" class="w-56">
+            <div data-timeline="" class="w-56">
               <div data-component={example.slot === "execute-tool-call" ? "execute-tool-calls" : "timeline-event-list"}>
                 <button
                   type="button"
@@ -496,15 +496,15 @@ const surfaces: Surface[] = [
         ),
       },
       {
-        name: "New timeline tool row: background only",
+        name: "Timeline tool row: background only",
         failure: "Inconsistent",
         target: '[data-slot="collapsible-trigger"]',
-        keys: "Turn on the new timeline, click the response above a tool row, press Tab.",
+        keys: "Click the response above a tool row, press Tab.",
         sizing: "Any width. The trigger also holds the gap below an open row.",
-        source: "session-ui/src/timeline-next/timeline-next.css",
+        source: "session-ui/src/timeline/timeline.css",
         fix: "Keyboard focus rings the row's line of text (tool-trigger) at the default 2px offset with a 4px radius, instead of filling it with the hover background. A ring on the trigger itself would take in the gap below an open row.",
         render: () => (
-          <div data-timeline="next" style={{ width: "380px" }}>
+          <div data-timeline="" style={{ width: "380px" }}>
             <Collapsible variant="ghost">
               <Collapsible.Trigger>
                 <div data-component="tool-trigger" class="text-13-regular" style={{ gap: "6px" }}>
@@ -592,7 +592,7 @@ const surfaces: Surface[] = [
       },
     ],
     also: [
-      "Fixed: the new timeline's command group lost the bottom of its shadow. The 5px row clip margin above covers it.",
+      "Fixed: the timeline's command group lost the bottom of its shadow. The 5px row clip margin above covers it.",
     ],
   },
   {

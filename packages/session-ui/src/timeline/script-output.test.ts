@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test"
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import { labTool } from "../lab/current-session-scenarios"
 import { changesAfter, scriptOutputLayout } from "./script-output"
-import { TimelineRow } from "./timeline-row"
+import { TimelineRow, type PartRef } from "./timeline-row"
+import { resolveContent } from "./projection"
 
 const messages = new Map<string, SessionMessageInfo>([
   [
@@ -18,12 +19,13 @@ const messages = new Map<string, SessionMessageInfo>([
   ],
 ])
 
+const contentOf = (ref: PartRef) => resolveContent(messages.get(ref.messageID), ref.partID)
+
 // The script's row, then its changes drawn as cards in the row after it, as Detailed places them.
 const rows = [
   new TimelineRow.AssistantPart({
     userMessageID: "msg_u",
     group: { key: "part:msg_a:script", type: "part", ref: { messageID: "msg_a", partID: "script" } },
-    previousAssistantPart: false,
   }),
   new TimelineRow.AssistantPart({
     userMessageID: "msg_u",
@@ -35,8 +37,6 @@ const rows = [
         { messageID: "msg_a", partID: "script:file:1:b.ts" },
       ],
     },
-    previousAssistantPart: true,
-    spacing: "tool",
   }),
 ]
 
@@ -53,8 +53,6 @@ const grouped = [
         { messageID: "msg_a", partID: "script:file:1:b.ts" },
       ],
     },
-    previousAssistantPart: true,
-    spacing: "tool",
   }),
 ]
 
@@ -71,7 +69,6 @@ const together = [
         { messageID: "msg_a", partID: "script:file:1:b.ts" },
       ],
     },
-    previousAssistantPart: false,
   }),
 ]
 
@@ -83,8 +80,6 @@ const cards = (refs: string[]) =>
       type: "file",
       refs: refs.map((partID) => ({ messageID: "msg_a", partID })),
     },
-    previousAssistantPart: true,
-    spacing: "tool",
   })
 
 // Shell grouped, edits separate: the script closes an activity group, and its changes are the cards after it.
@@ -99,7 +94,6 @@ const inGroup = [
         { messageID: "msg_a", partID: "script" },
       ],
     },
-    previousAssistantPart: false,
   }),
   cards(["script:file:0:a.ts", "script:file:1:b.ts"]),
 ]
@@ -109,7 +103,6 @@ const hidden = [
   new TimelineRow.AssistantPart({
     userMessageID: "msg_u",
     group: { key: "part:msg_a:thought", type: "part", ref: { messageID: "msg_a", partID: "thought" } },
-    previousAssistantPart: false,
   }),
   cards(["script:file:0:a.ts", "script:file:1:b.ts"]),
 ]
@@ -119,48 +112,45 @@ const withPatch = [rows[0]!, cards(["script:file:0:a.ts", "script:file:1:b.ts", 
 
 describe("scriptOutputLayout", () => {
   test("moves a script's Output after its last change in the flat layout", () => {
-    const layout = scriptOutputLayout(rows, messages, true)
+    const layout = scriptOutputLayout(rows, contentOf, true)
 
     expect([...layout.afterChanges]).toEqual(["script"])
     expect([...layout.outputAfter.keys()]).toEqual(["msg_a:script:file:1:b.ts"])
   })
 
   test("keeps a script's Output under its steps when its changes are grouped into a summary row", () => {
-    const layout = scriptOutputLayout(grouped, messages, true)
+    const layout = scriptOutputLayout(grouped, contentOf, true)
 
     expect(layout.afterChanges.size).toBe(0)
     expect(layout.outputAfter.size).toBe(0)
-    expect(TimelineRow.scriptChanges(grouped[1]!)).toBe(false)
   })
 
   test("moves a script's Output after its last change when they share its group", () => {
-    const layout = scriptOutputLayout(together, messages, true)
+    const layout = scriptOutputLayout(together, contentOf, true)
 
     expect([...layout.afterChanges]).toEqual(["script"])
     expect([...layout.outputAfter.keys()]).toEqual(["msg_a:script:file:1:b.ts"])
   })
 
   test("moves nothing without the flat layout", () => {
-    const layout = scriptOutputLayout(rows, messages, false)
+    const layout = scriptOutputLayout(rows, contentOf, false)
 
     expect(layout.afterChanges.size).toBe(0)
     expect(layout.outputAfter.size).toBe(0)
   })
 
-  test("in the New timeline, keeps the Output of a script inside a group under its steps", () => {
-    const layout = scriptOutputLayout(inGroup, messages, true, "next")
+  test("keeps the Output of a script inside a group under its steps", () => {
+    const layout = scriptOutputLayout(inGroup, contentOf, true)
 
     expect(layout.afterChanges.size).toBe(0)
     expect(layout.outputAfter.size).toBe(0)
-    expect([...scriptOutputLayout(inGroup, messages, true).afterChanges]).toEqual(["script"])
   })
 
-  test("in the New timeline, moves a script's Output after its changes when a direct patch joins their row", () => {
-    const layout = scriptOutputLayout(withPatch, messages, true, "next")
+  test("moves a script's Output after its changes when a direct patch joins their row", () => {
+    const layout = scriptOutputLayout(withPatch, contentOf, true)
 
     expect([...layout.afterChanges]).toEqual(["script"])
     expect([...layout.outputAfter.keys()]).toEqual(["msg_a:script:file:1:b.ts"])
-    expect(scriptOutputLayout(withPatch, messages, true).afterChanges.size).toBe(0)
   })
 })
 

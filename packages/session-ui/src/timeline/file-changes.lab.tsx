@@ -14,6 +14,7 @@ import {
 import { labDocument, labPatchFile, labTool } from "../lab/current-session-scenarios"
 import type { SessionDocument } from "../document"
 import { SessionTimeline } from "./session-timeline"
+import { timelinePresets } from "./detail"
 import { ToolDisplay } from "../tools/tool-renderer"
 
 export default {
@@ -361,7 +362,7 @@ export const AppendingToolCalls = {
           Append tool call
         </button>
         <CurrentSessionProviders document={document()}>
-          <SessionTimeline document={document()} />
+          <SessionTimeline document={document()} timelineDetail={timelinePresets[2].value} />
         </CurrentSessionProviders>
       </section>
     )

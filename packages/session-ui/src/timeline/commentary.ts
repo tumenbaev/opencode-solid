@@ -4,14 +4,14 @@ type Content = SessionMessageAssistant["content"][number]
 
 // A user message starts a new turn, but wake-ups from watches, subagents and jobs add idle-bounded runs to the same turn.
 export function turnCommentary(
-  steps: readonly { message: SessionMessageAssistant; run: number }[],
+  steps: readonly { parts: readonly { content: Content }[]; run: number }[],
   openRun: number,
   settled: boolean,
   visible: (content: Content) => boolean,
 ) {
   const runs = steps.reduce((runs, step) => {
     const contents = runs.get(step.run) ?? []
-    contents.push(...step.message.content)
+    for (const part of step.parts) contents.push(part.content)
 
     return runs.set(step.run, contents)
   }, new Map<number, Content[]>())

@@ -1271,9 +1271,6 @@ export const dict = {
   "sidebar.recent.unpin": "Løsne",
   "sidebar.recent.moveUp": "Flytt opp",
   "sidebar.recent.moveDown": "Flytt ned",
-  "settings.experimental.row.newTimeline.title": "Ny tidslinje",
-  "settings.experimental.row.newTimeline.description":
-    "En redesignet økttidslinje som grupperer det agenten gjorde, med én statuslinje under runden",
   "settings.experimental.row.sidebarOrganize.title": "Organiser loddrett sidepanel",
   "settings.experimental.row.sidebarOrganize.description":
     "Velg hvordan økter listes i sidepanelet. Gjelder bare sidefaner.",

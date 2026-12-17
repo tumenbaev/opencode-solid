@@ -296,9 +296,9 @@ test.describe("timeline history", () => {
     expect(Math.max(...writes)).toBe(1)
   })
 
-  // The New timeline spaces rows by what the row before each one is. A page lands above a row the reader is looking
+  // The timeline spaces rows by what the row before each one is. A page lands above a row the reader is looking
   // at, in the middle of a turn or at a prompt, and that row must not take the space on top of what it shows.
-  test("keeps the New timeline's rows fixed while older pages land in a turn and above a prompt", async ({ page }) => {
+  test("keeps the timeline's rows fixed while older pages land in a turn and above a prompt", async ({ page }) => {
     const reply = (name: string) => Array.from({ length: 40 }, (_, index) => `${name} paragraph ${index}.`).join("\n\n")
 
     const messages = [
@@ -326,7 +326,6 @@ test.describe("timeline history", () => {
     const held = { turn: Promise.withResolvers<void>(), prompt: Promise.withResolvers<void>() }
     const requests: { before?: string; phase: "start" | "end" }[] = []
     await setupTimeline(page, {
-      settings: { newTimeline: true },
       sessionMessages: messages,
       // The newest page starts inside the middle turn, at its reply; the page before it starts at that turn's prompt.
       pageMessages: (_, _limit, before) => {

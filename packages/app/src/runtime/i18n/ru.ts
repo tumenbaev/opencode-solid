@@ -1320,9 +1320,6 @@ export const dict = {
   "sidebar.recent.unpin": "Открепить",
   "sidebar.recent.moveUp": "Переместить вверх",
   "sidebar.recent.moveDown": "Переместить вниз",
-  "settings.experimental.row.newTimeline.title": "Новая хронология",
-  "settings.experimental.row.newTimeline.description":
-    "Переработанная хронология сессии, которая группирует действия агента и показывает одну строку статуса под ходом",
   "settings.experimental.row.sidebarOrganize.title": "Упорядочить вертикальную боковую панель",
   "settings.experimental.row.sidebarOrganize.description":
     "Выберите, как сессии отображаются на боковой панели. Применяется только к боковым вкладкам.",

@@ -1241,9 +1241,6 @@ export const dict = {
   "sidebar.recent.unpin": "Atspraust",
   "sidebar.recent.moveUp": "Pārvietot uz augšu",
   "sidebar.recent.moveDown": "Pārvietot uz leju",
-  "settings.experimental.row.newTimeline.title": "Jauna laika skala",
-  "settings.experimental.row.newTimeline.description":
-    "Pārveidota sesijas laika skala, kas grupē aģenta paveikto, ar vienu statusa rindu zem gājiena",
   "settings.experimental.row.sidebarOrganize.title": "Kārtot vertikālo sānjoslu",
   "settings.experimental.row.sidebarOrganize.description":
     "Izvēlieties, kā sesijas tiek uzskaitītas sānjoslā. Attiecas tikai uz sānu cilnēm.",

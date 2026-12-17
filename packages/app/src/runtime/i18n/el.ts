@@ -1239,9 +1239,6 @@ export const dict = {
   "sidebar.recent.unpin": "Ξεκαρφίτσωμα",
   "sidebar.recent.moveUp": "Μετακίνηση πάνω",
   "sidebar.recent.moveDown": "Μετακίνηση κάτω",
-  "settings.experimental.row.newTimeline.title": "Νέο χρονολόγιο",
-  "settings.experimental.row.newTimeline.description":
-    "Ανασχεδιασμένο χρονολόγιο συνεδρίας που ομαδοποιεί όσα έκανε ο πράκτορας, με μία γραμμή κατάστασης κάτω από τον γύρο",
   "settings.experimental.row.sidebarOrganize.title": "Οργάνωση κάθετης πλευρικής γραμμής",
   "settings.experimental.row.sidebarOrganize.description":
     "Επιλέξτε πώς εμφανίζονται οι συνεδρίες στην πλευρική γραμμή. Ισχύει μόνο για τις πλευρικές καρτέλες.",

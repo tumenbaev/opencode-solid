@@ -1213,9 +1213,6 @@ export const dict = {
   "sidebar.recent.unpin": "پِن ہٹاؤ",
   "sidebar.recent.moveUp": "اُتے لے جاؤ",
   "sidebar.recent.moveDown": "تھلے لے جاؤ",
-  "settings.experimental.row.newTimeline.title": "نویں ٹائم لائن",
-  "settings.experimental.row.newTimeline.description":
-    "نویں ڈیزائن آلی سیشن ٹائم لائن جیہڑی ایجنٹ دے کیتے کم نوں گروپ کردی اے، واری دے تھلے اک سٹیٹس لائن نال",
   "settings.experimental.row.sidebarOrganize.title": "کھڑویں سائڈبار نوں ترتیب دیو",
   "settings.experimental.row.sidebarOrganize.description":
     "چنو کہ سائڈبار وچ سیشن کیویں دسے جان۔ صرف پاسے دیاں ٹیباں تے لاگو ہوندا اے۔",

@@ -16,7 +16,6 @@ const assistant = (userMessageID: string, messageID: string) =>
   new TimelineRow.AssistantPart({
     userMessageID,
     group: { key: `${messageID}:text`, type: "part", ref: { messageID, partID: "text" } },
-    previousAssistantPart: false,
   })
 
 const sync = (state: SteerArrivalState, rows: TimelineRow.TimelineRow[], busy = true, sessionID = "ses_1") =>

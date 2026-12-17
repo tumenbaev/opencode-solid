@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { SessionMessageAssistant, SessionMessageInfo, SessionStatus } from "@opencode/client/promise"
+import { createRoot } from "solid-js"
+import { createTimelineProjection } from "./projection"
 import { timelinePresets, type TimelineDetail } from "./detail"
-import { Timeline } from "./projection"
 import {
   IDLE_TURN_PHASE,
   INTERRUPTED_TURN_PHASE,
@@ -32,18 +33,22 @@ function assistant(id: string, fields: Partial<SessionMessageAssistant> = {}): S
 function phase(
   messages: SessionMessageInfo[],
   status: SessionStatus = { type: "busy" },
-  detail: TimelineDetail | undefined = grouped,
+  detail: TimelineDetail = grouped,
 ) {
-  return Timeline.constructSessionMessageRows(
-    messages,
-    true,
-    status,
-    undefined,
-    false,
-    false,
-    undefined,
-    detail,
-  ).turnPhaseByID.get(user.id)!
+  return phases(messages, status, detail).get(user.id)!
+}
+
+function phases(messages: SessionMessageInfo[], status: SessionStatus, detail: TimelineDetail) {
+  return createRoot((dispose) => {
+    const projection = createTimelineProjection({
+      sessionMessages: () => messages,
+      status: () => status,
+      timelineDetail: () => detail,
+    })
+    const result = projection.turnPhaseByID()
+    dispose()
+    return result
+  })
 }
 
 describe("turn phase", () => {
@@ -93,40 +98,25 @@ describe("turn phase", () => {
     const ref = { messageID: "msg_a", partID: "msg_a:reasoning:0" }
     const messages = [user, assistant("msg_a")]
 
-    const hidden = phase(
-      messages,
-      { type: "busy" },
-      { ...grouped, thinking: { ...grouped.thinking, placement: "hidden" } },
-    )
+    const withPlacement = (placement: TimelineDetail["thinking"]["placement"]) =>
+      phase(messages, { type: "busy" }, { ...grouped, thinking: { ...grouped.thinking, placement } })
 
-    const separate = phase(
-      messages,
-      { type: "busy" },
-      { ...grouped, thinking: { ...grouped.thinking, placement: "separate" } },
-    )
-
-    const inline = phase(
-      messages,
-      { type: "busy" },
-      { ...grouped, thinking: { ...grouped.thinking, placement: "grouped" } },
-    )
-
-    expect(hidden).toBe(WORKING_TURN_PHASE)
-    expect(viewTurnPhase(separate)).toMatchObject({ separateThinkingRef: ref, streamingReasoningRef: ref })
-    expect(viewTurnPhase(inline)).toMatchObject({ separateThinkingRef: undefined, streamingReasoningRef: ref })
+    expect(withPlacement("hidden")).toBe(WORKING_TURN_PHASE)
+    expect(viewTurnPhase(withPlacement("separate")).streamingReasoningRef).toEqual(ref)
+    expect(viewTurnPhase(withPlacement("grouped")).streamingReasoningRef).toEqual(ref)
   })
 
   test("settles every turn but the active one, and the active one once the Session is idle", () => {
     const messages = [user, assistant("msg_a")]
 
-    const projection = Timeline.constructSessionMessageRows(
+    const turns = phases(
       [...messages, { id: "msg_next", type: "user", text: "next", time: { created: 5 } }],
-      true,
       { type: "busy" },
+      grouped,
     )
 
-    expect(projection.turnPhaseByID.get(user.id)).toBe(IDLE_TURN_PHASE)
-    expect(projection.turnPhaseByID.get("msg_next")).toBe(WORKING_TURN_PHASE)
+    expect(turns.get(user.id)).toBe(IDLE_TURN_PHASE)
+    expect(turns.get("msg_next")).toBe(WORKING_TURN_PHASE)
     expect(phase(messages, { type: "idle" })).toBe(IDLE_TURN_PHASE)
   })
 
@@ -135,11 +125,10 @@ describe("turn phase", () => {
       type: "step",
       active: true,
       session: "busy",
-      completed: true,
       error: { interrupted: false, info: { text: "x" } },
     } satisfies TurnPhaseEvent
 
-    const next = { type: "step", active: true, session: "busy", completed: false } satisfies TurnPhaseEvent
+    const next = { type: "step", active: true, session: "busy" } satisfies TurnPhaseEvent
 
     const state = [failed, next].reduce(
       transitionTurnPhase,
@@ -154,17 +143,12 @@ describe("turn phase", () => {
       type: "step",
       active: true,
       session: "busy",
-      completed: false,
-      reasoning: { ref: { messageID: "msg_a", partID: "p" }, placement: "grouped" },
+      streamingReasoningRef: { messageID: "msg_a", partID: "p" },
     } satisfies TurnPhaseEvent
 
     const first = transitionTurnPhase(WORKING_TURN_PHASE, event)
 
-    expect(
-      transitionTurnPhase(first, {
-        ...event,
-        reasoning: { ...event.reasoning, ref: { messageID: "msg_a", partID: "p" } },
-      }),
-    ).toBe(first)
+    const next = { ...event, streamingReasoningRef: { ...event.streamingReasoningRef } }
+    expect(transitionTurnPhase(first, next)).toBe(first)
   })
 })

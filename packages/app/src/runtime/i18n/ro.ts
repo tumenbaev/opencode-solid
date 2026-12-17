@@ -1241,9 +1241,6 @@ export const dict = {
   "sidebar.recent.unpin": "Anulează fixarea",
   "sidebar.recent.moveUp": "Mută în sus",
   "sidebar.recent.moveDown": "Mută în jos",
-  "settings.experimental.row.newTimeline.title": "Cronologie nouă",
-  "settings.experimental.row.newTimeline.description":
-    "O cronologie a sesiunii reproiectată, care grupează ce a făcut agentul, cu o singură linie de stare sub rundă",
   "settings.experimental.row.sidebarOrganize.title": "Organizează bara laterală verticală",
   "settings.experimental.row.sidebarOrganize.description":
     "Alege cum sunt listate sesiunile în bara laterală. Se aplică doar filelor laterale.",

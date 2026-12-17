@@ -10,7 +10,8 @@ test("spaces an error between a shell result and expanded updates", async ({ mou
   const updatesBox = (await updates.boundingBox())!
   // The row's line of text: its 28px click area reaches 6px above and below it.
   const updatesLine = (await updates.locator('[data-component="tool-trigger"]').first().boundingBox())!
-  expect(errorBox.y - (shellBox.y + shellBox.height)).toBe(24)
+  // Expanded tools leave the medium gap below their content.
+  expect(errorBox.y - (shellBox.y + shellBox.height)).toBe(20)
   // Blocks stand 16px apart, measured from one block's text to the next; a script's own changes keep 8px under it.
   expect(updatesLine.y - (errorBox.y + errorBox.height)).toBe(16)
   expect(updatesBox.x).toBe(errorBox.x)
@@ -19,7 +20,7 @@ test("spaces an error between a shell result and expanded updates", async ({ mou
   await expect(notice).toContainText("Instructions updated")
   const expandedBox = (await updates.boundingBox())!
   expect((await notice.boundingBox())!.y - (expandedBox.y + expandedBox.height)).toBe(0)
-  expect((await notice.boundingBox())!.x - expandedBox.x).toBe(24)
+  expect((await notice.boundingBox())!.x - expandedBox.x).toBe(14)
   // The open header's click area: 6px above its line, the line, then the 16px gap to its first item.
   expect(expandedBox.height).toBe(38)
 })
@@ -132,8 +133,12 @@ test("renders a completed write through the production file component", async ({
   const timeline = await mount("current-session-file-changes--changing-files", { args: { scenario: "write" } })
   const write = timeline.locator('[data-timeline-part-id="prt_file_projection_write"]')
   const file = write.getByRole("button", { name: /write\.ts/ })
+  await expect(file).toHaveAttribute("aria-expanded", "true")
+  await expect(write.locator('[data-component="file"]')).toContainText("export const written = true")
+  await file.click()
   await expect(file).toHaveAttribute("aria-expanded", "false")
   await file.click()
+  await expect(file).toHaveAttribute("aria-expanded", "true")
   await expect(write.locator('[data-component="file"]')).toContainText("export const written = true")
 })
 
@@ -141,21 +146,23 @@ test("renders a completed write through the production file component", async ({
 test("keeps patch file disclosures independent", async ({ mount }) => {
   const timeline = await mount("current-session-file-changes--changing-files", { args: { scenario: "patch" } })
   const wrapper = timeline.locator('[data-timeline-part-id="prt_nested_patch"]')
-  const modified = wrapper.locator('[data-scope="apply-patch"] [data-type="update"] [data-slot="accordion-trigger"]')
-  const added = wrapper.locator('[data-scope="apply-patch"] [data-type="add"] [data-slot="accordion-trigger"]')
-  const deleted = wrapper.locator('[data-scope="apply-patch"] [data-type="delete"] [data-slot="accordion-trigger"]')
-  await expect(wrapper.locator('[data-scope="apply-patch"] [aria-expanded="false"]')).toHaveCount(3)
+  const modified = wrapper.getByRole("button", { name: /a\.ts/ })
+  const added = wrapper.getByRole("button", { name: /b\.ts/ })
+  const deleted = wrapper.getByRole("button", { name: /old\.ts/ })
+  await expect(modified).toHaveAttribute("aria-expanded", "true")
+  await expect(added).toHaveAttribute("aria-expanded", "true")
+  await expect(deleted).toHaveAttribute("aria-expanded", "true")
+  await deleted.click()
+  await expect(deleted).toHaveAttribute("aria-expanded", "false")
+  await expect(modified).toHaveAttribute("aria-expanded", "true")
+  await modified.click()
+  await expect(modified).toHaveAttribute("aria-expanded", "false")
   await deleted.click()
   await expect(deleted).toHaveAttribute("aria-expanded", "true")
   await expect(modified).toHaveAttribute("aria-expanded", "false")
-  await modified.click()
-  await expect(modified).toHaveAttribute("aria-expanded", "true")
-  await deleted.click()
-  await expect(deleted).toHaveAttribute("aria-expanded", "false")
-  await expect(modified).toHaveAttribute("aria-expanded", "true")
-  await expect(added).toHaveAttribute("aria-expanded", "false")
-  await added.click()
   await expect(added).toHaveAttribute("aria-expanded", "true")
-  await expect(modified).toHaveAttribute("aria-expanded", "true")
-  await expect(deleted).toHaveAttribute("aria-expanded", "false")
+  await added.click()
+  await expect(added).toHaveAttribute("aria-expanded", "false")
+  await expect(modified).toHaveAttribute("aria-expanded", "false")
+  await expect(deleted).toHaveAttribute("aria-expanded", "true")
 })

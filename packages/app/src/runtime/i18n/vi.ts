@@ -1215,9 +1215,6 @@ export const dict = {
   "sidebar.recent.unpin": "Bỏ ghim",
   "sidebar.recent.moveUp": "Di chuyển lên",
   "sidebar.recent.moveDown": "Di chuyển xuống",
-  "settings.experimental.row.newTimeline.title": "Dòng thời gian mới",
-  "settings.experimental.row.newTimeline.description":
-    "Dòng thời gian phiên được thiết kế lại, nhóm những gì tác nhân đã làm, với một dòng trạng thái bên dưới lượt",
   "settings.experimental.row.sidebarOrganize.title": "Sắp xếp thanh bên dọc",
   "settings.experimental.row.sidebarOrganize.description":
     "Chọn cách liệt kê phiên trong thanh bên. Chỉ áp dụng cho tab bên.",

@@ -300,6 +300,15 @@ test("a match reveals the turn its user or shell message starts", () => {
   ])
 })
 
+test("search indexes a retained prompt note instead of removed history", () => {
+  const messages = [
+    { ...user("removed", "original"), contextReplacement: "" },
+    { ...user("edited", "original"), contextReplacement: "Retained note" },
+  ]
+  expect(find(messages, "original")).toEqual([])
+  expect(find(messages, "retained")).toEqual([{ revealID: "edited", partID: "edited:text:0", occurrence: 0 }])
+})
+
 test.each([
   { name: "closed", state: createTimelineSearchState(), visible: false, showCount: false, display: "0/0" },
   { name: "empty", state: opened().state, visible: true, showCount: false, display: "0/0" },

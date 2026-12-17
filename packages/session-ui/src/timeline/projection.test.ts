@@ -1,361 +1,130 @@
 import { describe, expect, test } from "bun:test"
 import type {
-  ModelRef,
   SessionMessageAssistant,
-  SessionMessageAssistantTool,
   SessionMessageInfo,
+  SessionMessageUser,
+  SessionStatus,
 } from "@opencode/client/promise"
 import { Predicate } from "effect"
-import { createStore } from "solid-js/store"
-import { subagentReport } from "../lab/current-session-fixtures"
-import { timelinePresets } from "./detail"
-import {
-  createTimelineProjection,
-  reasoningHeading,
-  reuseTimelineRows,
-  Timeline,
-  TimelineRow,
-  type PartGroup,
-} from "./projection"
+import { createRoot } from "solid-js"
+import { commentaryRuns, subagentReport } from "../lab/current-session-fixtures"
+import { timelinePresets, type TimelineDetail } from "./detail"
+import { TimelineRow } from "./timeline-row"
+import { createTimelineProjection, workedDuration } from "./projection"
+import { replayScript, scenarios } from "./lab/session-replay"
 
-const context = (key: string, partIDs: string[], identity: { userMessageID?: string; messageID?: string } = {}) =>
-  new TimelineRow.AssistantPart({
-    userMessageID: identity.userMessageID ?? "user-1",
-    group: {
-      key,
-      type: "context",
-      refs: partIDs.map((partID) => ({ messageID: identity.messageID ?? "assistant-1", partID })),
-    } satisfies PartGroup,
-    previousAssistantPart: false,
-  })
+const messagesOnly = timelinePresets.find((preset) => preset.id === "text-only")!.value
 
-const patch = (key: string, partIDs: string[], userMessageID = "user-1") =>
-  new TimelineRow.AssistantPart({
-    userMessageID,
-    group: {
-      key,
-      type: "file",
-      refs: partIDs.map((partID) => ({ messageID: "assistant-1", partID })),
-    } satisfies PartGroup,
-    previousAssistantPart: false,
-  })
+const detailed = timelinePresets.find((preset) => preset.id === "detailed")!.value
 
-const part = (key: string, partID: string) =>
-  new TimelineRow.AssistantPart({
-    userMessageID: "user-1",
-    group: {
-      key,
-      type: "part",
-      ref: { messageID: "assistant-1", partID },
-    } satisfies PartGroup,
-    previousAssistantPart: false,
-  })
-
-const user = (userMessageID = "user-1") => new TimelineRow.UserMessage({ userMessageID })
-
-const diff = (files: string[]) =>
-  new TimelineRow.TurnDiff({ userMessageID: "user-1", messageID: "idle-1", from: "user-1", files })
-
-const spaced = (spacing?: "tool" | "content") =>
-  new TimelineRow.AssistantPart({
-    userMessageID: "user-1",
-    group: { key: "part:a", type: "part", ref: { messageID: "assistant-1", partID: "a" } },
-    previousAssistantPart: true,
-    spacing,
-  })
-
-const keys = (rows: TimelineRow.TimelineRow[]) => rows.map(TimelineRow.key)
-
-describe("Timeline.resolveContent", () => {
-  const assistant = (content: SessionMessageAssistant["content"]): SessionMessageAssistant => ({
-    id: "assistant",
-    type: "assistant",
-    agent: "build",
-    model: { id: "model", providerID: "provider" },
-    content,
-    time: { created: 0 },
-  })
-
-  const tool = (id: string): SessionMessageAssistantTool => ({
-    id,
-    type: "tool",
-    name: "read",
-    state: { status: "running", input: {}, metadata: {} },
-    time: { created: 0 },
-  })
-
-  test("resolves interleaved ordinals and current store references", () => {
-    const [store, setStore] = createStore({
-      message: assistant([
-        { type: "text", text: "" },
-        { type: "reasoning", text: "", time: { created: 0 } },
-        tool("read"),
-        { type: "text", text: "answer" },
-        { type: "reasoning", text: "thought", time: { created: 0 } },
-      ]),
-    })
-
-    expect(Timeline.resolveContent(store.message, "assistant:text:0")).toBe(store.message.content[0])
-    expect(Timeline.resolveContent(store.message, "assistant:reasoning:0")).toBe(store.message.content[1])
-    expect(Timeline.resolveContent(store.message, "read")).toBe(store.message.content[2])
-    expect(Timeline.resolveContent(store.message, "assistant:text:1")).toBe(store.message.content[3])
-    expect(Timeline.resolveContent(store.message, "assistant:reasoning:1")).toBe(store.message.content[4])
-    const original = store.message.content[3]
-    setStore("message", "content", 3, { type: "text", text: "updated" })
-    expect(Timeline.resolveContent(store.message, "assistant:text:1")).toBe(original)
-    expect(Timeline.resolveContent(store.message, "assistant:text:1")).toMatchObject({ text: "updated" })
-
-    setStore("message", "content", () => [{ type: "text" as const, text: "replacement" }, tool("replacement-tool")])
-    expect(Timeline.resolveContent(store.message, "assistant:text:0")).toBe(store.message.content[0])
-    expect(Timeline.resolveContent(store.message, "replacement-tool")).toBe(store.message.content[1])
-    expect(Timeline.resolveContent(store.message, "read")).toBeUndefined()
-    expect(Timeline.resolveContent(store.message, "assistant:text:1")).toBeUndefined()
-  })
-
-  test("stops reading as soon as the part is found", () => {
-    const message = assistant([tool("first")])
-    message.content.push({
-      get type(): "text" {
-        throw new Error("read past the matching part")
-      },
-      text: "later",
-    })
-    expect(Timeline.resolveContent(message, "first")).toBe(message.content[0])
-  })
+const step = (id: string, created: number, rest: Partial<SessionMessageAssistant> = {}): SessionMessageAssistant => ({
+  id,
+  type: "assistant",
+  agent: "build",
+  model: { id: "model", providerID: "provider" },
+  content: [],
+  time: { created },
+  ...rest,
 })
 
-describe("reuseTimelineRows", () => {
-  test.each([
-    {
-      name: "reuses an unchanged context group",
-      previous: [context("context:a", ["a", "b"])],
-      rows: [context("context:a", ["a", "b"])],
-      expected: ["assistant-part:context:context:a"],
-      reused: [[0, 0]],
-    },
-    {
-      name: "preserves the group key when a member is appended",
-      previous: [context("context:a", ["a"])],
-      rows: [context("context:a", ["a", "b"])],
-      expected: ["assistant-part:context:context:a"],
-      reused: [],
-    },
-    {
-      name: "preserves a patch group key when a member is appended",
-      previous: [patch("patch:a", ["a"])],
-      rows: [patch("patch:a", ["a", "b"])],
-      expected: ["assistant-part:file:patch:a"],
-      reused: [],
-    },
-    {
-      name: "preserves the group key when the first member is removed",
-      previous: [context("context:a", ["a", "b"])],
-      rows: [context("context:b", ["b"])],
-      expected: ["assistant-part:context:context:a"],
-      reused: [],
-    },
-    {
-      name: "lets only the natural owner retain an old key after a split",
-      previous: [context("context:a", ["a", "b"])],
-      rows: [context("context:a", ["a"]), context("context:b", ["b"])],
-      expected: ["assistant-part:context:context:a", "assistant-part:context:context:b"],
-      reused: [],
-    },
-    {
-      name: "preserves the file group identity when its first member becomes standalone",
-      previous: [patch("part:a", ["a", "b"])],
-      rows: [part("part:a", "a"), patch("part:b", ["b"])],
-      expected: ["assistant-part:part:part:a", "assistant-part:file:part:a"],
-      reused: [],
-    },
-    {
-      name: "preserves the file group identity before a later standalone member",
-      previous: [patch("part:a", ["a", "b"])],
-      rows: [patch("part:b", ["b"]), part("part:a", "a")],
-      expected: ["assistant-part:file:part:a", "assistant-part:part:part:a"],
-      reused: [],
-    },
-    {
-      name: "chooses the earliest prior key when groups merge",
-      previous: [context("context:a", ["a"]), context("context:b", ["b"])],
-      rows: [context("context:b", ["b", "a"])],
-      expected: ["assistant-part:context:context:a"],
-      reused: [],
-    },
-    {
-      name: "reserves an old key for its natural owner when two new groups compete",
-      previous: [context("context:a", ["a", "b"])],
-      rows: [context("context:b", ["b"]), context("context:a", ["a"])],
-      expected: ["assistant-part:context:context:b", "assistant-part:context:context:a"],
-      reused: [],
-    },
-    {
-      // A history prepend can regroup a page-boundary turn under its real user
-      // message; the same parts must keep their identity across that move.
-      name: "reuses context identity when the same parts move to another user message",
-      previous: [context("context:a", ["a", "b"], { userMessageID: "user-1" })],
-      rows: [context("context:b", ["b"], { userMessageID: "user-2" })],
-      expected: ["assistant-part:context:context:a"],
-      reused: [],
-    },
-    {
-      name: "does not reuse context identity across assistant messages",
-      previous: [context("context:assistant-1:a", ["a"], { messageID: "assistant-1" })],
-      rows: [context("context:assistant-2:a", ["a"], { messageID: "assistant-2" })],
-      expected: ["assistant-part:context:context:assistant-2:a"],
-      reused: [],
-    },
-    {
-      name: "reuses an unaffected ordinary row",
-      previous: [user()],
-      rows: [user()],
-      expected: ["user-message:user-1"],
-      reused: [[0, 0]],
-    },
-    {
-      name: "reuses a row whose list field is equal",
-      previous: [diff(["a.ts", "b.ts"])],
-      rows: [diff(["a.ts", "b.ts"])],
-      expected: ["turn-diff:idle-1"],
-      reused: [[0, 0]],
-    },
-    {
-      name: "replaces a row whose list field changed",
-      previous: [diff(["a.ts"])],
-      rows: [diff(["a.ts", "b.ts"])],
-      expected: ["turn-diff:idle-1"],
-      reused: [],
-      replaced: [[0, 0]],
-    },
-    {
-      name: "replaces a row whose optional field changed",
-      previous: [spaced("tool")],
-      rows: [spaced("content")],
-      expected: ["assistant-part:part:part:a"],
-      reused: [],
-      replaced: [[0, 0]],
-    },
-    {
-      name: "does not create accidental key collisions",
-      previous: [context("context:a", ["a", "b", "c"])],
-      rows: [context("context:b", ["b"]), context("context:a", ["a"]), context("context:c", ["c"])],
-      expected: [
-        "assistant-part:context:context:b",
-        "assistant-part:context:context:a",
-        "assistant-part:context:context:c",
-      ],
-      reused: [],
-    },
-  ])("$name", ({ previous, rows, expected, reused, replaced }) => {
-    const result = reuseTimelineRows([...previous], [...rows])
+describe("Timeline projection", () => {
+  test("a stopped turn says how long it worked where the work stopped, above Interrupted and what followed", () => {
+    const document = replayScript(scenarios["Feature work"], Number.MAX_SAFE_INTEGER, 0).document
 
-    expect(keys(result)).toEqual([...expected])
-    expect(new Set(keys(result)).size).toBe(result.length)
-    reused.forEach(([resultIndex, previousIndex]) => expect(result[resultIndex]).toBe(previous[previousIndex]))
-    replaced?.forEach(([resultIndex, previousIndex]) => expect(result[resultIndex]).not.toBe(previous[previousIndex]))
-  })
-})
-
-describe("createTimelineProjection", () => {
-  // Rows under a report stand one step below it: the turn's first group, a group a grouped notice starts, and the
-  // first group of a page that starts at a report.
-  test("every activity row under a report is spaced from it", () => {
-    const compact = timelinePresets.find((preset) => preset.id === "compact")!.value
-
-    const spacingUnderReports = (messages: SessionMessageInfo[]) => {
-      const rows = createTimelineProjection({
-        sessionMessages: messages,
-        status: { type: "idle" },
-        reasoningMode: "full",
-        timelineDetail: compact,
-      }).rows
-
-      return rows.flatMap((row, index) =>
-        Predicate.isTagged(rows[index - 1], "Notice") && Predicate.isTagged(row, "AssistantPart") ? [row.spacing] : [],
-      )
-    }
-
-    const prompt = { id: "user", type: "user", text: "Go", time: { created: 0 } } satisfies SessionMessageInfo
-
-    const report = (id: string, created: number) =>
-      subagentReport(id, created, {
-        childID: `child-${id}`,
-        agent: "general",
-        state: "completed",
-        description: "Trace the bug",
-        body: "Found it.",
+    const tags = createRoot((dispose) => {
+      const projection = createTimelineProjection({
+        sessionMessages: () => document.messages,
+        status: () => document.status,
+        timelineDetail: () => messagesOnly,
       })
 
-    const step = (id: string, created: number): SessionMessageAssistant => ({
-      id,
-      type: "assistant",
-      agent: "build",
-      model: { id: "model", providerID: "provider" },
-      content: [
-        {
-          id: `${id}-read`,
-          type: "tool",
-          name: "read",
-          state: { status: "completed", input: {}, content: [{ type: "text", text: "" }], metadata: {} },
-          time: { created },
-        },
-      ],
-      time: { created, completed: created },
+      const rows = projection.rows().map((row) => row._tag)
+      dispose()
+
+      return rows
     })
 
-    // A background script's report is grouped, so it starts the group the calls after it join.
-    const script = {
-      id: "script",
-      type: "synthetic",
-      text: "Script finished",
-      description: "Script",
-      metadata: { source: "codemode", state: "completed", jobID: "job" },
-      time: { created: 3 },
-    } satisfies SessionMessageInfo
+    const worked = tags.indexOf("Worked")
 
-    expect(spacingUnderReports([prompt, report("report", 1), step("first", 2)])).toEqual(["content"])
-    // A page of history that starts at the report, before its prompt has loaded.
-    expect(spacingUnderReports([report("report", 1), step("first", 2)])).toEqual(["content"])
-    expect(spacingUnderReports([prompt, step("before", 1), report("report", 2), script, step("after", 4)])).toEqual([
-      "content",
-    ])
-
-    // A divider keeps its own room: the row under it takes none.
-    const switched = {
-      id: "switched",
-      type: "model-switched",
-      model: { id: "other", providerID: "provider" },
-      time: { created: 1 },
-    } satisfies SessionMessageInfo
-
-    expect(spacingUnderReports([prompt, switched, step("first", 2)])).toEqual([undefined])
+    expect(worked).toBeGreaterThan(-1)
+    expect(tags.slice(worked, worked + 3)).toEqual(["Worked", "TurnDivider", "Notice"])
   })
 
-  // Cover default, separate, grouped, and hidden notices without repeating equivalent presets.
-  test.each([
-    undefined,
-    ...timelinePresets
-      .filter((preset) => ["everything", "compact", "text-only"].includes(preset.id))
-      .map((preset) => preset.value),
-  ])(
-    "renders effective notes separately and suppresses empty records regardless of detail (%j)",
-    (timelineDetail) => {
-      const messages = [
-        {
-          id: "model",
-          type: "model-switched",
-          model: { id: "selected", providerID: "provider" },
-          contextReplacement: "",
-          time: { created: 0 },
-        },
+  test("a grouped notice never joins a run of thoughts, which stay thought rows", () => {
+    const thought = (id: string, created: number) =>
+      step(id, created, {
+        finish: "tool-calls",
+        content: [{ type: "reasoning", text: "Checking the folder.", time: { created, completed: created + 1 } }],
+        time: { created, completed: created + 1 },
+      })
+
+    const messages: SessionMessageInfo[] = [
+      { id: "user", type: "user", text: "Go", time: { created: 0 } },
+      thought("first", 1),
+      {
+        id: "notice",
+        type: "system",
+        text: "",
+        description: "Instructions updated: core/codemode",
+        metadata: { notice: "instructions", instructionSources: ["core/codemode"] },
+        time: { created: 3 },
+      },
+      thought("second", 4),
+    ]
+
+    const groups = createRoot((dispose) => {
+      const projection = createTimelineProjection({
+        sessionMessages: () => messages,
+        status: () => ({ type: "idle" }),
+        timelineDetail: () => detailed,
+      })
+
+      const result = projection
+        .rows()
+        .flatMap((row) =>
+          Predicate.isTagged(row, "AssistantPart") && row.group.type !== "part"
+            ? [row.group.refs.map((ref) => ref.messageID).join("+")]
+            : [],
+        )
+
+      dispose()
+
+      return result
+    })
+
+    expect(groups).toEqual(["first", "notice", "second"])
+  })
+
+  test.each(["everything", "compact", "text-only"])(
+    "shows retained notes separately from switches and events in %s detail",
+    (preset) => {
+      const selectedModel = { id: "selected", providerID: "provider" }
+      const location = { directory: "/repo" }
+      const messages: SessionMessageInfo[] = [
         {
           id: "location",
           type: "location-switched",
-          location: { directory: "/original" },
-          contextReplacement: "",
-          time: { created: 1 },
+          location,
+          previous: { location },
+          contextReplacement: "Location note",
+          time: { created: 0 },
         },
-        { id: "user", type: "user", text: "question", time: { created: 2 } },
+        { id: "agent", type: "agent-switched", agent: "review", time: { created: 1 } },
+        {
+          id: "model-note",
+          type: "model-switched",
+          model: { id: "earlier", providerID: "provider" },
+          contextReplacement: "Model note",
+          time: { created: 2 },
+        },
+        {
+          id: "model",
+          type: "model-switched",
+          model: selectedModel,
+          contextReplacement: "",
+          time: { created: 3 },
+        },
+        { id: "user", type: "user", text: "question", time: { created: 4 } },
         {
           id: "skill",
           type: "skill",
@@ -363,7 +132,7 @@ describe("createTimelineProjection", () => {
           name: "Original skill",
           text: "original instructions",
           contextReplacement: "**Retained note**",
-          time: { created: 3 },
+          time: { created: 5 },
         },
         {
           id: "system",
@@ -371,14 +140,22 @@ describe("createTimelineProjection", () => {
           text: "original system",
           description: "Original description",
           contextReplacement: "",
-          time: { created: 4 },
+          time: { created: 6 },
         },
         {
           id: "synthetic",
           type: "synthetic",
           text: "original synthetic",
           contextReplacement: "Synthetic note",
-          time: { created: 5 },
+          time: { created: 7 },
+        },
+        {
+          id: "echo",
+          type: "synthetic",
+          text: "original shell report",
+          metadata: { source: "shell", shellID: "shell" },
+          contextReplacement: "Shell report note",
+          time: { created: 8 },
         },
         {
           id: "shell",
@@ -387,9 +164,8 @@ describe("createTimelineProjection", () => {
           command: "original command",
           status: "exited",
           exit: 1,
-          output: { output: "original output", cursor: 1, size: 1, truncated: false },
           contextReplacement: "Shell note",
-          time: { created: 6 },
+          time: { created: 9 },
         },
         {
           id: "empty-shell",
@@ -398,197 +174,599 @@ describe("createTimelineProjection", () => {
           command: "suppressed command",
           status: "timeout",
           contextReplacement: "",
-          time: { created: 7 },
+          time: { created: 10 },
         },
-        { id: "next", type: "user", text: "next question", time: { created: 8 } },
-      ] satisfies SessionMessageInfo[]
+        { id: "next", type: "user", text: "next question", contextReplacement: "Prompt note", time: { created: 11 } },
+      ]
 
-      const projection = createTimelineProjection({
-        sessionMessages: messages,
-        status: { type: "idle" },
-        reasoningMode: "full",
-        timelineDetail,
+      createRoot((dispose) => {
+        try {
+          const projection = createTimelineProjection({
+            sessionMessages: () => messages,
+            status: () => ({ type: "idle" }),
+            timelineDetail: () => timelinePresets.find((item) => item.id === preset)!.value,
+          })
+
+          expect(projection.rows().map(TimelineRow.key)).toEqual([
+            "notice:location",
+            "notice:agent",
+            "notice:model-note",
+            "turn-gap:user",
+            "user-message:user",
+            "notice:skill",
+            "notice:synthetic",
+            "notice:echo",
+            "turn-gap:shell",
+            "notice:shell",
+            "turn-gap:next",
+            "notice:next",
+          ])
+          expect(projection.userContextByID().get("user")?.model).toEqual(selectedModel)
+          expect(projection.userContextByID().get("next")?.model).toEqual(selectedModel)
+        } finally {
+          dispose()
+        }
       })
-
-      expect(keys(projection.rows)).toEqual([
-        "user-message:user",
-        "notice:skill",
-        "notice:synthetic",
-        "turn-gap:shell",
-        "notice:shell",
-        "turn-gap:next",
-        "user-message:next",
-      ])
-      expect(projection.userContextByID.get("user")?.model).toEqual({ id: "selected", providerID: "provider" })
-      expect(projection.userContextByID.get("next")?.model).toEqual({ id: "selected", providerID: "provider" })
     },
   )
 
-  test("a suppressed shell turn has no rows or gaps but remains the operational active turn", () => {
-    const messages = [
-      {
-        id: "shell",
-        type: "shell",
-        shellID: "shell",
-        command: "pwd",
-        status: "exited",
-        contextReplacement: "",
-        time: { created: 0 },
-      },
-    ] satisfies SessionMessageInfo[]
+  const suppressedTurns: SessionMessageInfo[] = [
+    { id: "prompt", type: "user", text: "question", contextReplacement: "", time: { created: 1 } },
+    {
+      id: "shell",
+      type: "shell",
+      shellID: "shell",
+      command: "pwd",
+      status: "exited",
+      contextReplacement: "",
+      time: { created: 1 },
+    },
+  ]
 
-    const projection = createTimelineProjection({
-      sessionMessages: messages,
-      status: { type: "idle" },
-      reasoningMode: "full",
+  test.each(suppressedTurns)("a suppressed $type keeps its turn without adding a row or gap", (suppressed) => {
+    const messages: SessionMessageInfo[] = [
+      { id: "previous", type: "user", text: "previous prompt", time: { created: 0 } },
+      suppressed,
+    ]
+
+    createRoot((dispose) => {
+      try {
+        const projection = createTimelineProjection({
+          sessionMessages: () => messages,
+          status: () => ({ type: "idle" }),
+          timelineDetail: () => detailed,
+        })
+
+        expect(projection.rows().map(TimelineRow.key)).toEqual(["user-message:previous"])
+        expect(projection.activeMessageID()).toBe(suppressed.id)
+        expect(projection.messageByID().get(suppressed.id)).toBe(suppressed)
+      } finally {
+        dispose()
+      }
     })
-
-    expect(projection.rows).toEqual([])
-    expect(projection.activeMessageID).toBe("shell")
   })
 
-  test("builds current message, parent, context, and row indexes", () => {
-    const selectedModel = { id: "selected", providerID: "provider" } satisfies ModelRef
-    const assistantModel = { id: "assistant", providerID: "provider", variant: "fast" } satisfies ModelRef
+  describe("a run of thoughts", () => {
+    const everything = timelinePresets.find((preset) => preset.id === "everything")!.value
 
-    const messages = [
-      { id: "agent", type: "agent-switched", agent: "explore", time: { created: 1 } },
-      { id: "model", type: "model-switched", model: selectedModel, time: { created: 2 } },
-      { id: "user-1", type: "user", text: "first", time: { created: 3 } },
+    const reasoning = (created: number, completed?: number) =>
+      ({ type: "reasoning", text: "Checking the folder.", time: { created, completed } }) as const
+
+    const shell = {
+      id: "shell",
+      type: "tool",
+      name: "shell",
+      state: { status: "running", input: { command: "ls" }, metadata: {} },
+      time: { created: 5 },
+    } as const
+
+    const user = { id: "user", type: "user", text: "Go", time: { created: 0 } } as const
+
+    // Each row the turn shows after the prompt, with the parts it holds.
+    const rowsAfterPrompt = (
+      messages: SessionMessageInfo[],
+      status: SessionStatus,
+      detail: TimelineDetail = everything,
+    ) =>
+      createRoot((dispose) => {
+        const projection = createTimelineProjection({
+          sessionMessages: () => messages,
+          status: () => status,
+          timelineDetail: () => detail,
+        })
+
+        const result = projection.rows().flatMap((row) => {
+          if (Predicate.isTagged(row, "Thinking"))
+            return [`Thinking ${[...(row.before ?? []), row.ref].map((ref) => ref.partID).join(",")}`]
+
+          if (!Predicate.isTagged(row, "AssistantPart")) return []
+          const refs = row.group.type === "part" ? [row.group.ref] : row.group.refs
+
+          return [`${row.group.type} ${refs.map((ref) => ref.partID).join(",")}`]
+        })
+
+        dispose()
+
+        return result
+      })
+
+    test("thoughts from steps one after another read as one", () => {
+      const messages: SessionMessageInfo[] = [
+        user,
+        step("a", 1, { content: [reasoning(1, 2)], time: { created: 1, completed: 2 } }),
+        step("b", 3, { content: [{ type: "text", text: "" }, reasoning(3, 4), shell], time: { created: 3 } }),
+      ]
+
+      expect(rowsAfterPrompt(messages, { type: "idle" })).toEqual(["thought a:reasoning:0,b:reasoning:0", "part shell"])
+    })
+
+    test("text between two thoughts keeps them apart", () => {
+      const messages: SessionMessageInfo[] = [
+        user,
+        step("a", 1, {
+          content: [reasoning(1, 2), { type: "text", text: "Looking." }, reasoning(3, 4)],
+          time: { created: 1, completed: 4 },
+        }),
+      ]
+
+      expect(rowsAfterPrompt(messages, { type: "idle" })).toEqual([
+        "part a:reasoning:0",
+        "part a:text:0",
+        "part a:reasoning:1",
+      ])
+    })
+
+    test("a finished thought stays Thinking while the model may think again", () => {
+      const messages: SessionMessageInfo[] = [
+        user,
+        step("a", 1, { content: [reasoning(1, 2)], time: { created: 1, completed: 2 } }),
+        step("b", 3, { content: [], time: { created: 3 } }),
+      ]
+
+      expect(rowsAfterPrompt(messages, { type: "busy" })).toEqual(["Thinking a:reasoning:0"])
+    })
+
+    test("the next thought joins the live one", () => {
+      const messages: SessionMessageInfo[] = [
+        user,
+        step("a", 1, { content: [reasoning(1, 2)], time: { created: 1, completed: 2 } }),
+        step("b", 3, { content: [reasoning(3)], time: { created: 3 } }),
+      ]
+
+      expect(rowsAfterPrompt(messages, { type: "busy" })).toEqual(["Thinking a:reasoning:0,b:reasoning:0"])
+      expect(rowsAfterPrompt(messages, { type: "busy" }, detailed)).toEqual(["Thinking a:reasoning:0,b:reasoning:0"])
+    })
+
+    test("a call settles the thoughts before it", () => {
+      const messages: SessionMessageInfo[] = [
+        user,
+        step("a", 1, { content: [reasoning(1, 2)], time: { created: 1, completed: 2 } }),
+        step("b", 3, { content: [reasoning(3, 4), shell], time: { created: 3 } }),
+      ]
+
+      expect(rowsAfterPrompt(messages, { type: "busy" })).toEqual(["thought a:reasoning:0,b:reasoning:0", "part shell"])
+    })
+  })
+
+  test("a subagent's report shows above the status line before the agent takes it, and the user's input below", () => {
+    const steer = { id: "steer", type: "user", text: "Also check the tests", time: { created: 2 } } as const
+
+    const messages: SessionMessageInfo[] = [
+      { id: "user", type: "user", text: "Go", time: { created: 0 } },
+      step("working", 1, {
+        content: [
+          {
+            id: "shell",
+            type: "tool",
+            name: "shell",
+            state: { status: "running", input: { command: "sleep 60" }, metadata: {} },
+            time: { created: 1 },
+          },
+        ],
+      }),
+      steer,
+      subagentReport("report", 3, {
+        childID: "child",
+        agent: "explore",
+        state: "completed",
+        description: "Trace the bug",
+        body: "Found it.",
+      }),
+    ]
+
+    const rows = (messages: SessionMessageInfo[], pending: ReadonlySet<string>) =>
+      createRoot((dispose) => {
+        const projection = createTimelineProjection({
+          sessionMessages: () => messages,
+          status: () => ({ type: "busy" }),
+          timelineDetail: () => detailed,
+          pendingInputIDs: () => pending,
+        })
+
+        const result = projection.rows().map((row) => {
+          if (!Predicate.isTagged(row, "AssistantPart")) return row._tag
+
+          return row.group.type === "part"
+            ? row.group.ref.messageID
+            : row.group.refs.map((ref) => ref.messageID).join("+")
+        })
+
+        dispose()
+
+        return result
+      })
+
+    const alone = messages.filter((message) => message !== steer)
+
+    expect(rows(alone, new Set(["report"]))).toEqual(["UserMessage", "working", "report"])
+    expect(rows(messages, new Set(["steer", "report"]))).toEqual([
+      "UserMessage",
+      "working",
+      "report",
+      "Activity",
+      "TurnGap",
+      "UserMessage",
+    ])
+  })
+
+  test("each subagent event stays in order in both visible placements, even without a title or visible launch", () => {
+    const launched: SessionMessageInfo[] = [
+      { id: "user", type: "user", text: "Go", time: { created: 0 } },
+      step("launch", 1, {
+        finish: "tool-calls",
+        content: [
+          {
+            id: "call",
+            type: "tool",
+            name: "subagent",
+            state: {
+              status: "completed",
+              input: { description: "Review the diff", agent: "review" },
+              content: [{ type: "text", text: "" }],
+              metadata: { sessionID: "child", status: "running" },
+            },
+            time: { created: 1, completed: 2 },
+          },
+        ],
+        time: { created: 1, completed: 2 },
+      }),
+    ]
+
+    const report = subagentReport("report", 4, {
+      childID: "child",
+      agent: "review",
+      state: "completed",
+      description: "Review the diff",
+      body: "Looks good.",
+    })
+
+    const said = step("said", 3, {
+      finish: "stop",
+      content: [{ type: "text", text: "Started a review." }],
+      time: { created: 3, completed: 3 },
+    })
+
+    const groups = (messages: SessionMessageInfo[], detail: TimelineDetail) =>
+      createRoot((dispose) => {
+        const projection = createTimelineProjection({
+          sessionMessages: () => messages,
+          status: () => ({ type: "idle" }),
+          timelineDetail: () => detail,
+        })
+
+        const result = projection.rows().flatMap((row) => {
+          if (Predicate.isTagged(row, "Notice")) return [`notice:${row.messageID}`]
+
+          if (!Predicate.isTagged(row, "AssistantPart")) return []
+
+          if (row.group.type === "part") return [`part:${row.group.ref.messageID}`]
+
+          return [`${row.group.type}:${row.group.refs.map((ref) => ref.messageID).join("+")}`]
+        })
+
+        dispose()
+
+        return result
+      })
+
+    const grouped = { ...detailed, subagents: { placement: "grouped" as const } }
+
+    for (const detail of [grouped, detailed]) {
+      expect(groups([...launched, report], detail)).toEqual(["subagent:launch", "subagent:report"])
+      expect(groups([...launched, said, report], detail)).toEqual(["subagent:launch", "part:said", "subagent:report"])
+      expect(groups([launched[0]!, report], detail)).toEqual(["subagent:report"])
+
+      if (report.type !== "synthetic") throw new Error("Expected a subagent report")
+      expect(groups([...launched, report, { ...report, id: "untitled", description: undefined }], detail)).toEqual([
+        "subagent:launch",
+        "subagent:report",
+        "subagent:untitled",
+      ])
+    }
+
+    expect(groups([...launched, report], messagesOnly)).toEqual([])
+  })
+
+  test.each(["grouped", "hidden"] as const)("%s commentary keeps the answer of each run", (placement) => {
+    const runs = commentaryRuns()
+    const detail = { ...timelinePresets[2].value, commentary: { placement } }
+
+    const rows = (messages: SessionMessageInfo[], type: "idle" | "busy") =>
+      createRoot((dispose) => {
+        const projection = createTimelineProjection({
+          sessionMessages: () => messages,
+          status: () => ({ type }),
+          timelineDetail: () => detail,
+        })
+
+        const result = projection.rows()
+        dispose()
+
+        return result
+      })
+
+    const groups = (rows: TimelineRow.TimelineRow[]) =>
+      rows.flatMap((row) => {
+        if (!Predicate.isTagged(row, "AssistantPart")) return []
+
+        if (row.group.type === "part") return [`part:${row.group.ref.partID}`]
+
+        return [`${row.group.type}:${row.group.refs.map((ref) => ref.partID).join("+")}`]
+      })
+
+    const complete = [
+      "part:reply:text:0",
+      ...[1, 2, 3].flatMap((index) => [
+        placement === "grouped"
+          ? `context:notice-${index}+work-${index}:text:0+tool-${index}`
+          : `context:notice-${index}+tool-${index}`,
+        `part:reply-${index}:text:0`,
+      ]),
+    ]
+
+    expect(groups(rows(runs.complete, "idle"))).toEqual(complete)
+    expect(groups(rows(runs.toolOnly, "busy"))).toEqual([...complete, "context:tool-only-notice+tool-only-call"])
+
+    const live = [
+      "part:prior:text:0",
+      placement === "grouped" ? "context:wake+working:text:0+running" : "context:wake+running",
+    ]
+
+    expect(groups(rows(runs.busy, "busy"))).toEqual(live)
+    expect(groups(rows(runs.failed, "busy"))).toEqual(live)
+
+    expect({
+      justClosed: groups(rows(runs.busy.slice(0, -2), "busy")),
+      beforeStep: groups(rows(runs.busy.slice(0, -1), "busy")),
+    }).toEqual({
+      justClosed: ["part:prior:text:0"],
+      beforeStep: ["part:prior:text:0", "context:wake"],
+    })
+
+    const withoutIdle = runs.complete.filter((message) => message.type !== "idle").slice(0, 5)
+
+    expect(groups(rows(withoutIdle, "idle"))).toEqual([
+      placement === "grouped" ? "context:reply:text:0+notice-1+work-1:text:0+tool-1" : "context:notice-1+tool-1",
+      "part:reply-1:text:0",
+    ])
+  })
+
+  test("a move shows only when it changes where the session is", () => {
+    const moved = (id: string, created: number, from: string, to: string): SessionMessageInfo => ({
+      id,
+      type: "location-switched",
+      location: { directory: to },
+      previous: { location: { directory: from } },
+      time: { created },
+    })
+
+    const messages: SessionMessageInfo[] = [
+      { id: "user", type: "user", text: "Go", time: { created: 0 } },
+      moved("into", 1, "/repo", "/repo-worktree"),
+      moved("again", 2, "/repo-worktree", "/repo-worktree"),
+      step("step", 3, { content: [{ type: "text", text: "Done." }], time: { created: 3, completed: 4 } }),
+      moved("back", 5, "/repo-worktree", "/repo"),
+    ]
+
+    const notices = createRoot((dispose) => {
+      const projection = createTimelineProjection({
+        sessionMessages: () => messages,
+        status: () => ({ type: "idle" }),
+        timelineDetail: () => detailed,
+      })
+
+      const result = projection.rows().flatMap((row) => (Predicate.isTagged(row, "Notice") ? [row.messageID] : []))
+      dispose()
+
+      return result
+    })
+
+    expect(notices).toEqual(["into", "back"])
+  })
+
+  test("switches before one prompt draw one notice, naming the agent and the model the last switches chose", () => {
+    const model = { id: "next", providerID: "provider" }
+
+    const messages: SessionMessageInfo[] = [
+      { id: "user", type: "user", text: "Go", time: { created: 0 } },
+      step("step", 1, { time: { created: 1, completed: 2 } }),
       {
-        id: "assistant-1",
-        type: "assistant",
-        agent: "build",
-        model: assistantModel,
-        content: [{ type: "text", text: "answer" }],
-        time: { created: 4, completed: 5 },
+        id: "moved",
+        type: "location-switched",
+        location: { directory: "/b" },
+        previous: { location: { directory: "/a" } },
+        time: { created: 3 },
+      },
+      { id: "model", type: "model-switched", model, time: { created: 4 } },
+      { id: "agent", type: "agent-switched", agent: "build", time: { created: 5 } },
+      { id: "again", type: "agent-switched", agent: "plan", time: { created: 6 } },
+      { id: "last", type: "model-switched", model: { ...model, variant: "high" }, time: { created: 7 } },
+      { id: "next", type: "user", text: "Continue", time: { created: 8 } },
+    ]
+
+    const notices = createRoot((dispose) => {
+      const projection = createTimelineProjection({
+        sessionMessages: () => messages,
+        status: () => ({ type: "idle" }),
+        timelineDetail: () => detailed,
+      })
+
+      const result = projection
+        .rows()
+        .flatMap((row) => (Predicate.isTagged(row, "Notice") ? [[row.messageID, row.alongside, row.from]] : []))
+
+      dispose()
+
+      return result
+    })
+
+    expect(notices).toEqual([
+      ["moved", undefined, undefined],
+      ["last", "again", "model"],
+    ])
+  })
+
+  test("a switch back to where the switches before one prompt started draws nothing", () => {
+    const first = { id: "first", providerID: "provider" }
+
+    const second = { id: "second", providerID: "provider" }
+
+    const notices = switchNotices([
+      { id: "model", type: "model-switched", model: second, previous: first, time: { created: 3 } },
+      { id: "back", type: "model-switched", model: first, previous: second, time: { created: 4 } },
+      {
+        id: "into",
+        type: "location-switched",
+        location: { directory: "/repo-worktree" },
+        previous: { location: { directory: "/repo" } },
+        time: { created: 5 },
       },
       {
-        id: "user-2",
-        type: "user",
-        text: "second",
-        metadata: {
-          agent: "review",
-          model: { modelID: "override", providerID: "custom", variant: "precise" },
-        },
+        id: "out",
+        type: "location-switched",
+        location: { directory: "/repo" },
+        previous: { location: { directory: "/repo-worktree" } },
         time: { created: 6 },
       },
-    ] satisfies SessionMessageInfo[]
-
-    const result = createTimelineProjection({
-      sessionMessages: messages,
-      status: { type: "busy" },
-      reasoningMode: "full",
-    })
-
-    expect(result.activeMessageID).toBe("user-2")
-    expect(result.messageByID).toBe(result.sessionMessageByID)
-    expect(result.sessionMessageByID.get("assistant-1")).toBe(messages[3])
-    expect(result.assistantMessagesByParent.get("user-1")?.map((message) => message.id)).toEqual(["assistant-1"])
-    expect(result.assistantMessagesByParent.has("user-2")).toBe(false)
-    expect(result.userContextByID.get("user-1")).toEqual({ agent: "build", model: assistantModel })
-    expect(result.userContextByID.get("user-2")).toEqual({
-      agent: "review",
-      model: { id: "override", providerID: "custom", variant: "precise" },
-    })
-    expect(result.messageRowIndex.get("user-1")).toBe(0)
-    expect(result.messageLastRowIndex.get("user-1")).toBe(3)
-    expect(result.lastAssistantGroupKey.get("user-1")).toBe("part:assistant-1:assistant-1:text:0")
-    expect(result.rowByKey.get("user-message:user-1")).toBe(result.rows[2])
-  })
-
-  test("reuses a stable projected row array", () => {
-    const messages = [
-      { id: "user-1", type: "user", text: "first", time: { created: 1 } },
-      {
-        id: "assistant-1",
-        type: "assistant",
-        agent: "build",
-        model: { id: "model", providerID: "provider" },
-        content: [{ type: "text", text: "answer" }],
-        time: { created: 2, completed: 3 },
-      },
-    ] satisfies SessionMessageInfo[]
-
-    const first = createTimelineProjection({
-      sessionMessages: messages,
-      status: { type: "idle" },
-      reasoningMode: "full",
-    })
-
-    const second = createTimelineProjection({
-      sessionMessages: messages,
-      status: { type: "idle" },
-      reasoningMode: "full",
-      previousRows: first.rows,
-    })
-
-    expect(second.rows).toBe(first.rows)
-    expect(second.rows[0]).toBe(first.rows[0])
-    expect(second.rows[1]).toBe(first.rows[1])
-  })
-
-  test("indexes a leading partial assistant turn under its projected turn ID", () => {
-    const messages = [
-      {
-        id: "assistant-1",
-        type: "assistant",
-        agent: "build",
-        model: { id: "model", providerID: "provider" },
-        content: [{ type: "text", text: "partial answer" }],
-        time: { created: 2, completed: 3 },
-      },
-      {
-        id: "assistant-2",
-        type: "assistant",
-        agent: "build",
-        model: { id: "model", providerID: "provider" },
-        content: [{ type: "text", text: "final answer" }],
-        time: { created: 4, completed: 5 },
-      },
-    ] satisfies SessionMessageInfo[]
-
-    const result = createTimelineProjection({
-      sessionMessages: messages,
-      status: { type: "idle" },
-      reasoningMode: "full",
-    })
-
-    expect(result.assistantMessagesByParent.get("assistant-1")?.map((message) => message.id)).toEqual([
-      "assistant-1",
-      "assistant-2",
     ])
+
+    expect(notices).toEqual([])
+  })
+
+  test("a model switch replaced by a variant switch names the change since the first one", () => {
+    const first = { id: "first", providerID: "provider" }
+
+    const second = { id: "second", providerID: "provider" }
+
+    const notices = switchNotices([
+      { id: "model", type: "model-switched", model: second, previous: first, time: { created: 3 } },
+      {
+        id: "variant",
+        type: "model-switched",
+        model: { ...second, variant: "high" },
+        previous: second,
+        time: { created: 4 },
+      },
+    ])
+
+    expect(notices).toEqual([["variant", undefined, "model"]])
+  })
+
+  // The turn gap holds the gap above the prompt. Without it the notice would hold that gap, and give it up, on
+  // screen, when the page above loads and puts the turn gap between them.
+  test("a prompt after leading notices has its turn gap before older history loads above them", () => {
+    const loaded: SessionMessageInfo[] = [
+      {
+        id: "moved",
+        type: "location-switched",
+        location: { directory: "/repo-worktree" },
+        previous: { location: { directory: "/repo" } },
+        time: { created: 2 },
+      },
+      { id: "next", type: "user", text: "Continue", time: { created: 3 } },
+    ]
+
+    const keys = (messages: SessionMessageInfo[]) =>
+      createRoot((dispose) => {
+        const projection = createTimelineProjection({
+          sessionMessages: () => messages,
+          status: () => ({ type: "idle" }),
+          timelineDetail: () => detailed,
+        })
+
+        const result = projection.rows().map(TimelineRow.key)
+        dispose()
+
+        return result
+      })
+
+    expect(keys(loaded)).toEqual(["notice:moved", "turn-gap:next", "user-message:next"])
+    expect(keys([{ id: "user", type: "user", text: "Go", time: { created: 0 } }, ...loaded]).slice(-3)).toEqual(
+      keys(loaded),
+    )
   })
 })
 
-describe("reasoningHeading", () => {
-  test("returns the most recent thinking summary heading as sections stream in", () => {
-    const sections = [
-      "**Designing Interactive Experience**\nI'm focusing on crafting a fun, tactile, and interactive visual toy.",
-      "**Analyzing Reading Recommendations**\nI'm currently dissecting whether Luke Parker should read the *Throne of Glass* series.",
-      "**Constructing Reader Tools**\nI'm now building out interactive tools.",
-    ]
+// The notices a projection draws for switches made after a step, before the next prompt.
+function switchNotices(switches: SessionMessageInfo[]) {
+  const messages: SessionMessageInfo[] = [
+    { id: "user", type: "user", text: "Go", time: { created: 0 } },
+    step("step", 1, { time: { created: 1, completed: 2 } }),
+    ...switches,
+    { id: "next", type: "user", text: "Continue", time: { created: 10 } },
+  ]
 
-    expect(reasoningHeading(sections[0])).toBe("Designing Interactive Experience")
-    expect(reasoningHeading(sections.slice(0, 2).join("\n\n"))).toBe("Analyzing Reading Recommendations")
-    expect(reasoningHeading(sections.join("\n\n"))).toBe("Constructing Reader Tools")
+  return createRoot((dispose) => {
+    const projection = createTimelineProjection({
+      sessionMessages: () => messages,
+      status: () => ({ type: "idle" }),
+      timelineDetail: () => detailed,
+    })
+
+    const result = projection
+      .rows()
+      .flatMap((row) => (Predicate.isTagged(row, "Notice") ? [[row.messageID, row.alongside, row.from]] : []))
+
+    dispose()
+
+    return result
   })
+}
 
-  test("keeps the previous heading while the next bold heading is still streaming", () => {
-    const text = [
-      "**Designing Interactive Experience**\nI'm focusing on crafting a fun, tactile, and interactive visual toy.",
-      "**Analyzing Reading",
-    ].join("\n\n")
+describe("workedDuration", () => {
+  test("a turn the user did not start runs from the agent's first step to the end of the stopped one", () => {
+    const stopped = step("stopped", 3_000, {
+      error: { type: "aborted", message: "The user interrupted the turn" },
+      content: [
+        {
+          id: "shell",
+          type: "tool",
+          name: "shell",
+          state: { status: "running", input: {}, metadata: {} },
+          time: { created: 3_500, completed: 9_000 },
+        },
+      ],
+    })
 
-    expect(reasoningHeading(text)).toBe("Designing Interactive Experience")
-  })
-
-  test("returns the latest heading across markdown heading styles and ignores inline bold spans", () => {
-    expect(reasoningHeading("## First step\n\nDetails.\n\n## Second step\n\nMore details.")).toBe("Second step")
-    expect(reasoningHeading("<h2>First step</h2>\n<p>Body</p>\n<h3>Second step</h3>")).toBe("Second step")
-    expect(reasoningHeading("First step\n===\n\nSecond step\n---")).toBe("Second step")
     expect(
-      reasoningHeading("**Designing Interactive Experience**\n\n**Note** that this line ends with **bold**"),
-    ).toBe("Designing Interactive Experience")
+      workedDuration(undefined, [step("first", 1_000, { time: { created: 1_000, completed: 2_000 } }), stopped]),
+    ).toBe(8_000)
+  })
+
+  test("a turn the user started runs from their message", () => {
+    const user = { id: "user", type: "user", text: "Go", time: { created: 500 } } satisfies SessionMessageUser
+
+    const stopped = step("stopped", 1_000, {
+      error: { type: "aborted", message: "The user interrupted the turn" },
+      time: { created: 1_000, completed: 4_500 },
+    })
+
+    expect(workedDuration(user, [stopped])).toBe(4_000)
+  })
+
+  test("a turn nobody stopped has no worked time", () => {
+    expect(workedDuration(undefined, [step("done", 1_000, { time: { created: 1_000, completed: 2_000 } })])).toBe(
+      undefined,
+    )
   })
 })

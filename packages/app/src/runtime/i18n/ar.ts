@@ -1282,9 +1282,6 @@ export const dict = {
   "sidebar.recent.unpin": "إلغاء التثبيت",
   "sidebar.recent.moveUp": "نقل لأعلى",
   "sidebar.recent.moveDown": "نقل لأسفل",
-  "settings.experimental.row.newTimeline.title": "مخطط زمني جديد",
-  "settings.experimental.row.newTimeline.description":
-    "مخطط زمني للجلسة بتصميم جديد يجمع ما قام به الوكيل، مع سطر حالة واحد أسفل الدور",
   "settings.experimental.row.sidebarOrganize.title": "تنظيم الشريط الجانبي العمودي",
   "settings.experimental.row.sidebarOrganize.description":
     "اختر طريقة عرض الجلسات في الشريط الجانبي. ينطبق على علامات التبويب الجانبية فقط.",

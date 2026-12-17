@@ -495,7 +495,8 @@ test("renders aliased and long custom model notices", async ({ mount, page }) =>
   await expect(short.getByText(`Switched to ${shortName}`, { exact: true })).toBeVisible()
   await expect(short.locator('[data-slot="session-timeline-notice-variant"]')).toHaveText("xhigh")
   await expect(timeline.getByText("fast-nano", { exact: true })).toHaveCount(0)
-  await expect(short.locator('[data-component="provider-icon"]')).toBeVisible()
+  // A custom gateway has no dedicated provider icon.
+  await expect(short.locator('[data-component="provider-icon"]')).toHaveCount(0)
 
   const variantDefault = timeline
     .locator('[data-slot="session-timeline-notice"]')
@@ -510,7 +511,7 @@ test("renders aliased and long custom model notices", async ({ mount, page }) =>
   await expect(variantDefault.locator('[data-slot="session-timeline-notice-variant"]')).toHaveCount(0)
   await expect(variantHigh.locator('[data-slot="session-timeline-notice-variant"]')).toHaveCount(0)
   await expect(long).toBeVisible()
-  await expect(long.locator('[data-component="provider-icon"]')).toBeVisible()
+  await expect(long.locator('[data-component="provider-icon"]')).toHaveCount(0)
   await expect(long.locator('[data-slot="session-timeline-notice-variant"]')).toHaveCount(0)
   await expect(long.locator("[title]")).toHaveAttribute("title", `Switched to ${longName}`)
   await expect.poll(() => long.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)

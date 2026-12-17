@@ -156,9 +156,7 @@ const generalSchema = Persistence.struct({
   transcriptMedia: Persistence.optional(Schema.Boolean),
   // The model preset menu in the composer, and how it shows the provider behind each preset. Off until it ships.
   modelPresets: Persistence.optional(Schema.Literals(MODEL_PRESET_STYLES)),
-  // The redesigned session timeline, off until it ships.
-  newTimeline: Persistence.optional(Schema.Boolean),
-  // Flatten Code Mode scripts into native rows in the New timeline, off until it ships.
+  // Flatten Code Mode scripts into native rows, off until it ships.
   newCodeModeTimeline: Persistence.optional(Schema.Boolean),
   // Dedicated Settings → Roles page for assigning models to subagents and background tasks.
   modelRoles: Persistence.optional(Schema.Boolean),
@@ -579,10 +577,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         wrapCodeBlocks: withFallback(() => store.general?.wrapCodeBlocks, defaultSettings.general.wrapCodeBlocks),
         setWrapCodeBlocks(value: boolean) {
           setStore("general", "wrapCodeBlocks", value)
-        },
-        newTimeline: withFallback(() => store.general?.newTimeline, false),
-        setNewTimeline(value: boolean) {
-          setStore("general", "newTimeline", value)
         },
         newCodeModeTimeline: withFallback(() => store.general?.newCodeModeTimeline, false),
         setNewCodeModeTimeline(value: boolean) {

@@ -87,9 +87,9 @@ describe("settings search index", () => {
       page: "Preferences / Timeline",
       view: { tab: "general", target: "settings-fold-user-messages" },
     })
-    expect(rankSettings("new timeline", items)[0].view).toMatchObject({
+    expect(rankSettings("flatten", items)[0].view).toMatchObject({
       tab: "experimental",
-      target: "settings-new-timeline",
+      target: "settings-new-code-mode-timeline",
     })
     expect(rankSettings("capsule", items)[0].view).toMatchObject({
       tab: "general",

@@ -1,37 +1,36 @@
 import { expect, test } from "../../lab/playwright/test"
 
-test.describe("New timeline flattened Code Mode", () => {
-  test(
-    "with flattenCodeMode and full_codemode, flattens built-in scripts with file diff cards and no Execute header or Output row",
-    async ({ mount }) => {
-      const root = await mount("codemode-flattened-scenarios--scenarios", {
-        args: {},
-      })
+test.describe("Flattened Code Mode", () => {
+  test("with flattenCodeMode and full_codemode, flattens built-in scripts with file diff cards and no Execute header or Output row", async ({
+    mount,
+  }) => {
+    const root = await mount("codemode-flattened-scenarios--scenarios", {
+      args: {},
+    })
 
-      // Switch to Everything preset with full_codemode=on and flattenCodeMode=on
-      await root
-        .page()
-        .goto(
-          `${new URL(root.page().url()).origin}/?id=codemode-flattened-scenarios--scenarios&scenario=builtins&preset=everything&flag=on&flatten=on`,
-        )
-      await root.page().waitForSelector('[data-component="session-timeline"]')
-
-      const timeline = root.page().locator('[data-component="session-timeline"]')
-      await expect(timeline.locator('[data-component="tool-loaded-item"]')).toHaveAttribute(
-        "aria-label",
-        "Loaded opencode tools",
+    // Switch to Everything preset with full_codemode=on and flattenCodeMode=on
+    await root
+      .page()
+      .goto(
+        `${new URL(root.page().url()).origin}/?id=codemode-flattened-scenarios--scenarios&scenario=builtins&preset=everything&flag=on&flatten=on`,
       )
-      await expect(timeline).toContainText("Read")
-      await expect(timeline).toContainText("config.ts")
-      await expect(timeline).toContainText("Fetch")
-      await expect(timeline).toContainText("Shell")
-      // Script file diff cards remain visible with full_codemode on, with no inline Output row.
-      await expect(timeline.locator("[data-script-changes]")).toHaveCount(1)
-      await expect(timeline.locator("[data-script-output]")).toHaveCount(0)
-      await expect(timeline).not.toContainText("Execute")
-      await expect(timeline).not.toContainText("Output")
-    },
-  )
+    await root.page().waitForSelector('[data-component="session-timeline"]')
+
+    const timeline = root.page().locator('[data-component="session-timeline"]')
+    await expect(timeline.locator('[data-component="tool-loaded-item"]')).toHaveAttribute(
+      "aria-label",
+      "Loaded opencode tools",
+    )
+    await expect(timeline).toContainText("Read")
+    await expect(timeline).toContainText("config.ts")
+    await expect(timeline).toContainText("Fetch")
+    await expect(timeline).toContainText("Shell")
+    // Script file diff cards remain visible with full_codemode on, with no inline Output row.
+    await expect(timeline.locator("[data-script-changes]")).toHaveCount(1)
+    await expect(timeline.locator("[data-script-output]")).toHaveCount(0)
+    await expect(timeline).not.toContainText("Execute")
+    await expect(timeline).not.toContainText("Output")
+  })
 
   test("shows hover-only </> button on flattened rows that opens ExecuteDetails modal", async ({ mount }) => {
     const root = await mount("codemode-flattened-scenarios--scenarios")
@@ -125,70 +124,66 @@ test.describe("New timeline flattened Code Mode", () => {
     await expect(card).toContainText("timeline-before.png")
   })
 
-  test(
-    "collapses polling loops with ×N badges and keeps pure JS & fan-out loops as Script rows",
-    async ({ mount }) => {
-      const root = await mount("codemode-flattened-scenarios--scenarios")
-      const origin = new URL(root.page().url()).origin
+  test("collapses polling loops with ×N badges and keeps pure JS & fan-out loops as Script rows", async ({ mount }) => {
+    const root = await mount("codemode-flattened-scenarios--scenarios")
+    const origin = new URL(root.page().url()).origin
 
-      await root
-        .page()
-        .goto(
-          `${origin}/?id=codemode-flattened-scenarios--scenarios&scenario=polling-loop&preset=everything&flag=on&flatten=on`,
-        )
-      await root.page().waitForSelector('[data-component="session-timeline"]')
-      const timeline = root.page().locator('[data-component="session-timeline"]')
-      await expect(timeline.locator('[data-slot="codemode-repeat-badge"]')).toHaveText(["×100", "×5"])
+    await root
+      .page()
+      .goto(
+        `${origin}/?id=codemode-flattened-scenarios--scenarios&scenario=polling-loop&preset=everything&flag=on&flatten=on`,
+      )
+    await root.page().waitForSelector('[data-component="session-timeline"]')
+    const timeline = root.page().locator('[data-component="session-timeline"]')
+    await expect(timeline.locator('[data-slot="codemode-repeat-badge"]')).toHaveText(["×100", "×5"])
 
-      await root
-        .page()
-        .goto(
-          `${origin}/?id=codemode-flattened-scenarios--scenarios&scenario=fanout-and-pure-js&preset=everything&flag=on&flatten=on`,
-        )
-      await root.page().waitForSelector('[data-component="session-timeline"]')
-      await expect(timeline).toContainText("Script")
-      await expect(timeline).toContainText("Explore Agent")
-      await expect(timeline).toContainText("Locate timeline row consumers")
-      await expect(timeline).toContainText("Model")
-      await expect(timeline).toContainText("Classify diff risk")
-      await expect(timeline).toContainText("18 reads, 18 model calls")
-    },
-  )
+    await root
+      .page()
+      .goto(
+        `${origin}/?id=codemode-flattened-scenarios--scenarios&scenario=fanout-and-pure-js&preset=everything&flag=on&flatten=on`,
+      )
+    await root.page().waitForSelector('[data-component="session-timeline"]')
+    await expect(timeline).toContainText("Script")
+    await expect(timeline).toContainText("Explore Agent")
+    await expect(timeline).toContainText("Locate timeline row consumers")
+    await expect(timeline).toContainText("Model")
+    await expect(timeline).toContainText("Classify diff risk")
+    await expect(timeline).toContainText("18 reads, 18 model calls")
+  })
 
-  test(
-    "with full_codemode and flattenCodeMode off, draws each script as one flat Execute block, Output after its changes",
-    async ({ mount }) => {
-      const root = await mount("codemode-flattened-scenarios--scenarios")
-      const origin = new URL(root.page().url()).origin
+  test("with full_codemode and flattenCodeMode off, draws each script as one flat Execute block, Output after its changes", async ({
+    mount,
+  }) => {
+    const root = await mount("codemode-flattened-scenarios--scenarios")
+    const origin = new URL(root.page().url()).origin
 
-      await root
-        .page()
-        .goto(
-          `${origin}/?id=codemode-flattened-scenarios--scenarios&scenario=builtins&preset=everything&flag=on&flatten=off`,
-        )
-      await root.page().waitForSelector('[data-component="session-timeline"]')
+    await root
+      .page()
+      .goto(
+        `${origin}/?id=codemode-flattened-scenarios--scenarios&scenario=builtins&preset=everything&flag=on&flatten=off`,
+      )
+    await root.page().waitForSelector('[data-component="session-timeline"]')
 
-      const timeline = root.page().locator('[data-component="session-timeline"]')
+    const timeline = root.page().locator('[data-component="session-timeline"]')
 
-      const block = (id: string) =>
-        timeline.locator(`[data-component="tool-part-wrapper"][data-timeline-part-id="${id}"]`)
+    const block = (id: string) =>
+      timeline.locator(`[data-component="tool-part-wrapper"][data-timeline-part-id="${id}"]`)
 
-      const steps = '[data-component="execute-tool-calls"][data-execute-layout="flat"]'
+    const steps = '[data-component="execute-tool-calls"][data-execute-layout="flat"]'
 
-      await expect(block("exec_builtins_1").locator(steps)).toHaveCount(1)
-      await expect(block("exec_builtins_2").locator(steps)).toHaveCount(1)
-      await expect(block("exec_builtins_2")).toContainText("Execute")
-      await expect(block("exec_builtins_2")).toContainText("bun test src/client/config.test.ts")
-      await expect(block("exec_builtins_2")).not.toContainText("Output")
+    await expect(block("exec_builtins_1").locator(steps)).toHaveCount(1)
+    await expect(block("exec_builtins_2").locator(steps)).toHaveCount(1)
+    await expect(block("exec_builtins_2")).toContainText("Execute")
+    await expect(block("exec_builtins_2")).toContainText("bun test src/client/config.test.ts")
+    await expect(block("exec_builtins_2")).not.toContainText("Output")
 
-      const changes = timeline.locator("[data-script-changes]")
-      await expect(changes).toHaveCount(1)
-      await expect(changes.locator(":scope > :last-child")).toHaveAttribute("data-script-output", "")
-      await expect(changes.locator(":scope > [data-script-output]")).toContainText("Output")
+    const changes = timeline.locator("[data-script-changes]")
+    await expect(changes).toHaveCount(1)
+    await expect(changes.locator(":scope > :last-child")).toHaveAttribute("data-script-output", "")
+    await expect(changes.locator(":scope > [data-script-output]")).toContainText("Output")
 
-      const script = await block("exec_builtins_2").boundingBox()
-      const cards = await changes.boundingBox()
-      expect(script && cards && script.y + script.height <= cards.y).toBe(true)
-    },
-  )
+    const script = await block("exec_builtins_2").boundingBox()
+    const cards = await changes.boundingBox()
+    expect(script && cards && script.y + script.height <= cards.y).toBe(true)
+  })
 })

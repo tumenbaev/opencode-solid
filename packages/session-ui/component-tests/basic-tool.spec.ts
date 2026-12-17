@@ -7,7 +7,7 @@ test("does not render completed reasoning until it is opened", async ({ mount, p
     args: { scenario: "reasoning", mode: "compact", text: "Response after reasoning" },
   })
 
-  const reasoning = root.locator('[data-timeline-part-id="msg_projection_assistant:reasoning:0"]')
+  const reasoning = root.locator('[data-timeline-part-ids="msg_projection_assistant:reasoning:0"]')
   const trigger = reasoning.locator('[data-slot="collapsible-trigger"]')
   await expect(trigger).toHaveAttribute("aria-expanded", "false")
   await expect(reasoning.locator('[data-component="markdown"]')).toHaveCount(0)

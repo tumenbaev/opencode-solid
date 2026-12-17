@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { SessionMessageInfo } from "@opencode/client/promise"
+import { createRoot } from "solid-js"
+import { createTimelineProjection } from "./projection"
 import { timelinePresets } from "./detail"
-import { Timeline } from "./projection"
 import { userMessageRuns, type UserRunMember } from "./user-runs"
 
 const user = (id: string, created: number) =>
@@ -26,26 +27,20 @@ const sent: UserRunMember = {
   attachments: false,
 }
 
-function runs(
-  messages: SessionMessageInfo[],
-  members: Record<string, Partial<UserRunMember>> = {},
-  preset?: (typeof timelinePresets)[number]["id"],
-) {
+function runs(messages: SessionMessageInfo[], members: Record<string, Partial<UserRunMember>> = {}) {
   const pending = new Set(Object.keys(members).filter((id) => members[id]?.kind === "pending"))
-  const detail = timelinePresets.find((item) => item.id === preset)?.value
 
-  const rows = Timeline.constructSessionMessageRows(
-    messages,
-    true,
-    { type: "busy" },
-    pending,
-    false,
-    false,
-    undefined,
-    detail,
-  ).rows
-
-  return Object.fromEntries(userMessageRuns(rows, messages, (id) => ({ ...sent, ...members[id] })))
+  return createRoot((dispose) => {
+    const projection = createTimelineProjection({
+      sessionMessages: () => messages,
+      status: () => ({ type: "busy" }),
+      pendingInputIDs: () => pending,
+      timelineDetail: () => timelinePresets[2].value,
+    })
+    const result = Object.fromEntries(userMessageRuns(projection.rows(), messages, (id) => ({ ...sent, ...members[id] })))
+    dispose()
+    return result
+  })
 }
 
 const alone = { above: false, below: false }
@@ -113,14 +108,20 @@ describe("userMessageRuns", () => {
     ).toEqual({ msg_1: alone, msg_2: alone, msg_3: alone })
   })
 
-  test("a switch or compaction ends the run even when the timeline hides its notice", () => {
+  test("a model switch ends the run even if its notice was trimmed away", () => {
     const messages = [
       user("msg_1", 1),
-      { id: "msg_2", type: "model-switched", model: { id: "model", providerID: "provider" }, time: { created: 2 } },
+      {
+        id: "msg_2",
+        type: "model-switched",
+        model: { id: "model", providerID: "provider" },
+        contextReplacement: "",
+        time: { created: 2 },
+      },
       user("msg_3", 3),
     ] satisfies SessionMessageInfo[]
 
-    expect(runs(messages, {}, "quiet")).toEqual({ msg_1: alone, msg_3: alone })
+    expect(runs(messages)).toEqual({ msg_1: alone, msg_3: alone })
   })
 
   test("only text bubbles join; attachments keep their own gap and the text above keeps its meta line", () => {

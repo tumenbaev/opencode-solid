@@ -26,7 +26,7 @@ test("keeps failed search calls and their error cards inside the collapsed stack
   await setupTimeline(page, { messages: [userMessage(), assistantMessage(parts)] })
 
   const group = page.locator('[data-component="collapsed-tool-group"]')
-  const summary = group.getByRole("button", { name: "Used 2 Glob, Grep", exact: true })
+  const summary = group.getByRole("button", { name: "Explored 2 searches", exact: true })
   await expect(summary).toHaveAttribute("aria-expanded", "false")
   await summary.click()
   await expect(group.locator('[data-kind="tool-error-card"]')).toHaveCount(2)
@@ -34,11 +34,7 @@ test("keeps failed search calls and their error cards inside the collapsed stack
   await expect(glob.getByRole("button")).toHaveAttribute("aria-expanded", "false")
   await glob.getByRole("button").click()
   await expect(glob).toContainText("Invalid tool input")
-  await expect(glob.locator('[data-component="tool-error-card-icon"]')).toBeVisible()
-  await expect(glob.locator('[data-component="tool-error-card-icon"] use')).toHaveAttribute(
-    "href",
-    "#opencode-v2-icon-outline-hexagonal-warning",
-  )
+  await expect(glob.getByText("Failed", { exact: true })).toBeVisible()
   await expect
     .poll(() =>
       glob

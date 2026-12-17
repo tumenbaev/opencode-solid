@@ -1163,9 +1163,6 @@ export const dict = {
   "sidebar.recent.unpin": "ንቀል",
   "sidebar.recent.moveUp": "ወደ ላይ አንቀሳቅስ",
   "sidebar.recent.moveDown": "ወደ ታች አንቀሳቅስ",
-  "settings.experimental.row.newTimeline.title": "አዲስ የጊዜ መስመር",
-  "settings.experimental.row.newTimeline.description":
-    "ወኪሉ ያደረገውን የሚያቧድን፣ ከዙሩ በታች አንድ የሁኔታ መስመር ያለው በአዲስ መልክ የተነደፈ የክፍለ ጊዜ የጊዜ መስመር",
   "settings.experimental.row.sidebarOrganize.title": "ቁመታዊ የጎን አሞሌን አደራጅ",
   "settings.experimental.row.sidebarOrganize.description": "ክፍለ ጊዜዎች በጎን አሞሌው ውስጥ እንዴት እንደሚዘረዘሩ ይምረጡ። ለጎን ትሮች ብቻ ይሠራል።",
   "settings.experimental.sidebarOrganize.recent": "የቅርብ ጊዜ",

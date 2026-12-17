@@ -4,8 +4,8 @@ for (const open of [true, false]) {
   test(`preserves ${open ? "expanded" : "collapsed"} tool choices when calls join the group`, async ({ mount }) => {
     const root = await mount("current-session-file-changes--appending-tool-calls")
     const group = root.locator('[data-component="collapsed-tool-group"]')
-    const trigger = group.getByRole("button", { name: /^Used \d+ Shell, Patch$/ })
-    await expect(trigger).toHaveAccessibleName("Used 2 Shell, Patch")
+    const trigger = group.getByRole("button", { name: "Edited a.ts, b.ts · 1 command" })
+    await expect(trigger).toHaveAccessibleName("Edited a.ts, b.ts · 1 command")
     await trigger.click()
     const shell = group.locator('[data-timeline-part-id="tool_shell_existing"] [data-slot="collapsible-trigger"]')
     await group.locator('[data-timeline-part-id="tool_patch_existing"]').evaluate((element) => {
@@ -34,9 +34,11 @@ for (const open of [true, false]) {
       await root.getByRole("button", { name: "Append tool call", exact: true }).click()
       await expect(group.locator('[data-component="context-tool-group-trigger"]')).toHaveAttribute(
         "aria-label",
-        `Used ${count} Shell, Patch`,
+        "Edited a.ts, b.ts · 1 command",
       )
-      await expect(trigger).toHaveAccessibleName(`Used ${count} Shell, Patch`)
+      await expect(group).toHaveAttribute("data-timeline-part-ids", new RegExp(`tool_patch_next_${count - 3}`))
+      await expect(first).toContainText(`+${count - 1}`)
+      await expect(trigger).toHaveAccessibleName("Edited a.ts, b.ts · 1 command")
       await expect(diff).toBeVisible()
       await expect(shell).toHaveAttribute("aria-expanded", String(open))
       await expect(first).toHaveAttribute("aria-expanded", String(open))

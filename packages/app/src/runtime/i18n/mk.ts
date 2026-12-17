@@ -1219,9 +1219,6 @@ export const dict = {
   "sidebar.recent.unpin": "Откачи",
   "sidebar.recent.moveUp": "Помести нагоре",
   "sidebar.recent.moveDown": "Помести надолу",
-  "settings.experimental.row.newTimeline.title": "Нова временска линија",
-  "settings.experimental.row.newTimeline.description":
-    "Редизајнирана временска линија на сесијата што групира што направил агентот, со еден статусен ред под одговорот",
   "settings.experimental.row.sidebarOrganize.title": "Организирај вертикална странична лента",
   "settings.experimental.row.sidebarOrganize.description":
     "Изберете како се прикажуваат сесиите во страничната лента. Важи само за страничните картички.",

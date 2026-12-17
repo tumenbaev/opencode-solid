@@ -1219,9 +1219,6 @@ export const dict = {
   "sidebar.recent.unpin": "ピン留めを外す",
   "sidebar.recent.moveUp": "上へ移動",
   "sidebar.recent.moveDown": "下へ移動",
-  "settings.experimental.row.newTimeline.title": "新しいタイムライン",
-  "settings.experimental.row.newTimeline.description":
-    "エージェントの作業をグループ化し、ターンの下に1行のステータスを表示する、再設計されたセッションタイムライン",
   "settings.experimental.row.sidebarOrganize.title": "縦型サイドバーの整理",
   "settings.experimental.row.sidebarOrganize.description":
     "サイドバーでのセッションの表示方法を選択します。サイドタブでのみ適用されます。",

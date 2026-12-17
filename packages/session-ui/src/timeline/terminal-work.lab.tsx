@@ -19,6 +19,7 @@ import {
   terminalRunningDocument,
 } from "../lab/current-session-fixtures"
 import { labDocument, labTool } from "../lab/current-session-scenarios"
+import { timelinePresets } from "./detail"
 import { SessionTimeline } from "./session-timeline"
 
 export default {
@@ -336,6 +337,7 @@ function InteractiveCommandLab(props: {
   expanded?: boolean
   streaming?: boolean
   existingGroup?: boolean
+  grouped?: boolean
   tool?: "shell" | "execute" | "subagent"
 }) {
   const initialPhase = (): "streaming" | "input" | "running" | "completed" =>
@@ -425,14 +427,18 @@ function InteractiveCommandLab(props: {
         </button>
       </div>
       <CurrentSessionProviders document={document()}>
-        <SessionTimeline document={document()} shellToolDefaultOpen={props.expanded} />
+        <SessionTimeline
+          document={document()}
+          shellToolDefaultOpen={props.expanded}
+          timelineDetail={props.grouped ? timelinePresets.find((preset) => preset.id === "compact")?.value : undefined}
+        />
       </CurrentSessionProviders>
     </section>
   )
 }
 
 export const TerminalCommands = {
-  args: { scenario: "command", expanded: false, streaming: false, existingGroup: false, tool: "shell" },
+  args: { scenario: "command", expanded: false, streaming: false, existingGroup: false, grouped: false, tool: "shell" },
   argTypes: {
     scenario: { control: "select", options: ["command", "collapsed"] },
     tool: { control: "select", options: ["shell", "execute", "subagent"] },
@@ -442,6 +448,7 @@ export const TerminalCommands = {
     expanded: boolean
     streaming: boolean
     existingGroup: boolean
+    grouped: boolean
     tool: "shell" | "execute" | "subagent"
   }) => (
     <Show when={args.scenario !== "collapsed"} fallback={<CollapsedShell.render />}>

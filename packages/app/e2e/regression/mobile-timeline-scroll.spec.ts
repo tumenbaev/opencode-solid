@@ -33,17 +33,12 @@ test.describe("iPhone history", () => {
   // Chromium drives native gestures through the virtualizer's iOS user-agent path.
   test.use({ isMobile: true, hasTouch: true, userAgent: devices["iPhone 13"].userAgent })
 
-  for (const [newTimeline, release] of [
-    [false, "lift"],
-    [true, "lift"],
-    [true, "blur"],
-  ] as const) {
-    test(`holds the reply through a history prepend (newTimeline=${newTimeline}, ${release})`, async ({ page }) => {
+  for (const release of ["lift", "blur"] as const) {
+    test(`holds the reply through a history prepend (${release})`, async ({ page }) => {
       const messages = historyMessages(60)
       const older = Promise.withResolvers<void>()
       const requests: string[] = []
       await setupTimeline(page, {
-        settings: { newTimeline, newCodeModeTimeline: false },
         viewport: { width: 390, height: 844 },
         sessionMessages: messages,
         pageMessages: pageMessagesFrom({ [sessionID]: messages }),

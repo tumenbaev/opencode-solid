@@ -77,19 +77,13 @@ test.describe("static projection", () => {
       ],
     })
 
-    const notices = page.locator('[data-slot="session-timeline-notice"]')
-    await expect(notices).toHaveCount(4)
-    await expect(notices.nth(0)).toHaveText(/^Agent changed\s*Explore$/)
-    await expect(notices.nth(1)).toContainText("Explore finished · Search code")
-    await expect(notices.nth(2)).toContainText("Continuing after restart")
-    await expect(notices.nth(3)).toContainText("Skill · Review")
-    await expect(notices).toHaveClass([
-      /text-v2-text-text-faint/,
-      /text-v2-text-text-faint/,
-      /text-v2-text-text-faint/,
-      /text-v2-text-text-faint/,
+    const notices = page.locator('[data-slot="session-timeline-notice"], [data-component="timeline-subagent"]')
+    await expect(notices).toHaveText([
+      "Switched to Explore",
+      /^Completed\s*Explore Agent\s*Search code$/,
+      "Continuing after restart",
+      "Skill · Review",
     ])
-    await expect(notices.locator(".text-v2-text-text-base")).toHaveCount(0)
     expect(ownerWarnings).toEqual([])
   })
 
@@ -234,7 +228,13 @@ test.describe("static projection", () => {
   test("leaves tools expanded by settings outside the collapsed stack", async ({ page }) => {
     const parts = [
       shell("prt_expanded_shell", "completed", "expanded"),
-      toolPart("prt_collapsed_patch", "patch", "completed", { patchText: "Update src/value.ts" }),
+      toolPart(
+        "prt_collapsed_patch",
+        "patch",
+        "completed",
+        { patchText: "Update src/value.ts" },
+        { metadata: { files: [patchFile("src/value.ts", "modified")] } },
+      ),
       toolPart("prt_collapsed_read", "read", "completed", { path: "src/value.ts" }),
     ]
 
@@ -243,14 +243,14 @@ test.describe("static projection", () => {
       settings: { shellToolPartsExpanded: true },
     })
 
-    await expect(page.locator('[data-timeline-part-id="prt_expanded_shell"]')).toBeVisible()
+    const command = page.locator('[data-timeline-part-id="prt_expanded_shell"]')
+    await expect(command.getByRole("button", { name: "Shell", exact: true })).toHaveAttribute("aria-expanded", "true")
+    await expect(command.getByText("expanded", { exact: true })).toBeVisible()
     const group = page.locator('[data-timeline-part-ids="prt_collapsed_patch,prt_collapsed_read"]')
-    await expect(group.getByRole("button", { name: "Used 2 Patch, Read", exact: true })).toBeVisible()
-    await expect(group.locator('[data-component="context-tool-group-trigger"]')).toHaveAttribute(
-      "aria-label",
-      "Used 2 Patch, Read",
+    await expect(group.getByRole("button", { name: "Edited value.ts · 1 read", exact: true })).toHaveAttribute(
+      "aria-expanded",
+      "false",
     )
-    await expect(page.locator('[data-timeline-spacing="tool"]')).toHaveCSS("padding-top", "16px")
   })
 })
 
@@ -312,7 +312,7 @@ test("combines adjacent patch calls and repeated files into one group", async ({
   await expect(page.locator(`[data-timeline-part-id="${first}"], [data-timeline-part-id="${second}"]`)).toHaveCount(0)
 })
 
-test("keeps a failed patch in Used without losing the surviving file choice", async ({ page }) => {
+test("keeps a failed patch in its activity group without losing the surviving file choice", async ({ page }) => {
   const failed = "prt_grouped_patch_failed"
   const surviving = "prt_grouped_patch_surviving"
 
@@ -477,7 +477,7 @@ test("does not remount an edit diff when a sibling part arrives", async ({ page 
 })
 
 for (const transition of ["reasoning-end", "idle", "retry"] as const) {
-  test(`stops active Thinking on ${transition} without a following tool`, async ({ page }) => {
+  test(`settles the live thought after ${transition}`, async ({ page }) => {
     const id = `prt_reasoning_stop_${transition}`
     const text = "## Inspecting stability\n\nThe timeline is ready for the next step."
 
@@ -486,17 +486,26 @@ for (const transition of ["reasoning-end", "idle", "retry"] as const) {
       settings: { timelineDetail: { ...detailed, thinking: { placement: "separate", details: "collapsed" } } },
     })
 
-    const part = page.locator(`[data-timeline-part-id="${renderedPartID(id)}"]`)
-    const trigger = part.locator('[data-slot="collapsible-trigger"]')
+    const thought = page.locator(`[data-component="reasoning-part"][data-timeline-part-ids="${renderedPartID(id)}"]`)
+    const trigger = thought.getByRole("button")
     await expect(page.locator('[data-timeline-row="Thinking"]')).toBeVisible()
     await expect(trigger).toHaveAttribute("aria-expanded", "false")
-    await timeline.send(transition === "reasoning-end" ? partUpdated(reasoningPart(id, text)) : status(transition))
+    if (transition === "reasoning-end") {
+      await trigger.click()
+      await timeline.send(partUpdated(reasoningPart(id, `${text}\n\nThe inspection ended.`)))
+      await expect(thought.getByText("The inspection ended.", { exact: true })).toBeVisible()
+      await expect(trigger).toContainText("Thinking")
+      await timeline.send(partUpdated(textPart("prt_after_reasoning_end", "Inspection finished.")))
+      await expect(page.getByText("Inspection finished.", { exact: true })).toBeVisible()
+    } else {
+      await timeline.send(status(transition))
+    }
     await expect(trigger).toContainText("Thought")
     await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
     await expect(page.locator('[data-timeline-row="Retry"]')).toHaveCount(transition === "retry" ? 1 : 0)
-    await trigger.click()
+    if (transition !== "reasoning-end") await trigger.click()
     await expect(trigger).toHaveAttribute("aria-expanded", "true")
-    await expect(part.getByText("The timeline is ready for the next step.", { exact: true })).toBeVisible()
+    await expect(thought.getByText("The timeline is ready for the next step.", { exact: true })).toBeVisible()
   })
 }
 
@@ -521,9 +530,7 @@ for (const shellDefault of ["collapsed", "expanded"] as const) {
       },
     })
 
-    const thought = page.locator(
-      `[data-timeline-part-id="${renderedPartID(reasoningID)}"] [data-slot="collapsible-trigger"]`,
-    )
+    const thought = page.locator(`[data-timeline-part-ids="${renderedPartID(reasoningID)}"]`).getByRole("button")
 
     const shellTrigger = page.locator(`[data-timeline-part-id="${shellID}"] [data-slot="collapsible-trigger"]`)
     const group = page.locator('[data-component="collapsed-tool-group"]')
@@ -537,7 +544,8 @@ for (const shellDefault of ["collapsed", "expanded"] as const) {
     await expect(thought).toHaveAttribute("aria-expanded", String(thoughtOpen))
 
     await timeline.send(partUpdated(shell(shellID, "running", output(3))))
-    await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
+    await expect(thought).toContainText("Thought")
+    await expect(thought).toHaveAttribute("aria-expanded", String(thoughtOpen))
     await expect(group).toHaveCount(0)
     await expect(shellTrigger).toHaveAttribute("aria-expanded", String(shellDefault === "expanded"))
     await shellTrigger.click()
@@ -602,7 +610,8 @@ test("shows a background subagent's outcome as its own row where it finished", a
     sessions: [session(), session({ id: childID, parentID: sessionID, title: "Map the inbox" })],
   })
 
-  await expect(page.getByText(/^Used\s*1\s*Read$/)).toBeVisible()
+  const reads = page.getByRole("button", { name: "Explored 1 file", exact: true })
+  await expect(reads).toBeVisible()
 
   await timeline.send([
     inboxEnqueued({
@@ -628,84 +637,71 @@ test("shows a background subagent's outcome as its own row where it finished", a
   ])
 
   // The outcome sits between the work before and after it instead of folding into either group.
-  const notice = page.locator('[data-slot="session-timeline-notice"]')
-  await expect(page.getByText(/^Used\s*1\s*Read$/).or(notice)).toHaveText([
-    /^Used\s*1\s*Read$/,
-    /^Explore finished · Map the inbox$/,
-    /^Used\s*1\s*Read$/,
+  const outcome = page.getByRole("link", { name: "Completed Explore Agent Map the inbox", exact: true })
+  await expect(reads.or(outcome)).toHaveText([
+    /^Explored\s*1 file$/,
+    /^Completed\s*Explore Agent\s*Map the inbox$/,
+    /^Explored\s*1 file$/,
   ])
-  await expect(notice).toHaveAttribute("data-outcome", "completed")
-
-  await expect(notice.locator('[data-slot="icon-svg"]')).toHaveCount(0)
-  await notice.click()
+  await outcome.click()
   await expect(page).toHaveURL(new RegExp(`/session/${childID}$`))
 })
 
-test("holds undelivered input still while live status above it comes and goes", async ({ page }) => {
+test("holds undelivered input still while the live status above it changes", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
   const timeline = await setupTimeline(page, {
     sessionStatus: { [sessionID]: { type: "busy" } },
+    settings: { timelineDetail: { ...detailed, shell: { placement: "hidden", details: "collapsed" } } },
     messages: [
       userMessage(),
-      // Streaming text stands in for Working, so live status has nothing to show.
       assistantMessage([textPart("prt_streaming_answer", "It ships as soon as it's ready.")], { completed: false }),
     ],
   })
 
   const answer = page.getByText("It ships as soon as it's ready.", { exact: true })
-  const working = page.locator('[data-component="session-working"]')
   const activity = page.locator('[data-timeline-key="activity"]')
-  const lane = async () => (await activity.boundingBox())?.height
+  const working = activity.getByRole("status", { name: "Working", exact: true })
+  const waiting = activity.getByRole("status", { name: "Waiting for shell", exact: true })
+  const prompt = page.getByText("Review copy before shipping.", { exact: true })
+  const pendingID = "msg_pending_review"
 
-  const outcome = (id: string, description: string) =>
+  await expect(answer).toBeVisible()
+  await timeline.send(
     inboxEnqueued({
       sessionID,
-      inboxID: id,
+      inboxID: pendingID,
       item: {
-        type: "synthetic",
-        payload: {
-          text: '<subagent state="completed">done</subagent>',
-          description,
-          metadata: { source: "subagent", agent: "general", state: "completed" },
-        },
+        type: "user",
+        payload: { text: "Review copy before shipping." },
         delivery: "steer",
       },
-    })
-
-  const first = page.locator('[data-slot="session-timeline-notice"]').filter({ hasText: "Audit constraints" })
+    }),
+  )
+  await expect(prompt).toBeVisible()
+  await expect(working).toBeVisible()
 
   const gap = async () => {
-    const [above, below] = await Promise.all([answer.boundingBox(), first.boundingBox()])
+    const [above, below] = await Promise.all([answer.boundingBox(), prompt.boundingBox()])
 
     return above && below ? Math.round(below.y - above.y - above.height) : undefined
   }
 
-  await expect(answer).toBeVisible()
-  await timeline.send(outcome("msg_pending_outcome", "Audit constraints"))
-  await expect(first).toHaveText(/^General finished · Audit constraints$/)
-  await expect(working).toHaveCount(0)
-  // Live status moves above the waiting notice, but takes no room while it has nothing to show.
-  await expect.poll(lane).toBe(0)
+  // Only the status changes: hidden shell output must not add a row above the waiting prompt.
   const pending = await gap()
-
-  await timeline.send(inboxDelivered({ sessionID, inboxID: "msg_pending_outcome" }))
-  await expect(activity).toHaveCount(0)
+  expect(pending).toBeGreaterThan(0)
+  await timeline.send(partUpdated(shell("prt_pending_shell", "running", "checking")))
+  await expect(waiting).toBeVisible()
+  await expect.poll(gap).toBe(pending)
+  await timeline.send(partUpdated(shell("prt_pending_shell", "completed", "checked")))
+  await expect(working).toBeVisible()
   await expect.poll(gap).toBe(pending)
 
-  await timeline.send(outcome("msg_pending_review", "Review copy"))
-  await expect(page.locator('[data-slot="session-timeline-notice"]').filter({ hasText: "Review copy" })).toBeVisible()
-  await expect.poll(lane).toBe(0)
-
-  // A finished read keeps Working on; the next streaming text hides it again. Once shown, the lane stays.
-  await timeline.send(partUpdated(toolPart("prt_live_read", "read", "completed", { filePath: "README.md" })))
-  await expect(working).toBeVisible()
-  await expect.poll(lane).toBe(36)
-  await timeline.send(partUpdated(textPart("prt_live_text", "Checking the copy next.")))
-  await expect(page.getByText("Checking the copy next.", { exact: true })).toBeVisible()
-  await expect(working).toHaveCount(0)
-  await expect.poll(lane).toBe(36)
+  await timeline.send(inboxDelivered({ sessionID, inboxID: pendingID }))
+  await expect(activity).toHaveCount(0)
+  await expect(prompt).toBeVisible()
 })
 
-test.describe("Working", () => {
+test.describe("live status", () => {
   test("shows Working between busy and reasoning states", async ({ page }) => {
     const timeline = await setupTimeline(page, {
       messages: [userMessage()],
@@ -714,14 +710,11 @@ test.describe("Working", () => {
       settings: { timelineDetail: { ...detailed, thinking: { placement: "separate", details: "collapsed" } } },
     })
 
-    const working = page.locator('[data-component="session-working"]')
+    const working = page.getByRole("status", { name: "Working", exact: true })
     const shimmer = working.locator('[data-component="text-shimmer"]')
     await expect(working).toHaveCount(1)
-    await expect(working).toHaveRole("status")
-    await expect(shimmer).toHaveAttribute("aria-label", "Working")
     await expect(working).toBeInViewport()
     await expect(shimmer).toHaveAttribute("data-active", "true")
-    await expect(shimmer).toHaveCSS("line-height", "16px")
     await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
 
     await timeline.send(stepStarted(assistantMessage([], { completed: false })))
@@ -731,8 +724,9 @@ test.describe("Working", () => {
     await expect(working).toHaveCount(0)
 
     await timeline.send(partUpdated(reasoningPart("prt_working_reasoning", "The inspection is complete.")))
+    await timeline.send(partUpdated(textPart("prt_working_answer", "Inspection finished.")))
+    await expect(page.getByText("Inspection finished.", { exact: true })).toBeVisible()
     await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
-    await expect(shimmer).toHaveAttribute("aria-label", "Working")
     await expect(working).toBeInViewport()
 
     await timeline.send(status("idle"))
@@ -750,42 +744,29 @@ test.describe("Working", () => {
       settings: { timelineDetail: detailed },
     })
 
-    // reasoningPart starts at 1700000001000, so the pause lands 8m 12s into the thought.
-    await page.clock.install({ time: 1700000001000 })
-    await page.reload()
-    await timeline.transport.waitForConnection()
-
-    const working = page.locator('[data-component="session-working"]')
-    const group = page.locator('[data-component="collapsed-tool-group"]')
-    const trigger = group.locator('[data-component="context-tool-group-trigger"]')
-    const elapsed = trigger.locator('[data-slot="basic-tool-tool-subtitle"]')
-    await expect(group).toHaveAttribute("data-timeline-part-ids", `${assistantID}:reasoning:0`)
-    // The jump below fires the 60 s timeout of any request still in flight, so the busy status must land first.
-    await expect(trigger).toHaveAttribute("aria-label", "Thinking")
-    await page.clock.pauseAt(1700000001000 + 492_000)
+    const working = page.getByRole("status", { name: "Working", exact: true })
+    const thought = page.locator(
+      `[data-component="reasoning-part"][data-timeline-part-ids="${assistantID}:reasoning:0"]`,
+    )
+    const trigger = thought.getByRole("button", { name: "Thinking", exact: true })
     await expect(trigger.locator('[data-component="text-shimmer"]')).toHaveAttribute("data-active", "true")
-    await expect(elapsed).toHaveText("8m 12s")
     await expect(working).toHaveCount(0)
-    await expect(page.getByRole("button", { name: "Used 1 Thought" })).toHaveCount(0)
-
-    await page.clock.fastForward(1_000)
-    await expect(elapsed).toHaveText("8m 13s")
 
     await trigger.click()
-    await expect(group.getByText("Still considering the answer.", { exact: true })).toBeVisible()
-
-    // Event delivery schedules timers, so let time run again before streaming the next part.
-    await page.clock.resume()
+    await expect(thought.getByText("Still considering the answer.", { exact: true })).toBeVisible()
 
     await timeline.send(partUpdated(toolPart("prt_after_thought", "read", "running", { filePath: "package.json" })))
-    await expect(group).toHaveAttribute("data-timeline-part-ids", `${assistantID}:reasoning:0,prt_after_thought`)
-    await expect(trigger).toHaveAttribute("aria-label", "Used 1 Read")
-    await expect(elapsed).toHaveCount(0)
+    const group = page.locator(`[data-timeline-part-ids="${assistantID}:reasoning:0,prt_after_thought"]`)
+    const summary = group.getByRole("button", { name: "Explored 1 file", exact: true })
+    await expect(summary).toHaveAttribute("aria-expanded", "false")
     await expect(working).toBeVisible()
+    await summary.click()
+    await expect(group.getByRole("button", { name: "Thought", exact: true })).toHaveAttribute("aria-expanded", "true")
+    await expect(group.getByText("Still considering the answer.", { exact: true })).toBeVisible()
   })
 
   for (const name of ["shell", "patch", "subagent"] as const) {
-    test(`hides Working during ${name} input and execution, then restores it on completion`, async ({ page }) => {
+    test(`shows the appropriate status during ${name} input and execution`, async ({ page }) => {
       const timeline = await setupTimeline(page, {
         messages: [userMessage(), assistantMessage([], { completed: false })],
         settings: {
@@ -793,7 +774,9 @@ test.describe("Working", () => {
         },
       })
 
-      const working = page.locator('[data-component="session-working"]')
+      const working = page.getByRole("status", { name: "Working", exact: true })
+      const executing =
+        name === "shell" ? page.getByRole("status", { name: "Waiting for shell", exact: true }) : working
       await expect(working).toBeVisible()
 
       const id = `prt_working_${name}`
@@ -807,9 +790,17 @@ test.describe("Working", () => {
       }[name]
 
       await timeline.send(partUpdated(toolPart(id, name, "streaming", input)))
-      const tool = page.locator(`[data-timeline-part-id="${id}"]`)
-      await expect(tool).toBeVisible()
-      await expect(working).toHaveCount(0)
+      const tool =
+        name === "subagent"
+          ? page.locator('[data-component="timeline-subagent"]')
+          : page.locator(`[data-timeline-part-id="${id}"]`)
+      if (name === "shell") {
+        await expect(executing).toBeVisible()
+        await expect(working).toHaveCount(0)
+      } else if (name === "patch") {
+        await expect(tool.getByLabel("Patch", { exact: true })).toBeVisible()
+        await expect(working).toBeVisible()
+      }
 
       const metadata =
         name === "patch"
@@ -820,14 +811,13 @@ test.describe("Working", () => {
       await expect(tool).toContainText(
         { shell: "printf ready", patch: "working.ts", subagent: "Inspect working indicator" }[name],
       )
-      await expect(working).toHaveCount(0)
+      await expect(executing).toBeVisible()
 
       await timeline.send(partUpdated(toolPart(id, name, "completed", input, { metadata })))
       await expect(tool).toBeVisible()
       await expect(page.locator('[data-component="collapsed-tool-group"]')).toHaveCount(0)
-      await expect(working.locator('[data-component="text-shimmer"]')).toHaveAttribute("aria-label", "Working")
       await expect(working).toBeVisible()
-      await expect(working.locator('[data-component="text-shimmer"]')).toHaveAttribute("data-active", "true")
+      if (name === "shell") await expect(executing).toHaveCount(0)
     })
   }
 
@@ -860,13 +850,20 @@ test.describe("Working", () => {
     await expect(working).toBeVisible()
 
     await timeline.send(partUpdated(toolPart("prt_read_four", "read", "running", { path: "src/four.ts" })))
-    await expect(group.locator('[data-slot="basic-tool-tool-subtitle"]')).toHaveText(
-      "one.ts, two.ts, three.ts, four.ts",
-    )
+    await expect(group.getByText("3 files", { exact: true })).toBeVisible()
+    await expect(group).toHaveAttribute("aria-expanded", "false")
+    await group.click()
+    await expect(group.locator('[data-slot="read-tool-group-file"]')).toHaveText([
+      "one.ts,",
+      "two.ts,",
+      "three.ts,",
+      "four.ts",
+    ])
     await expect(working).toBeVisible()
 
     await timeline.send(partUpdated(toolPart("prt_read_four", "read", "completed", { path: "src/four.ts" })))
     await expect(shimmer).toHaveAttribute("data-active", "false")
+    await expect(group).toHaveAttribute("aria-expanded", "true")
     await expect(working).toBeVisible()
   })
 
@@ -903,18 +900,18 @@ test.describe("Working", () => {
           },
         ],
       })
-      const working = page.locator('[data-component="session-working"]')
+      const working = page.getByRole("status", { name: "Working", exact: true })
 
       if (!grouped) {
         await expect(page.locator('[data-timeline-part-id="prt_background_active"]')).toBeVisible()
-        await expect(working).toHaveCount(0)
+        await expect(working).toBeVisible()
 
         return
       }
 
       const trigger = page
         .locator('[data-component="collapsed-tool-group"]')
-        .getByRole("button", { name: "Used 2 Shell", exact: true })
+        .getByRole("button", { name: "Ran 2 commands", exact: true })
 
       await expect(trigger).toHaveAttribute("aria-expanded", "false")
       await expect(working).toBeVisible()
@@ -924,26 +921,25 @@ test.describe("Working", () => {
     })
   }
 
-  test("replaces Working with Retry and restores it on recovery", async ({ page }) => {
+  test("shows Retry alongside Working until recovery", async ({ page }) => {
     const assistant = assistantMessage([], { completed: false })
     const timeline = await setupTimeline(page, { messages: [userMessage(), assistant] })
-    const working = page.locator('[data-component="session-working"]')
+    const working = page.getByRole("status", { name: "Working", exact: true })
     await expect(working).toBeVisible()
 
     await timeline.send(status("retry"))
     const retry = page.locator('[data-timeline-row="Retry"]')
     await expect(retry).toContainText("Rate limited")
-    await expect(working).toHaveCount(0)
+    await expect(working).toBeVisible()
     await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
 
     await timeline.send(stepStarted(assistant))
     await expect(retry).toHaveCount(0)
     await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
-    await expect(working.locator('[data-component="text-shimmer"]')).toHaveAttribute("aria-label", "Working")
     await expect(working).toBeVisible()
   })
 
-  test("hides Working while assistant text streams", async ({ page }) => {
+  test("keeps Working while assistant text streams and clears it on idle", async ({ page }) => {
     const timeline = await setupTimeline(page, {
       messages: [userMessage(), assistantMessage([], { completed: false })],
     })
@@ -969,6 +965,9 @@ test.describe("Working", () => {
     await expect(page.locator(`[data-timeline-part-id="${assistantID}:text:0"]`)).toContainText(
       "The response is streaming.",
     )
+    await expect(working).toHaveAccessibleName("Working")
+    await expect(working).toBeVisible()
+    await timeline.send(status("idle"))
     await expect(working).toHaveCount(0)
   })
 })
@@ -1001,22 +1000,20 @@ test("grows a streaming row without a ResizeObserver loop error", async ({ page 
 })
 
 test.describe("background work", () => {
-  test("does not offer a running subagent to the background", async ({ page }) => {
+  test("shows a started subagent without offering to move it to the background", async ({ page }) => {
     await setupTimeline(page, {
       settings: { timelineDetail: { ...detailed, subagents: { placement: "separate" } } },
       sessionMessages: [user, runningSubagent()],
     })
-    const card = page.locator('[data-component="task-tool-card"]')
-    await expect(card).toContainText("Inspect code")
-    await expect(card).not.toContainText("(background)")
-    await expect(page.getByText("Called `subagent`", { exact: false })).toHaveCount(0)
-    await expect(page.locator('[data-component="background-tool-control"]')).toHaveCount(0)
+    const event = page.locator('[data-slot="timeline-event-item"][data-kind="subagent"]')
+    await expect(event).toHaveText(/^Started\s*Agent\s*Inspect code$/)
+    await expect(event).toBeVisible()
     await expect(backgroundHint(page)).toHaveCount(0)
     await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
   })
 
   for (const name of ["read", "shell"] as const) {
-    test(`keeps Working and the shortcut for a grouped running ${name}`, async ({ page }) => {
+    test(`keeps the status and relevant shortcut while opening a grouped running ${name}`, async ({ page }) => {
       await setupTimeline(page, {
         viewport: { width: name === "shell" ? 390 : 1400, height: 900 },
         settings: { timelineDetail: detailed },
@@ -1036,11 +1033,11 @@ test.describe("background work", () => {
           ),
         ],
       })
-      const working = page.locator('[data-component="session-working"]')
+      const live = page.getByRole("status", { name: name === "shell" ? "Waiting for shell" : "Working", exact: true })
       const group = page.locator('[data-timeline-part-ids="prt_grouped_previous,prt_grouped_active"]')
       const trigger = group.locator(':scope > [data-component="collapsible"] > [data-slot="collapsible-trigger"]')
       await expect(trigger).toHaveAttribute("aria-expanded", "false")
-      await expect(working).toBeInViewport()
+      await expect(live).toBeInViewport()
 
       if (name === "shell") {
         await expect(backgroundHint(page)).toBeInViewport()
@@ -1050,10 +1047,10 @@ test.describe("background work", () => {
       await trigger.click()
       await expect(trigger).toHaveAttribute("aria-expanded", "true")
       await expect(group.locator('[data-component="text-shimmer"][data-active="true"]')).toBeVisible()
-      await expect(working).toBeVisible()
+      await expect(live).toBeVisible()
       await trigger.click()
       await expect(trigger).toHaveAttribute("aria-expanded", "false")
-      await expect(working).toBeVisible()
+      await expect(live).toBeVisible()
 
       if (name === "shell") await expectBackgroundRequest(page)
     })
@@ -1170,9 +1167,8 @@ test.describe("background work", () => {
 
     const capsule = page.locator('[data-slot="session-activity-chip"]')
 
-    await expect(
-      page.locator('[data-timeline-part-id="call_stale"]').getByText("Stale task", { exact: true }),
-    ).toBeVisible()
+    const task = page.getByRole("link", { name: "Started Explore Agent Stale task", exact: true })
+    await expect(task).toHaveAttribute("href", new RegExp(`/session/${childID}$`))
     await expect(capsule).toHaveCount(0)
     await timeline.transport.send(status("busy", 1, childID))
     await expect(page.getByRole("button", { name: "1 subagent", exact: true })).toBeVisible()
@@ -1259,15 +1255,14 @@ test.describe("background work", () => {
       })),
     })
 
-    const backgroundCard = page.locator('[data-timeline-part-id="call_backgrounded"]')
+    const task = page.getByRole("link", { name: "Started Explore Agent Background task", exact: true })
     await expect(backgroundHint(page)).toBeVisible()
-    await expect(backgroundCard).toContainText("Background task")
+    await expect(task).toBeVisible()
 
     const used = page
       .locator('[data-timeline-part-ids="call_shell_backgrounded"]')
-      .locator(':scope > [data-component="collapsible"] > [data-slot="collapsible-trigger"]')
+      .getByRole("button", { name: "Ran 1 command", exact: true, includeHidden: true })
 
-    await expect(used).toHaveText(/^Used\s*1\s*Shell$/)
     await expect(used).toHaveAttribute("aria-expanded", "false")
     const summary = "1 subagent · 1 shell"
     const list = page.getByRole("menu", { name: summary, exact: true })
@@ -1359,15 +1354,14 @@ test.describe("background work", () => {
     expect(kill.requests).toHaveLength(1)
     await page.keyboard.press("Escape")
     await expect(list).toHaveCount(0)
-    await expect(backgroundCard.locator('[data-component="session-progress-indicator-v2"]')).toBeVisible()
     await used.click()
     await expect(
       page.locator('[data-timeline-part-id="call_shell_backgrounded"] [data-component="text-shimmer"]'),
     ).toHaveAttribute("data-active", "true")
 
     await timeline.send(status("idle", 1, backgroundID))
-    await expect(backgroundCard.locator('[data-component="session-progress-indicator-v2"]')).toHaveCount(0)
-    await expect(backgroundCard).toContainText("Background task")
+    await expect(page.getByRole("button", { name: "1 shell", exact: true })).toBeVisible()
+    await expect(task).toBeVisible()
   })
 
   for (const fixture of [
@@ -1399,7 +1393,11 @@ test.describe("background work", () => {
             ),
             // The open group outgrows the viewport, so aligning the group instead of the call misses it.
             ...searches(42 - fixture.searches, fixture.searches),
-            ...(fixture.after ? [textPart("prt_follow_up", notes("Follow-up", fixture.after))] : []),
+            // A reply separates the outcome from the activity group, so its event offers a link back.
+            textPart(
+              "prt_follow_up",
+              fixture.after ? notes("Follow-up", fixture.after) : "The server is in the background.",
+            ),
           ]),
           {
             id: "msg_1002_shell_finished",
@@ -1418,6 +1416,7 @@ test.describe("background work", () => {
 
       const call = page.locator('[data-timeline-part-id="prt_far_call"]')
 
+      // The stuck header reserves an extra 6px below its button for the nested call.
       const aligned = () =>
         expect
           .poll(async () => {
@@ -1425,11 +1424,13 @@ test.describe("background work", () => {
 
             return header && row ? Math.round(row.y - (header.y + header.height)) : undefined
           })
-          .toBe(0)
+          .toBe(6)
 
-      const notice = page.getByRole("button", { name: /^Shell finished/ })
-      await expect(notice).toBeInViewport()
+      const outcome = page.getByRole("button", { name: "Finished 1 shell", exact: true })
+      await expect(outcome).toBeInViewport()
       await expect(call).toHaveCount(0)
+      await outcome.click()
+      const notice = page.getByRole("button", { name: "Shell bun serve.ts", exact: true })
       await notice.click()
 
       await expect(group).toHaveAttribute("aria-expanded", "true")
@@ -1514,7 +1515,7 @@ test.describe("compaction", () => {
       sessionStatus: { [sessionID]: { type: "busy" } },
     })
 
-    await timeline.send(compactionStarted({ sessionID, reason: "manual", recent: "" }))
+    await timeline.send(compactionStarted({ sessionID, reason: "manual" }))
     const compaction = page.locator('[data-component="session-compaction-message"]')
     await expect(compaction.getByText("Session compaction started", { exact: true })).toBeVisible()
     await expect(compaction.getByRole("status").getByLabel("Compacting", { exact: true })).toBeVisible()
@@ -1546,7 +1547,6 @@ test.describe("compaction", () => {
         sessionID,
         reason: "manual",
         text: "## Checkpoint\n\nFinal implementation details.",
-        recent: "",
       }),
     )
     await expect(compaction).toContainText("Final implementation details.")
@@ -1589,9 +1589,8 @@ test.describe("compaction", () => {
   })
 
   for (const reason of ["manual", "auto"] as const) {
-    test(`hides Working in the New timeline while a ${reason} compaction runs`, async ({ page }) => {
+    test(`hides Working in the timeline while a ${reason} compaction runs`, async ({ page }) => {
       const timeline = await setupTimeline(page, {
-        settings: { newTimeline: true },
         sessionMessages: [user, completed],
         sessionStatus: { [sessionID]: { type: "busy" } },
       })
@@ -1599,12 +1598,12 @@ test.describe("compaction", () => {
       const working = page.locator('[data-component="session-working"]')
       await expect(working).toBeVisible()
 
-      await timeline.send(compactionStarted({ sessionID, reason, recent: "" }))
+      await timeline.send(compactionStarted({ sessionID, reason }))
       const compaction = page.locator('[data-component="session-compaction-message"]')
       await expect(compaction).toBeVisible()
       await expect(working).toHaveCount(0)
 
-      await timeline.send(compactionEnded({ sessionID, reason, text: "## Checkpoint\n\nDetails.", recent: "" }))
+      await timeline.send(compactionEnded({ sessionID, reason, text: "## Checkpoint\n\nDetails." }))
       await expect(compaction.locator('[data-component="text-shimmer"][data-active="true"]')).toHaveCount(0)
       await expect(working).toBeVisible()
     })
@@ -1653,7 +1652,7 @@ test.describe("compaction", () => {
 
       for (const [index, name] of names.entries()) {
         const outcome = outcomes[name]
-        await timeline.send(compactionStarted({ sessionID, reason: outcome.reason, recent: "" }))
+        await timeline.send(compactionStarted({ sessionID, reason: outcome.reason }))
         await timeline.send(compactionDelta({ sessionID, text: outcome.partial }))
         await expect(compactions).toHaveCount(index + 1)
         const compaction = compactions.nth(index)
@@ -1727,7 +1726,7 @@ test("changes timeline presets and saves custom thinking details", async ({ page
       ]),
     ],
   })
-  const part = page.locator(`[data-timeline-part-id="${assistantID}:reasoning:0"]`)
+  const thought = page.locator(`[data-component="reasoning-part"][data-timeline-part-ids="${assistantID}:reasoning:0"]`)
   const settings = page.getByTestId("settings-screen")
   await page.keyboard.press("Control+,")
   const slider = settings.getByRole("slider", { name: "Timeline detail", exact: true })
@@ -1758,10 +1757,10 @@ test("changes timeline presets and saves custom thinking details", async ({ page
     .toEqual({ placement: "grouped", details: "collapsed" })
   await settings.getByRole("button", { name: "Back to app", exact: true }).click()
   await expect(settings).toBeHidden()
-  await page.getByRole("button", { name: "Used 1 Thought", exact: true }).click()
-  await expect(part.getByRole("button")).toHaveAttribute("aria-expanded", "false")
-  await part.getByRole("button").click()
-  await expect(part.getByText("The selected mode controls these details.", { exact: true })).toBeVisible()
+  const trigger = thought.getByRole("button", { name: /^Thought\b/ })
+  await expect(trigger).toHaveAttribute("aria-expanded", "false")
+  await trigger.click()
+  await expect(thought.getByText("The selected mode controls these details.", { exact: true })).toBeVisible()
 })
 
 test.describe("shell completion", () => {

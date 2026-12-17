@@ -1241,9 +1241,6 @@ export const dict = {
   "sidebar.recent.unpin": "Deixa de fixar",
   "sidebar.recent.moveUp": "Mou amunt",
   "sidebar.recent.moveDown": "Mou avall",
-  "settings.experimental.row.newTimeline.title": "Cronologia nova",
-  "settings.experimental.row.newTimeline.description":
-    "Una cronologia de sessió redissenyada que agrupa el que ha fet l'agent, amb una sola línia d'estat sota el torn",
   "settings.experimental.row.sidebarOrganize.title": "Organitza la barra lateral vertical",
   "settings.experimental.row.sidebarOrganize.description":
     "Trieu com es llisten les sessions a la barra lateral. Només s'aplica a les pestanyes laterals.",

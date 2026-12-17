@@ -1140,7 +1140,7 @@
 }
 
 /* A script's changes are each their own card, set apart by the gap between a turn's items, so two changes to one file
-   read as two. The New timeline spaces them its own way. */
+   read as two. */
 [data-script-change="patch"] + [data-script-change="patch"] {
   margin-top: 12px;
 }
@@ -2273,74 +2273,4 @@
 :root body [data-component="user-message"][data-pending] [data-slot="user-message-quote"] {
   border-color: var(--v2-border-border-base);
   color: var(--v2-text-text-faint);
-}
-
-/* In the current timeline, as in the New timeline, a block is as tall as its text, so the gaps between blocks are the
-   gaps that show and every pair of blocks stands the same 16px apart. A row's 28px click area stays: 6px of padding
-   above and below, taken back by margins of the same size. An open row keeps its header's room above its content.
-   A subagent's card is a block as tall as its own surface, so it keeps its height. */
-[data-timeline-row="AssistantPart"]:not([data-timeline="next"]) {
-  [data-component="collapsible"]
-    > [data-slot="collapsible-trigger"]:not(:where(:has([data-component="task-tool-card"]))) {
-    box-sizing: border-box;
-    height: calc(var(--line-height-compact) + 12px);
-    padding-block: 6px;
-    margin-block: -6px;
-  }
-
-  [data-component="collapsible"] > [data-slot="collapsible-trigger"]:is([aria-expanded="true"], [data-locked]) {
-    margin-bottom: 0;
-  }
-
-  /* An error card's own 24px trigger would leave less room than its text inside the 28px click area and clip it. */
-  [data-component="card"][data-kind="tool-error-card"]
-    > [data-component="collapsible"].tool-collapsible
-    > [data-slot="collapsible-trigger"] {
-    height: calc(var(--line-height-compact) + 12px);
-  }
-
-  /* An open group's header stands as far above its first item as blocks stand apart. */
-  [data-component="collapsed-tool-group"]
-    > [data-component="collapsible"]
-    > [data-slot="collapsible-trigger"][aria-expanded="true"] {
-    height: calc(var(--line-height-compact) + 22px);
-    padding-bottom: 16px;
-  }
-
-  /* Nested sticky file headers stop below that taller header. */
-  [data-component="collapsed-tool-group"] > [data-component="collapsible"] > [data-slot="collapsible-content"] {
-    --sticky-accordion-top: calc(var(--context-group-sticky-top) + var(--line-height-compact) + 22px);
-  }
-
-  [data-component="context-tool-group-list"] [data-slot="context-tool-group-item"] {
-    min-height: var(--line-height-compact);
-  }
-
-  /* A row's action stays centred on its click area, which reaches 6px above the row, without making the row taller. */
-  [data-component="collapsible"] > [data-slot="basic-tool-action"] {
-    margin-top: -4px;
-  }
-
-  /* The flat layout (`full_codemode`): a script's title's text sits above its first call's text as far as one call's
-     text sits above the next, as in the New timeline. */
-  [data-component="collapsible"].tool-collapsible:has(
-      > [data-slot="collapsible-content"] > [data-component="execute-tool-calls"][data-execute-layout="flat"]
-    ) {
-    row-gap: 0;
-
-    > [data-slot="collapsible-trigger"][data-locked] {
-      --execute-title-gap: calc(6px + (var(--line-height-base) - var(--line-height-compact)) / 2);
-      padding-bottom: var(--execute-title-gap);
-      height: calc(var(--line-height-compact) + 6px + var(--execute-title-gap));
-
-      [data-slot="basic-tool-tool-info"] {
-        line-height: var(--line-height-compact);
-      }
-    }
-
-    /* The title's row holds the gap below its text, so the View code button sits at its top, centred on the text. */
-    > [data-slot="basic-tool-action"] {
-      align-self: flex-start;
-    }
-  }
 }

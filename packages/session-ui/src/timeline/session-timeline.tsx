@@ -3,11 +3,12 @@ import { createStore } from "solid-js/store"
 import type { SessionDocument } from "../document"
 import type { SessionUserActions } from "../actions"
 import { useData } from "../context"
-import type { TimelineDetail } from "./detail"
-import { createReactiveTimelineProjection, TimelineRow, type ReasoningMode } from "./projection"
-import { createSessionTimelineRowRenderer, type SessionUserPresentation } from "./session-timeline-row"
+import { timelinePresets, type TimelineDetail } from "./detail"
+import { createTimelineProjection, TimelineRow } from "./projection"
+import { createTimelineRowRenderer, type SessionUserPresentation } from "./row"
 
-export type { SessionUserPresentation } from "./session-timeline-row"
+export type { SessionUserPresentation } from "./row"
+export type ReasoningMode = "hidden" | "compact" | "full"
 
 export type SessionTimelineProps = {
   document: SessionDocument
@@ -18,35 +19,45 @@ export type SessionTimelineProps = {
   editToolDefaultOpen?: boolean
   timelineDetail?: TimelineDetail
   turnDiffs?: boolean
+  flattenCodeMode?: boolean
   class?: string
 }
 
 export function SessionTimeline(props: SessionTimelineProps) {
   const data = useData()
 
-  const projection = createReactiveTimelineProjection({
+  const timelineDetail = createMemo<TimelineDetail>(
+    () =>
+      props.timelineDetail ?? {
+        ...timelinePresets[0].value,
+        shell: { placement: "separate", details: props.shellToolDefaultOpen ? "expanded" : "collapsed" },
+        edit: { placement: "separate", details: props.editToolDefaultOpen ? "expanded" : "collapsed" },
+        thinking: {
+          placement: props.reasoningMode === "hidden" ? "hidden" : "separate",
+          details: props.reasoningMode === "full" ? "expanded" : "collapsed",
+        },
+      },
+  )
+  const flattenCodeMode = () => props.flattenCodeMode ?? false
+  const projection = createTimelineProjection({
     sessionMessages: () => props.document.messages,
     status: () => props.document.status,
-    reasoningMode: () => props.reasoningMode ?? "compact",
-    shellToolDefaultOpen: () => props.shellToolDefaultOpen ?? false,
-    editToolDefaultOpen: () => props.editToolDefaultOpen ?? false,
-    timelineDetail: props.timelineDetail && (() => props.timelineDetail!),
+    timelineDetail,
+    flattenCodeMode,
     turnDiffs: () => props.turnDiffs ?? false,
     scriptDiffs: () => data.flag("full_codemode"),
   })
 
   const [toolOpen, setToolOpen] = createStore<Record<string, boolean | undefined>>({})
 
-  const renderer = createSessionTimelineRowRenderer({
+  const renderer = createTimelineRowRenderer({
     sessionID: () => props.document.sessionID,
     status: () => props.document.status,
     projection,
     presentation: (message) => props.presentation?.[message.id],
     actions: props.actions,
-    reasoningMode: () => props.reasoningMode ?? "compact",
-    shellToolDefaultOpen: () => props.shellToolDefaultOpen ?? false,
-    editToolDefaultOpen: () => props.editToolDefaultOpen ?? false,
-    timelineDetail: props.timelineDetail && (() => props.timelineDetail!),
+    timelineDetail,
+    flattenCodeMode,
     disclosure: {
       value: (key) => toolOpen[key],
       set: (key, open) => setToolOpen(key, open),

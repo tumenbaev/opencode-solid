@@ -1,5 +1,5 @@
 import type { SessionMessageInfo } from "@opencode/client/promise"
-import { Timeline } from "@opencode/session-ui/timeline/projection"
+import { contentEntries } from "@opencode/session-ui/timeline/projection"
 
 // Frames a seek waits for the match's virtualized row and its async Markdown to mount.
 export const TIMELINE_SEARCH_SEEK_LIMIT = 12
@@ -206,14 +206,15 @@ export function extractSearchableParts(messages: readonly SessionMessageInfo[]) 
     if (message.type === "user" || message.type === "shell") revealID = message.id
 
     if (message.type === "user") {
-      if (message.text) parts.push({ revealID, partID: `${message.id}:text:0`, lower: message.text.toLowerCase() })
+      const text = message.contextReplacement ?? message.text
+      if (text) parts.push({ revealID, partID: `${message.id}:text:0`, lower: text.toLowerCase() })
 
       continue
     }
 
     if (message.type !== "assistant") continue
 
-    for (const entry of Timeline.contentEntries(message)) {
+    for (const entry of contentEntries(message)) {
       if (entry.content.type !== "text" || !entry.content.text) continue
       parts.push({ revealID, partID: entry.id, lower: entry.content.text.toLowerCase() })
     }

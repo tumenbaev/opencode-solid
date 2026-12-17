@@ -1235,9 +1235,6 @@ export const dict = {
   "sidebar.recent.unpin": "སྦྱར་བཞག་བཏོན།",
   "sidebar.recent.moveUp": "ཡར་སྤོ།",
   "sidebar.recent.moveDown": "མར་སྤོ།",
-  "settings.experimental.row.newTimeline.title": "དུས་ཚོད་ཐིག་གསརཔ།",
-  "settings.experimental.row.newTimeline.description":
-    "ལས་ཚབ་ཀྱིས་འབད་མི་ཚུ་ སྡེ་ཚན་བཟོ་ཡོད་པའི་ ལཱ་ཡུན་དུས་ཚོད་ཐིག་ལོག་བཟོ་ཡོད་མི་ཅིག་ཨིན་ ཐེངས་ཀྱི་འོག་ལུ་ གནས་སྟངས་གྲལ་ཐིག་གཅིག་ཡོདཔ།",
   "settings.experimental.row.sidebarOrganize.title": "ཀེར་ཕྲང་ཟུར་ཁའི་ཕྲ་རིང་སྒྲིག",
   "settings.experimental.row.sidebarOrganize.description":
     "ཟུར་ཁའི་ཕྲ་རིང་ནང་ ལཱ་ཡུན་ཚུ་ ག་དེ་སྦེ་ཐོ་བཀོད་འབད་ནི་ཨིན་ན་ གདམ་ཁ་རྐྱབས། ཟུར་ཁའི་མཆོང་ལྡེ་ལུ་རྐྱངམ་ཅིག་འཇུགཔ་ཨིན།",

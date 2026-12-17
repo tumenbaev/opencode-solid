@@ -14,8 +14,8 @@ test("renders the moved location notice as a timeline divider", async ({ mount, 
   await expect(value).toHaveText(directory)
   await expect(notice).not.toContainText("·")
   await expect(notice.locator("svg")).toHaveCount(0)
-  await expect(notice).toHaveCSS("padding-top", "8px")
-  await expect(notice).toHaveCSS("padding-bottom", "8px")
+  // The renderer spaces whole rows; the divider itself is only as tall as its text.
+  await expect(notice).toHaveCSS("height", "16px")
   await expect(label).toHaveCSS("font-size", "13px")
   await expect(label).toHaveCSS("font-weight", "440")
   await expect(label).toHaveCSS("line-height", "16px")

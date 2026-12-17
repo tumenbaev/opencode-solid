@@ -130,7 +130,7 @@ test("keeps a grouped tool summary stable as its calls complete", async ({ page 
   })
 
   const context = page.locator(contextSelector)
-  const label = "Used 4 Read, Glob, Grep, List"
+  const label = "Explored 1 file, 3 searches"
   const trigger = context.locator(':scope > [data-component="collapsible"] > [data-slot="collapsible-trigger"]')
   await expect(trigger).toHaveAccessibleName(label)
   // Open the group so each call shows whether it is still running.
@@ -890,9 +890,8 @@ test("groups consecutive sent prompts under the last one's meta line, with each 
   await expect(first.getByRole("button", { name: "More actions" })).toHaveCount(1)
 })
 
-test("keeps the meta lines under messages reachable in the New timeline", async ({ page }) => {
+test("keeps the meta lines under messages reachable in the timeline", async ({ page }) => {
   await setupTimeline(page, {
-    settings: { newTimeline: true },
     messages: [
       userMessage([userText("Add the footer check.", { id: "prt_msg_0001_footer_text" })], {
         id: "msg_0001_footer",
@@ -1092,84 +1091,74 @@ test("folds a prompt past 12 lines to its first 8 and keeps it open after scroll
 
 // The thumb used to be written before the timeline's own scroll handler ran. The handler's first read of the scroll
 // position then recalculated style in every scroll event, and laid out again whenever the thumb changed size.
-for (const timeline of [
-  { name: "old", newTimeline: false },
-  { name: "new", newTimeline: true },
-]) {
-  test(`handles a scroll event without a forced style or layout pass in the ${timeline.name} timeline`, async ({
-    page,
-    browser,
-  }) => {
-    // One reply taller than two viewports: scrolling inside it mounts no row, so only the scroll handlers run.
-    await setupTimeline(page, {
-      settings: { newTimeline: timeline.newTimeline },
-      messages: [
-        userMessage([userText("Write a long reply.", { id: "prt_msg_0001_tall_text" })], {
-          id: "msg_0001_tall",
-          created: 1700000000000,
-        }),
-        assistantMessage(
-          [
-            {
-              id: "prt_msg_0002_tall_text",
-              type: "text",
-              text: Array.from({ length: 160 }, (_, line) => `Line ${line} of a long reply.`).join("\n\n"),
-            },
-          ],
-          { id: "msg_0002_tall", parentID: "msg_0001_tall", created: 1700000001000 },
-        ),
-        userMessage([userText("Thanks.", { id: "prt_msg_0003_tall_text" })], {
-          id: "msg_0003_tall",
-          created: 1700000002000,
-        }),
-        assistantMessage([{ id: "prt_msg_0004_tall_text", type: "text", text: "The end of the transcript." }], {
-          id: "msg_0004_tall",
-          parentID: "msg_0003_tall",
-          created: 1700000003000,
-        }),
-      ],
-    })
-
-    const scroller = page.locator(".scroll-view__viewport", { has: page.locator("[data-timeline-row]") })
-    const end = scroller.getByText("The end of the transcript.", { exact: true })
-    await expect(end).toBeInViewport()
-    // A cold timeline scrolls itself to the end while it mounts, which undoes a scroll made before it is done.
-    await expect(page.locator("[data-timeline-virtual-content]")).toHaveCSS("visibility", "visible")
-    await waitForVisualSettle(page, ["[data-timeline-virtual-content]"])
-    // Leave the end as a reader does, with a page key from the composer, which holds the focus: a scripted scroll is no
-    // reader input, so the timeline may go back to the end it follows. The pointer stays off the timeline: rows that
-    // pass under it change hover state, which dirties style by itself.
-    const editor = page.locator('[data-component="composer-editor"]')
-    await editor.press("PageUp")
-    await editor.press("PageUp")
-    await expect(end).not.toBeInViewport()
-    await waitForVisualSettle(page, ["[data-timeline-virtual-content]"])
-
-    const scrolls = await scroller.evaluateHandle((element) => {
-      const seen = { count: 0 }
-      element.addEventListener("scroll", () => seen.count++)
-
-      return seen
-    })
-
-    await browser.startTracing(page, {
-      categories: ["devtools.timeline", "disabled-by-default-devtools.timeline.stack"],
-    })
-
-    // Scroll events alone, as dragging the scrollbar or autoscroll sends them. A wheel event runs handlers of its own.
-    for (const step of Array.from({ length: 15 }, (_, index) => index + 1)) {
-      await scroller.evaluate((element) => (element.scrollTop -= 30))
-      await expect.poll(() => scrolls.evaluate((seen) => seen.count)).toBeGreaterThanOrEqual(step)
-    }
-
-    const trace: { traceEvents: TraceEvent[] } = JSON.parse((await browser.stopTracing()).toString())
-    const passes = forcedInScroll(trace.traceEvents)
-    expect(passes.scrolls).toBeGreaterThanOrEqual(15)
-    // Before, every scroll event forced one.
-    expect(passes.forced).toBeLessThanOrEqual(3)
+test("handles a scroll event without a forced style or layout pass", async ({ page, browser }) => {
+  // One reply taller than two viewports: scrolling inside it mounts no row, so only the scroll handlers run.
+  await setupTimeline(page, {
+    messages: [
+      userMessage([userText("Write a long reply.", { id: "prt_msg_0001_tall_text" })], {
+        id: "msg_0001_tall",
+        created: 1700000000000,
+      }),
+      assistantMessage(
+        [
+          {
+            id: "prt_msg_0002_tall_text",
+            type: "text",
+            text: Array.from({ length: 160 }, (_, line) => `Line ${line} of a long reply.`).join("\n\n"),
+          },
+        ],
+        { id: "msg_0002_tall", parentID: "msg_0001_tall", created: 1700000001000 },
+      ),
+      userMessage([userText("Thanks.", { id: "prt_msg_0003_tall_text" })], {
+        id: "msg_0003_tall",
+        created: 1700000002000,
+      }),
+      assistantMessage([{ id: "prt_msg_0004_tall_text", type: "text", text: "The end of the transcript." }], {
+        id: "msg_0004_tall",
+        parentID: "msg_0003_tall",
+        created: 1700000003000,
+      }),
+    ],
   })
-}
 
+  const scroller = page.locator(".scroll-view__viewport", { has: page.locator("[data-timeline-row]") })
+  const end = scroller.getByText("The end of the transcript.", { exact: true })
+  await expect(end).toBeInViewport()
+  // A cold timeline scrolls itself to the end while it mounts, which undoes a scroll made before it is done.
+  await expect(page.locator("[data-timeline-virtual-content]")).toHaveCSS("visibility", "visible")
+  await waitForVisualSettle(page, ["[data-timeline-virtual-content]"])
+  // Leave the end as a reader does, with a page key from the composer, which holds the focus: a scripted scroll is no
+  // reader input, so the timeline may go back to the end it follows. The pointer stays off the timeline: rows that
+  // pass under it change hover state, which dirties style by itself.
+  const editor = page.locator('[data-component="composer-editor"]')
+  await editor.press("PageUp")
+  await editor.press("PageUp")
+  await expect(end).not.toBeInViewport()
+  await waitForVisualSettle(page, ["[data-timeline-virtual-content]"])
+
+  const scrolls = await scroller.evaluateHandle((element) => {
+    const seen = { count: 0 }
+    element.addEventListener("scroll", () => seen.count++)
+
+    return seen
+  })
+
+  await browser.startTracing(page, {
+    categories: ["devtools.timeline", "disabled-by-default-devtools.timeline.stack"],
+  })
+
+  // Scroll events alone, as dragging the scrollbar or autoscroll sends them. A wheel event runs handlers of its own.
+  for (const step of Array.from({ length: 15 }, (_, index) => index + 1)) {
+    await scroller.evaluate((element) => (element.scrollTop -= 30))
+    await expect.poll(() => scrolls.evaluate((seen) => seen.count)).toBeGreaterThanOrEqual(step)
+  }
+
+  const trace: { traceEvents: TraceEvent[] } = JSON.parse((await browser.stopTracing()).toString())
+  const passes = forcedInScroll(trace.traceEvents)
+  expect(passes.scrolls).toBeGreaterThanOrEqual(15)
+  // Before, every scroll event forced one.
+  expect(passes.forced).toBeLessThanOrEqual(3)
+})
 type TraceEvent = {
   name: string
   ph: string

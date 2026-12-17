@@ -7,7 +7,7 @@ import { CurrentSessionProviders } from "../src/lab/current-session-lab"
 import { timelinePresets } from "../src/timeline/detail"
 import { SessionTimeline } from "../src/timeline/session-timeline"
 
-export function mountSessionTrimming(preset: "compact" | "text-only") {
+export function mountSessionTrimming() {
   const messages: SessionMessageInfo[] = [
     {
       id: "skill",
@@ -50,13 +50,14 @@ export function mountSessionTrimming(preset: "compact" | "text-only") {
       output: { output: "Original output", cursor: 15, size: 15, truncated: false },
       time: { created: 6, completed: 7 },
     },
+    { id: "prompt", type: "user", text: "Original prompt", time: { created: 8 } },
     {
       id: "assistant",
       type: "assistant",
       agent: "build",
       model: { id: "claude-sonnet-4", providerID: "anthropic" },
       content: [{ type: "text", text: "Server-edited answer" }],
-      time: { created: 8, completed: 9 },
+      time: { created: 9, completed: 10 },
     },
   ]
 
@@ -91,7 +92,7 @@ export function mountSessionTrimming(preset: "compact" | "text-only") {
           <button onClick={() => replace(true)}>Suppress history</button>
           <SessionTimeline
             document={document}
-            timelineDetail={timelinePresets.find((item) => item.id === preset)!.value}
+            timelineDetail={timelinePresets.find((item) => item.id === "compact")!.value}
           />
         </CurrentSessionProviders>
       </DialogProvider>

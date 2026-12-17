@@ -175,30 +175,12 @@ export const SettingsExperimental: Component = () => {
               </div>
             </SettingsRow>
             <SettingsRow
-              title={language.t("settings.experimental.row.newTimeline.title")}
-              description={language.t("settings.experimental.row.newTimeline.description")}
-              nested="parent"
-            >
-              <div data-action="settings-new-timeline">
-                <Switch
-                  checked={settings.general.newTimeline()}
-                  onChange={(checked) => settings.general.setNewTimeline(checked)}
-                  hideLabel
-                >
-                  {language.t("settings.experimental.row.newTimeline.title")}
-                </Switch>
-              </div>
-            </SettingsRow>
-            <SettingsRow
               title={language.t("settings.experimental.row.newCodeModeTimeline.title")}
-              description={language.t("settings.experimental.row.newCodeModeTimeline.description")}
-              nested="child"
-              disabled={!settings.general.newTimeline()}
+              description={language.t("settings.experimental.row.flattenCodeMode.description")}
             >
               <div data-action="settings-new-code-mode-timeline">
                 <Switch
-                  checked={settings.general.newTimeline() && settings.general.newCodeModeTimeline()}
-                  disabled={!settings.general.newTimeline()}
+                  checked={settings.general.newCodeModeTimeline()}
                   onChange={(checked) => settings.general.setNewCodeModeTimeline(checked)}
                   hideLabel
                 >

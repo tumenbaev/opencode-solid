@@ -246,7 +246,7 @@ const cases = {
         comment: "",
       },
       {
-        path: "packages/session-ui/src/timeline-next/tools/context-group/very-long-component-name-for-narrow-layouts.tsx",
+        path: "packages/session-ui/src/timeline/tools/context-group/very-long-component-name-for-narrow-layouts.tsx",
         comment: "check this at 360px",
         selection: { startLine: 1200, endLine: 1288 },
       },

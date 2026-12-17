@@ -1212,9 +1212,6 @@ export const dict = {
   "sidebar.recent.unpin": "আনপিন করুন",
   "sidebar.recent.moveUp": "উপরে সরান",
   "sidebar.recent.moveDown": "নিচে সরান",
-  "settings.experimental.row.newTimeline.title": "নতুন টাইমলাইন",
-  "settings.experimental.row.newTimeline.description":
-    "নতুনভাবে ডিজাইন করা সেশন টাইমলাইন, যা এজেন্টের কাজগুলোকে গোষ্ঠীবদ্ধ করে এবং টার্নের নিচে একটি স্থিতি লাইন দেখায়",
   "settings.experimental.row.sidebarOrganize.title": "উল্লম্ব সাইডবার সাজান",
   "settings.experimental.row.sidebarOrganize.description":
     "সাইডবারে সেশনগুলো কীভাবে তালিকাভুক্ত হবে তা বেছে নিন। শুধুমাত্র পাশের ট্যাবে প্রযোজ্য।",

@@ -1205,9 +1205,6 @@ export const dict = {
   "sidebar.recent.unpin": "Berkitmeden aýyr",
   "sidebar.recent.moveUp": "Ýokary süýşür",
   "sidebar.recent.moveDown": "Aşak süýşür",
-  "settings.experimental.row.newTimeline.title": "Täze wagt çyzgysy",
-  "settings.experimental.row.newTimeline.description":
-    "Agentiň eden işlerini toparlaýan we tapgyryň aşagynda bir ýagdaý setirini görkezýän täzeden işlenen sessiýa wagt çyzgysy",
   "settings.experimental.row.sidebarOrganize.title": "Dik gapdal paneli tertiplemek",
   "settings.experimental.row.sidebarOrganize.description":
     "Sessiýalaryň gapdal panelde nähili sanalýandygyny saýlaň. Diňe gapdal goýmalara degişli.",

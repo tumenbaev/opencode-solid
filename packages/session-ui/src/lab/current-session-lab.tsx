@@ -3,6 +3,7 @@ import { File } from "../components/file"
 import { DataProvider, type McpAppSource, type ReadMediaUrlFn, type TurnDiffSource } from "../context/data"
 import type { SessionUserActions } from "../message/current-message"
 import type { SessionUserPresentation } from "../timeline/session-timeline"
+import type { TimelineDetail } from "../timeline/detail"
 import { SessionTimeline } from "../timeline/session-timeline"
 import { FileComponentProvider } from "@opencode/ui/context/file"
 import { Button } from "@opencode/ui/button"
@@ -96,6 +97,7 @@ export function CurrentSessionTimelineLab(props: {
   document: SessionDocument
   presentation?: Record<string, SessionUserPresentation | undefined>
   width?: string
+  timelineDetail?: TimelineDetail
   shellToolDefaultOpen?: boolean
   editToolDefaultOpen?: boolean
   turnDiffs?: boolean
@@ -144,6 +146,7 @@ export function CurrentSessionTimelineLab(props: {
                   document={document()}
                   presentation={props.presentation}
                   actions={actions}
+                  timelineDetail={props.timelineDetail}
                   shellToolDefaultOpen={props.shellToolDefaultOpen}
                   editToolDefaultOpen={props.editToolDefaultOpen}
                   turnDiffs={props.turnDiffs}
