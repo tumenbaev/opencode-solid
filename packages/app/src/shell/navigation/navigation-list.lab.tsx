@@ -1,10 +1,7 @@
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router"
 import { createMemo, Show } from "solid-js"
 import { createStore } from "solid-js/store"
-import { Icon } from "@opencode/ui/icon"
-import { IconButton } from "@opencode/ui/icon-button"
 import { DialogLabRuntime, LAB_PROJECTS, LAB_SERVER } from "@/lab/dialog-runtime"
-import { useLanguage } from "@/runtime/i18n/language"
 import { ServerConnection } from "@/runtime/server/registry"
 import {
   DEFAULT_NAVIGATION,
@@ -309,8 +306,6 @@ function NavigationListLab(props: Args) {
 }
 
 function Surface(props: Args) {
-  const language = useLanguage()
-
   const [state, setState] = createStore<LabState>({
     selected: S.guide.key,
     collapsed: {},
@@ -357,16 +352,6 @@ function Surface(props: Args) {
           now={now}
           servers={servers}
           groups={groups}
-          options={
-            <IconButton
-              variant="ghost-muted"
-              size="small"
-              icon={<Icon name="sliders" />}
-              aria-label={language.t("navigation.view.title")}
-              class="focus-visible:-outline-offset-2"
-              onClick={() => log("List options")}
-            />
-          }
           onOpen={(key) => setState("selected", key)}
           onToggleSection={(id) => setState("collapsed", id, (value) => !value)}
           onShowMore={(id) => setState("expanded", id, true)}

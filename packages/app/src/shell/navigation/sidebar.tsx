@@ -18,7 +18,6 @@ import { draftKey, navigationKey, type NavigationKey, type RowKey, type SessionR
 import { createAutoArchive, createNavigationArchive, nextAfterRemoval } from "./archive"
 import type { NavigationGroupsStore } from "./groups"
 import { NavigationList } from "./list"
-import { GroupingToggle } from "./controls"
 import { NavigationRowActionButtons, toggleRowAction } from "./row-actions"
 import { layoutLines, shownLayout } from "./row-layout"
 import { createNavigationSource } from "./source"
@@ -244,7 +243,6 @@ export function NavigationSessions(props: {
       initialScroll={scroll[surface]}
       onScroll={(top) => (scroll[surface] = top)}
       actions={props.actions}
-      options={props.onNewSession && <GroupingToggle />}
       onOpen={(key) => {
         open(key)
         props.onNavigate?.()

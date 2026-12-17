@@ -12,6 +12,7 @@ import { createRouteTabSync } from "@/shell/titlebar/route-sync"
 import { SidebarAction } from "@/shell/titlebar/sidebar-action"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
+import { SidebarSettingsRow } from "./controls"
 import { createNavigationGroups } from "./groups"
 import {
   DEFAULT_NAVIGATION,
@@ -867,14 +868,7 @@ function PaneSidebar(props: { frame: Frame; world: World; currentTab: Tab | unde
                   })
                 }
               />
-              <SidebarAction
-                action="vertical-tabs-settings"
-                icon="settings-gear"
-                label={language.t("sidebar.settings")}
-                keybind={command.keybindParts("settings.open")}
-                current={layout.route().type === "settings"}
-                onClick={showSettings}
-              />
+              <SidebarSettingsRow current={layout.route().type === "settings"} onSettings={showSettings} />
             </>
           }
         />

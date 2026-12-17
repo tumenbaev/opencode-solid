@@ -75,8 +75,6 @@ export type NavigationListProps = NavigationRowActions & {
   onNewSession?: () => void
   initialScroll?: number
   onScroll?: (top: number) => void
-  /** Quick grouping toggle on desktop. */
-  options?: JSX.Element
   /** The shell's own sidebar buttons (All sessions, Automations, Settings), after New session. */
   actions?: JSX.Element
 } & NavigationGroupActions
@@ -304,24 +302,19 @@ export function NavigationList(props: NavigationListProps) {
       onKeyDown={onKeyDown}
       onFocusIn={onFocusIn}
     >
-      <div class="relative flex w-full shrink-0 flex-col gap-[3px]">
+      <div class="flex w-full shrink-0 flex-col gap-[3px]">
         <Show when={props.onNewSession} keyed>
           {(create) => (
-            <div data-slot="navigation-new-session-row" class="relative flex w-full">
-              <SidebarAction
-                action="navigation-new-session"
-                icon="edit"
-                label={language.t("command.session.new")}
-                keybind={command.keybindParts("tab.new")}
-                onClick={create}
-              />
-            </div>
+            <SidebarAction
+              action="navigation-new-session"
+              icon="edit"
+              label={language.t("command.session.new")}
+              keybind={command.keybindParts("tab.new")}
+              onClick={create}
+            />
           )}
         </Show>
         {props.actions}
-        <Show when={props.options}>
-          <div class="absolute end-0 top-0 flex h-7 items-center pe-0.5">{props.options}</div>
-        </Show>
       </div>
       <div class="h-2 w-full shrink-0" aria-hidden="true" />
       <div

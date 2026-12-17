@@ -1,11 +1,7 @@
 /* Sessions list. Rows are the tab rows (tab-nav.css); only what the list adds is styled here. */
 
-/* The grouping button sits at the end of the New session row. */
-[data-slot="navigation-new-session-row"] > [data-titlebar-tab-action] {
-  padding-inline-end: 32px;
-}
-
-[data-slot="navigation-grouping-toggle"] {
+/* Mobile grouping controls use the same styling as the other toolbar buttons. */
+[data-component="navigation-list"] [data-slot="navigation-grouping-toggle"] {
   display: grid;
   width: 28px;
   height: 28px;
@@ -15,13 +11,9 @@
   outline-offset: -2px;
 }
 
-[data-slot="navigation-grouping-toggle"][aria-pressed="true"] {
+[data-component="navigation-list"] [data-slot="navigation-grouping-toggle"][aria-pressed="true"] {
   color: var(--v2-text-text-base);
   background: var(--v2-overlay-simple-overlay-hover);
-}
-
-[data-slot="mobile-tabs-actions"] > [data-slot="navigation-grouping-toggle"] {
-  width: auto;
 }
 
 [data-slot="mobile-navigation-more"] {
@@ -43,7 +35,7 @@
 }
 
 @media (hover: hover) {
-  [data-slot="navigation-grouping-toggle"]:hover,
+  [data-component="navigation-list"] [data-slot="navigation-grouping-toggle"]:hover,
   [data-slot="mobile-navigation-more"] > button:hover {
     background: var(--v2-overlay-simple-overlay-hover);
   }

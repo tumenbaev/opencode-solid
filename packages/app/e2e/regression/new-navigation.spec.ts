@@ -55,6 +55,11 @@ test("desktop defaults to the Sessions sidebar without a layout selector", async
   await expectSessionTitle(page, a.title)
   const list = page.locator('[data-component="navigation-list"]')
   await expect(list.locator('[data-section^="project:"]').getByText(b.title, { exact: true })).toBeVisible()
+  const grouping = list.getByRole("button", { name: "Group sessions", exact: true })
+  const settingsButton = list.getByRole("button", { name: "Settings", exact: true })
+  await expect(grouping).toBeVisible()
+  await expect(settingsButton).toBeVisible()
+  expect((await grouping.boundingBox())!.y).toBe((await settingsButton.boundingBox())!.y)
   const settings = await openSettings(page, "Preferences")
   await expect(settings.locator('[data-action="settings-navigation-mode"]')).toHaveCount(0)
   await expect(settings.locator('[data-action="settings-navigation-tab-position"]')).toHaveCount(0)
@@ -105,6 +110,7 @@ test("mobile Home and drawer persist grouping independently, sharing Home groupi
   const homeToggle = page.locator('[data-action="navigation-toggle-grouping"]')
   await expect(homeList.locator('[data-section^="project:"]').getByText(a.title, { exact: true })).toBeVisible()
   await expect(homeToggle).toHaveAttribute("aria-pressed", "true")
+  await expect(homeToggle).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   await homeToggle.click()
   await expect(homeToggle).toHaveAttribute("aria-pressed", "false")
   await expect(homeList.locator('[data-section^="project:"]')).toHaveCount(0)
@@ -129,6 +135,7 @@ test("mobile Home and drawer persist grouping independently, sharing Home groupi
   await expectSessionTitle(page, b.title)
   await page.locator('[data-slot="mobile-tabs-trigger"]').click()
   await expect(drawerToggle).toHaveAttribute("aria-pressed", "true")
+  await expect(drawerToggle).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   const project = page.locator(
     '[data-section^="project:"] [data-slot="navigation-section-header"] > button[aria-expanded]',
   )
