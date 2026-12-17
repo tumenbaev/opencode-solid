@@ -186,7 +186,7 @@ test("keys are left alone while keybinds are blocked", () => {
   expect(ran).toEqual(["palette"])
 })
 
-// A page prompt in the browser pane is a modal alert dialog; the app's keys stay off inside it and work everywhere else.
+// The app's keys stay off inside a modal alert dialog and work everywhere else.
 test("a modal alert dialog keeps command keys from running inside it", () => {
   const ran: string[] = []
   setup([command("palette", "mod+k", ran)])

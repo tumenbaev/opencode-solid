@@ -36,7 +36,6 @@ export default {
   "view.actions": "Fayl amallari",
   "view.download": "Yuklab olish",
   "view.reveal": "{{app}} da ko‘rsatish",
-  "view.openInBrowser": "Brauzerda ochish",
   "view.fullscreen": "To‘liq ekranga o‘tish",
   "view.binary": "Ikkilik fayl · {{size}}",
   "view.loadFailed": "Bu faylni yuklab bo‘lmadi.",

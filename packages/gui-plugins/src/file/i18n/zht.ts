@@ -36,7 +36,6 @@ export default {
   "view.actions": "檔案動作",
   "view.download": "下載",
   "view.reveal": "在 {{app}} 中顯示",
-  "view.openInBrowser": "在瀏覽器中開啟",
   "view.fullscreen": "進入全螢幕",
   "view.binary": "二進位檔案 · {{size}}",
   "view.loadFailed": "無法載入此檔案。",

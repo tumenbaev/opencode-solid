@@ -36,7 +36,6 @@ export default {
   "view.actions": "Действия с файла",
   "view.download": "Изтегляне",
   "view.reveal": "Показване в {{app}}",
-  "view.openInBrowser": "Отваряне в браузъра",
   "view.fullscreen": "Цял екран",
   "view.binary": "Двоичен файл · {{size}}",
   "view.loadFailed": "Този файл не можа да бъде зареден.",

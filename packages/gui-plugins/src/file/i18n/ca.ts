@@ -36,7 +36,6 @@ export default {
   "view.actions": "Accions del fitxer",
   "view.download": "Baixa",
   "view.reveal": "Mostra a {{app}}",
-  "view.openInBrowser": "Obre al navegador",
   "view.fullscreen": "Pantalla completa",
   "view.binary": "Fitxer binari · {{size}}",
   "view.loadFailed": "No s'ha pogut carregar aquest fitxer.",

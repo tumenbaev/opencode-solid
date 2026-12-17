@@ -34,8 +34,8 @@ export function consumeTerminalMetaKey(
 }
 
 /**
- * Where a click on a terminal link goes: nowhere without Ctrl, Cmd or Shift; a web link to the app's links (such as
- * the browser pane); a workspace file only to an app viewer. Never interpret terminal output as an OS command.
+ * Where a click on a terminal link goes: nowhere without Ctrl, Cmd or Shift; a web link to the app's link handlers;
+ * a workspace file only to an app viewer. Never interpret terminal output as an OS command.
  */
 export function terminalLinkTarget(
   event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey" | "altKey" | "button">,

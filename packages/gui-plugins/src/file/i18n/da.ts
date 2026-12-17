@@ -36,7 +36,6 @@ export default {
   "view.actions": "Filhandlinger",
   "view.download": "Download",
   "view.reveal": "Vis i {{app}}",
-  "view.openInBrowser": "Åbn i browser",
   "view.fullscreen": "Fuld skærm",
   "view.binary": "Binær fil · {{size}}",
   "view.loadFailed": "Kunne ikke indlæse denne fil.",

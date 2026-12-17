@@ -4,7 +4,6 @@ import { sourcesExperiment } from "@opencode/session-ui/sources/experiment"
 import { SourcesPanel } from "@opencode/session-ui/sources/panel"
 import { usePlugin, type MountedSession } from "@opencode/plugin/gui"
 import type Sources from "./index"
-import { Browser } from "@opencode/plugin/gui/browser"
 
 export default function SourcesTab(props: { session: MountedSession; from: string }) {
   const ctx = usePlugin<typeof Sources>()
@@ -14,16 +13,8 @@ export default function SourcesTab(props: { session: MountedSession; from: strin
   )
 
   const open = (url: string) => {
-    if (/^file:/i.test(url)) {
-      ctx.links.open({href:url, exact:true, session: props.session})
-
-      return
-    }
-
-    const pane = ctx.use(Browser)()
-
-    if (pane.status === "active" && pane.value.canOpen(props.session)) return pane.value.open(props.session, url)
-    ctx.system.openExternal(url)
+    if (/^file:/i.test(url)) ctx.links.open({ href: url, exact: true, session: props.session })
+    else ctx.system.openExternal(url)
   }
 
   return (

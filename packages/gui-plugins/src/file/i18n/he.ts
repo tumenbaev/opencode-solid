@@ -36,7 +36,6 @@ export default {
   "view.actions": "פעולות קובץ",
   "view.download": "הורד",
   "view.reveal": "הצג ב-{{app}}",
-  "view.openInBrowser": "פתח בדפדפן",
   "view.fullscreen": "מעבר למסך מלא",
   "view.binary": "קובץ בינארי · {{size}}",
   "view.loadFailed": "לא ניתן לטעון את הקובץ.",

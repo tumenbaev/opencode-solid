@@ -36,7 +36,6 @@ export default {
   "view.actions": "फ़ाइल कार्रवाइयाँ",
   "view.download": "डाउनलोड करें",
   "view.reveal": "{{app}} में दिखाएँ",
-  "view.openInBrowser": "ब्राउज़र में खोलें",
   "view.fullscreen": "पूर्ण स्क्रीन में जाएँ",
   "view.binary": "बाइनरी फ़ाइल · {{size}}",
   "view.loadFailed": "यह फ़ाइल लोड नहीं हो सकी।",

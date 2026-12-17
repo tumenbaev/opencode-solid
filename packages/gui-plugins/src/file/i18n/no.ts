@@ -36,7 +36,6 @@ export default {
   "view.actions": "Filhandlinger",
   "view.download": "Last ned",
   "view.reveal": "Vis i {{app}}",
-  "view.openInBrowser": "Åpne i nettleser",
   "view.fullscreen": "Gå til fullskjerm",
   "view.binary": "Binærfil · {{size}}",
   "view.loadFailed": "Kunne ikke laste inn denne filen.",

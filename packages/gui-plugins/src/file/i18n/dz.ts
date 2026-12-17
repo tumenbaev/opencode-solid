@@ -36,7 +36,6 @@ export default {
   "view.actions": "ཡིག་སྣོད་བྱ་བ་ཚུ།",
   "view.download": "ཕབ་ལེན།",
   "view.reveal": "{{app}} ནང་གསལ་སྟོན།",
-  "view.openInBrowser": "བརའུ་ཟར་ནང་ཁ་ཕྱེ།",
   "view.fullscreen": "གསལ་གཞི་ཆ་ཚང་ནང་འཛུལ།",
   "view.binary": "ཟུང་ལྡན་ཡིག་སྣོད · {{size}}",
   "view.loadFailed": "ཡིག་སྣོད་འདི་ མངོན་གསལ་འབད་མ་ཚུགས།",

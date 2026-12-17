@@ -36,7 +36,6 @@ export default {
   "view.actions": "Fayl əməliyyatları",
   "view.download": "Endir",
   "view.reveal": "{{app}} tətbiqində göstər",
-  "view.openInBrowser": "Brauzerdə aç",
   "view.fullscreen": "Tam ekrana keç",
   "view.binary": "İkili fayl · {{size}}",
   "view.loadFailed": "Bu faylı yükləmək mümkün olmadı.",

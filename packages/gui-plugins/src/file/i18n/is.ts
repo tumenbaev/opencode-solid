@@ -36,7 +36,6 @@ export default {
   "view.actions": "Skráaaðgerðir",
   "view.download": "Sækja",
   "view.reveal": "Sýna í {{app}}",
-  "view.openInBrowser": "Opna í vafra",
   "view.fullscreen": "Fara í allan skjáinn",
   "view.binary": "Tvíundarskrá · {{size}}",
   "view.loadFailed": "Ekki tókst að hlaða þessari skrá.",

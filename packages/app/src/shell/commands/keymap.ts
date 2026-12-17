@@ -267,8 +267,7 @@ function createAppKeymapHost(root: HTMLElement, blocked: () => boolean) {
 
         if (blocked()) return
 
-        // A modal alert dialog the app's dialog stack does not track, such as a page's prompt in the browser pane, is
-        // modal for less than the window: its keys are its own.
+        // A modal alert outside the app's dialog stack handles its own keys.
         if (original?.target instanceof Element && original.target.closest('[role="alertdialog"][aria-modal="true"]')) return
 
         listener(event)

@@ -36,7 +36,6 @@ export default {
   "view.actions": "Дејства за датотеката",
   "view.download": "Преземи",
   "view.reveal": "Прикажи во {{app}}",
-  "view.openInBrowser": "Отвори во прелистувач",
   "view.fullscreen": "Цел екран",
   "view.binary": "Бинарна датотека · {{size}}",
   "view.loadFailed": "Оваа датотека не можеше да се вчита.",

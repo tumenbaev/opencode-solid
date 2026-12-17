@@ -36,7 +36,6 @@ export default {
   "view.actions": "Veprimet e skedarit",
   "view.download": "Shkarko",
   "view.reveal": "Shfaq në {{app}}",
-  "view.openInBrowser": "Hap në shfletues",
   "view.fullscreen": "Kalo në ekran të plotë",
   "view.binary": "Skedar binar · {{size}}",
   "view.loadFailed": "Ky skedar nuk mund të ngarkohej.",

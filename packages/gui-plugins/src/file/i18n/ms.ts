@@ -36,7 +36,6 @@ export default {
   "view.actions": "Tindakan fail",
   "view.download": "Muat turun",
   "view.reveal": "Tunjukkan dalam {{app}}",
-  "view.openInBrowser": "Buka dalam pelayar",
   "view.fullscreen": "Masuk skrin penuh",
   "view.binary": "Fail binari · {{size}}",
   "view.loadFailed": "Tidak dapat memuatkan fail ini.",

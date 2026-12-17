@@ -36,7 +36,6 @@ export default {
   "view.actions": "ফাইলের কাজ",
   "view.download": "ডাউনলোড করুন",
   "view.reveal": "{{app}}-এ দেখান",
-  "view.openInBrowser": "ব্রাউজারে খুলুন",
   "view.fullscreen": "ফুল স্ক্রিনে যান",
   "view.binary": "বাইনারি ফাইল · {{size}}",
   "view.loadFailed": "এই ফাইলটি লোড করা যায়নি।",

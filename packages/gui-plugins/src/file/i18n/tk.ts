@@ -36,7 +36,6 @@ export default {
   "view.actions": "Faýl hereketleri",
   "view.download": "Göçürip al",
   "view.reveal": "{{app}} programmasynda görkez",
-  "view.openInBrowser": "Brauzerde açyň",
   "view.fullscreen": "Doly ekran",
   "view.binary": "Ikilik faýl · {{size}}",
   "view.loadFailed": "Bu faýly ýükläp bolmady.",

@@ -36,7 +36,6 @@ export default {
   "view.actions": "Akce souboru",
   "view.download": "Stáhnout",
   "view.reveal": "Zobrazit v {{app}}",
-  "view.openInBrowser": "Otevřít v prohlížeči",
   "view.fullscreen": "Na celou obrazovku",
   "view.binary": "Binární soubor · {{size}}",
   "view.loadFailed": "Tento soubor se nepodařilo načíst.",

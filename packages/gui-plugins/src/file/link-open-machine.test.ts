@@ -115,14 +115,12 @@ describe("transitionLinkOpen", () => {
   })
 
   test("an exact link supersedes the click in flight, whose late results change nothing", () => {
-    const source = { type: "link.exact", href: "b.html", path: "b.html", background: true, origin: "file" } as const
-    expect(replay([source]).effects).toEqual([{ type: "open-source", path: "b.html", background: true }])
-    const exact = replay([click, { type: "link.exact", href: "b.ts", path: "b.ts", background: false }])
+    const exact = replay([click, { type: "link.exact", href: "b.html", path: "b.html", background: true }])
 
     expect(exact.state).toEqual({ status: "idle", issued: 2 })
     expect(exact.effects).toEqual([
       { type: "abort", attempt: 1 },
-      { type: "open-exact", path: "b.ts", background: false },
+      { type: "open-exact", path: "b.html", background: true },
     ])
 
     const late = transitionLinkOpen(exact.state, resolvedFile(1))
@@ -173,22 +171,13 @@ describe("transitionLinkOpen", () => {
     ])
   })
 
-  test("several matches open the picker and loadable HTML opens in the browser pane", () => {
+  test("several matches open the picker", () => {
     expect(
       replay([click, { type: "link.resolved", attempt: 1, route: here, resolution: { kind: "picker", query: "a.ts" } }])
         .effects,
     ).toEqual([
       { type: "abort", attempt: 1 },
       { type: "open-picker", query: "a.ts", background: false },
-    ])
-    expect(
-      replay([
-        click,
-        { type: "link.resolved", attempt: 1, route: here, resolution: { kind: "browser", path: "a.html" } },
-      ]).effects,
-    ).toEqual([
-      { type: "abort", attempt: 1 },
-      { type: "open-browser", path: "a.html" },
     ])
   })
 

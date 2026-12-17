@@ -36,7 +36,6 @@ export default {
   "view.actions": "Fájlműveletek",
   "view.download": "Letöltés",
   "view.reveal": "Megjelenítés itt: {{app}}",
-  "view.openInBrowser": "Megnyitás böngészőben",
   "view.fullscreen": "Teljes képernyő",
   "view.binary": "Bináris fájl · {{size}}",
   "view.loadFailed": "Nem sikerült betölteni ezt a fájlt.",

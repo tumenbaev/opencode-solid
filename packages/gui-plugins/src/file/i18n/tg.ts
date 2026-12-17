@@ -36,7 +36,6 @@ export default {
   "view.actions": "Амалҳои файл",
   "view.download": "Боргирӣ",
   "view.reveal": "Нишон додан дар {{app}}",
-  "view.openInBrowser": "Кушодан дар браузер",
   "view.fullscreen": "Фаъол кардани экрани пурра",
   "view.binary": "Файли дуӣ · {{size}}",
   "view.loadFailed": "Ин файлро бор карда натавонист.",

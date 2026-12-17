@@ -36,7 +36,6 @@ export default {
   "view.actions": "Faila darbības",
   "view.download": "Lejupielādēt",
   "view.reveal": "Parādīt lietotnē {{app}}",
-  "view.openInBrowser": "Atvērt pārlūkprogrammā",
   "view.fullscreen": "Pilnekrāna režīms",
   "view.binary": "Binārs fails · {{size}}",
   "view.loadFailed": "Neizdevās ielādēt šo failu.",

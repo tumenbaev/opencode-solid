@@ -36,7 +36,6 @@ export default {
   "view.actions": "ފައިލް އެކްޝަންތައް",
   "view.download": "ޑައުންލޯޑް",
   "view.reveal": "⁨{{app}}⁩ ގައި ދައްކާ",
-  "view.openInBrowser": "ބްރައުޒަރުގައި ހުޅުވާ",
   "view.fullscreen": "ފުލް ސްކްރީނަށް ވަންނަ",
   "view.binary": "ބައިނަރީ ފައިލް · ⁨{{size}}⁩",
   "view.loadFailed": "މި ފައިލް ލޯޑް ނުކުރެވުނެވެ.",

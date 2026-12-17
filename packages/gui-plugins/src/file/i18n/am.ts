@@ -36,7 +36,6 @@ export default {
   "view.actions": "የፋይል ድርጊቶች",
   "view.download": "አውርድ",
   "view.reveal": "በ{{app}} ውስጥ አሳይ",
-  "view.openInBrowser": "በአሳሽ ውስጥ ክፈት",
   "view.fullscreen": "ወደ ሙሉ ስክሪን ግባ",
   "view.binary": "ሁለትዮሽ ፋይል · {{size}}",
   "view.loadFailed": "ይህን ፋይል መጫን አልተቻለም።",

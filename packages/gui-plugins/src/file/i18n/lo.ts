@@ -36,7 +36,6 @@ export default {
   "view.actions": "ການກະທຳກັບໄຟລ໌",
   "view.download": "ດາວໂຫຼດ",
   "view.reveal": "ສະແດງໃນ {{app}}",
-  "view.openInBrowser": "ເປີດໃນເບຣາວເຊີ",
   "view.fullscreen": "ເຂົ້າສູ່ໂໝດເຕັມຈໍ",
   "view.binary": "ໄຟລ໌ໄບນາຣີ · {{size}}",
   "view.loadFailed": "ບໍ່ສາມາດໂຫຼດໄຟລ໌ນີ້ໄດ້.",

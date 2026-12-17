@@ -36,7 +36,6 @@ export default {
   "view.actions": "Acțiuni fișier",
   "view.download": "Descarcă",
   "view.reveal": "Afișează în {{app}}",
-  "view.openInBrowser": "Deschide în browser",
   "view.fullscreen": "Intră în modul ecran complet",
   "view.binary": "Fișier binar · {{size}}",
   "view.loadFailed": "Acest fișier nu a putut fi încărcat.",

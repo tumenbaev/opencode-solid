@@ -36,7 +36,6 @@ export default {
   "view.actions": "ფაილის მოქმედებები",
   "view.download": "ჩამოტვირთვა",
   "view.reveal": "ჩვენება {{app}}-ში",
-  "view.openInBrowser": "ბრაუზერში გახსნა",
   "view.fullscreen": "სრულ ეკრანზე გადასვლა",
   "view.binary": "ორობითი ფაილი · {{size}}",
   "view.loadFailed": "ამ ფაილის ჩატვირთვა ვერ მოხერხდა.",

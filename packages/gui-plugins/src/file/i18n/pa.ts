@@ -36,7 +36,6 @@ export default {
   "view.actions": "فائل دیاں کارروائیاں",
   "view.download": "ڈاؤن لوڈ کرو",
   "view.reveal": "⁨{{app}}⁩ وچ وکھاؤ",
-  "view.openInBrowser": "براؤزر وچ کھولو",
   "view.fullscreen": "پوری سکرین کرو",
   "view.binary": "بائنری فائل · ⁨{{size}}⁩",
   "view.loadFailed": "ایہہ فائل لوڈ نئیں ہو سکی۔",

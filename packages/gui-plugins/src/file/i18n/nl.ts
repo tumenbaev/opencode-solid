@@ -36,7 +36,6 @@ export default {
   "view.actions": "Bestandsacties",
   "view.download": "Downloaden",
   "view.reveal": "Tonen in {{app}}",
-  "view.openInBrowser": "Openen in browser",
   "view.fullscreen": "Volledig scherm",
   "view.binary": "Binair bestand · {{size}}",
   "view.loadFailed": "Kan dit bestand niet laden.",

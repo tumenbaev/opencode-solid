@@ -36,7 +36,6 @@ export default {
   "view.actions": "Fíluatgerðir",
   "view.download": "Tak niður",
   "view.reveal": "Vís í {{app}}",
-  "view.openInBrowser": "Lat upp í kaga",
   "view.fullscreen": "Vís á fullum skermi",
   "view.binary": "Binær fíla · {{size}}",
   "view.loadFailed": "Kundi ikki heinta hesa fíluna.",

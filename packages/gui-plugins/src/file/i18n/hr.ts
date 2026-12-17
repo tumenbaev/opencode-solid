@@ -36,7 +36,6 @@ export default {
   "view.actions": "Radnje s datotekom",
   "view.download": "Preuzmi",
   "view.reveal": "Prikaži u {{app}}",
-  "view.openInBrowser": "Otvori u pregledniku",
   "view.fullscreen": "Prikaz preko cijelog zaslona",
   "view.binary": "Binarna datoteka · {{size}}",
   "view.loadFailed": "Nije moguće učitati ovu datoteku.",

@@ -36,7 +36,6 @@ export default {
   "view.actions": "کارهای فایل",
   "view.download": "دانلود",
   "view.reveal": "نمایش در ⁨{{app}}⁩",
-  "view.openInBrowser": "باز کردن در مرورگر",
   "view.fullscreen": "ورود به حالت تمام‌صفحه",
   "view.binary": "فایل باینری · ⁨{{size}}⁩",
   "view.loadFailed": "بارگیری این فایل ممکن نشد.",

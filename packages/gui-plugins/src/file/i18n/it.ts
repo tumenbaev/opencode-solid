@@ -36,7 +36,6 @@ export default {
   "view.actions": "Azioni sul file",
   "view.download": "Scarica",
   "view.reveal": "Mostra in {{app}}",
-  "view.openInBrowser": "Apri nel browser",
   "view.fullscreen": "Schermo intero",
   "view.binary": "File binario · {{size}}",
   "view.loadFailed": "Impossibile caricare questo file.",

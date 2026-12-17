@@ -36,7 +36,6 @@ export default {
   "view.actions": "Дії з файлом",
   "view.download": "Завантажити",
   "view.reveal": "Показати в {{app}}",
-  "view.openInBrowser": "Відкрити в браузері",
   "view.fullscreen": "На весь екран",
   "view.binary": "Двійковий файл · {{size}}",
   "view.loadFailed": "Не вдалося завантажити цей файл.",

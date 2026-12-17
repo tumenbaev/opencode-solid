@@ -36,7 +36,6 @@ export default {
   "view.actions": "Thao tác với tệp",
   "view.download": "Tải xuống",
   "view.reveal": "Hiển thị trong {{app}}",
-  "view.openInBrowser": "Mở trong trình duyệt",
   "view.fullscreen": "Vào chế độ toàn màn hình",
   "view.binary": "Tệp nhị phân · {{size}}",
   "view.loadFailed": "Không thể tải tệp này.",

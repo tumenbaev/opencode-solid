@@ -36,7 +36,6 @@ export default {
   "view.actions": "ගොනු ක්‍රියා",
   "view.download": "බාගන්න",
   "view.reveal": "{{app}} තුළ පෙන්වන්න",
-  "view.openInBrowser": "බ්‍රවුසරයේ විවෘත කරන්න",
   "view.fullscreen": "සම්පූර්ණ තිරයට යන්න",
   "view.binary": "ද්විමය ගොනුව · {{size}}",
   "view.loadFailed": "මෙම ගොනුව පූරණය කළ නොහැකි විය.",

@@ -36,7 +36,6 @@ export default {
   "view.actions": "Failo veiksmai",
   "view.download": "Atsisiųsti",
   "view.reveal": "Rodyti programoje {{app}}",
-  "view.openInBrowser": "Atverti naršyklėje",
   "view.fullscreen": "Visas ekranas",
   "view.binary": "Dvejetainis failas · {{size}}",
   "view.loadFailed": "Nepavyko įkelti šio failo.",

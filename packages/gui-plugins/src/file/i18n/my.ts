@@ -36,7 +36,6 @@ export default {
   "view.actions": "ဖိုင် လုပ်ဆောင်ချက်များ",
   "view.download": "ဒေါင်းလုဒ်လုပ်ရန်",
   "view.reveal": "{{app}} တွင် ပြရန်",
-  "view.openInBrowser": "ဘရောက်ဇာတွင် ဖွင့်ရန်",
   "view.fullscreen": "မျက်နှာပြင်အပြည့် ပြရန်",
   "view.binary": "Binary ဖိုင် · {{size}}",
   "view.loadFailed": "ဤဖိုင်ကို ဖွင့်၍ မရပါ။",

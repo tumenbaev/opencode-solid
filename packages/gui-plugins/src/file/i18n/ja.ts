@@ -36,7 +36,6 @@ export default {
   "view.actions": "ファイルの操作",
   "view.download": "ダウンロード",
   "view.reveal": "{{app}}で表示",
-  "view.openInBrowser": "ブラウザーで開く",
   "view.fullscreen": "フルスクリーン表示",
   "view.binary": "バイナリファイル · {{size}}",
   "view.loadFailed": "このファイルを読み込めませんでした。",

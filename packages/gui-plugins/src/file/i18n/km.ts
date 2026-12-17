@@ -36,7 +36,6 @@ export default {
   "view.actions": "សកម្មភាពឯកសារ",
   "view.download": "ទាញយក",
   "view.reveal": "បង្ហាញនៅក្នុង {{app}}",
-  "view.openInBrowser": "បើកក្នុងកម្មវិធីរុករក",
   "view.fullscreen": "ចូលពេញអេក្រង់",
   "view.binary": "ឯកសារគោលពីរ · {{size}}",
   "view.loadFailed": "មិនអាចផ្ទុកឯកសារនេះបានទេ។",

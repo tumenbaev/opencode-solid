@@ -36,7 +36,6 @@ export default {
   "view.actions": "Файлын үйлдлүүд",
   "view.download": "Татаж авах",
   "view.reveal": "{{app}}-д харуулах",
-  "view.openInBrowser": "Хөтөч дээр нээх",
   "view.fullscreen": "Бүтэн дэлгэцээр харах",
   "view.binary": "Хоёртын файл · {{size}}",
   "view.loadFailed": "Энэ файлыг ачаалж чадсангүй.",

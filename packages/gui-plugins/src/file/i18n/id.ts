@@ -36,7 +36,6 @@ export default {
   "view.actions": "Tindakan berkas",
   "view.download": "Unduh",
   "view.reveal": "Tampilkan di {{app}}",
-  "view.openInBrowser": "Buka di peramban",
   "view.fullscreen": "Masuk layar penuh",
   "view.binary": "Berkas biner · {{size}}",
   "view.loadFailed": "Tidak dapat memuat berkas ini.",

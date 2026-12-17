@@ -36,7 +36,6 @@ export default {
   "view.actions": "Ֆայլի գործողություններ",
   "view.download": "Ներբեռնել",
   "view.reveal": "Ցույց տալ {{app}}-ում",
-  "view.openInBrowser": "Բացել դիտարկչում",
   "view.fullscreen": "Լիաէկրան",
   "view.binary": "Երկուական ֆայլ · {{size}}",
   "view.loadFailed": "Չհաջողվեց բեռնել այս ֆայլը։",

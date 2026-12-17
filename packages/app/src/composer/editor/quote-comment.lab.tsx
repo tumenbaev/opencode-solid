@@ -10,7 +10,7 @@ The comment editor of a quote attached to the composer, opened from the timeline
 - Mod+Enter sends the quote with its comment now, as a prompt of its own: **Send quote** while the session is idle, **Steer with quote** or **Queue quote** while it works. A new session's draft has no such action.
 - While the send is in flight the editor shows a loader; when it fails the draft stays with an alert.
 
-The browser pane, file viewer and review diff offer the same two actions on their own comment editors (see UI/LineComment).
+The file viewer and review diff offer the same two actions on their own comment editors (see UI/LineComment).
 `
 
 export default {

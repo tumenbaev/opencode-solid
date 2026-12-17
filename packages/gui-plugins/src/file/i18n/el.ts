@@ -36,7 +36,6 @@ export default {
   "view.actions": "Ενέργειες αρχείου",
   "view.download": "Λήψη",
   "view.reveal": "Εμφάνιση σε {{app}}",
-  "view.openInBrowser": "Άνοιγμα στο πρόγραμμα περιήγησης",
   "view.fullscreen": "Πλήρης οθόνη",
   "view.binary": "Δυαδικό αρχείο · {{size}}",
   "view.loadFailed": "Δεν ήταν δυνατή η φόρτωση αυτού του αρχείου.",

@@ -36,7 +36,6 @@ export default {
   "view.actions": "إجراءات الملف",
   "view.download": "تنزيل",
   "view.reveal": "إظهار في {{app}}",
-  "view.openInBrowser": "فتح في المتصفح",
   "view.fullscreen": "الدخول إلى ملء الشاشة",
   "view.binary": "ملف ثنائي · {{size}}",
   "view.loadFailed": "تعذر تحميل هذا الملف.",

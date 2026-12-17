@@ -36,7 +36,6 @@ export default {
   "view.actions": "Failitoimingud",
   "view.download": "Laadi alla",
   "view.reveal": "Näita rakenduses {{app}}",
-  "view.openInBrowser": "Ava brauseris",
   "view.fullscreen": "Täisekraan",
   "view.binary": "Binaarfail · {{size}}",
   "view.loadFailed": "Seda faili ei õnnestunud laadida.",

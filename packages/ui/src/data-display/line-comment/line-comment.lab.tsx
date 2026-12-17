@@ -16,7 +16,7 @@ Line comment **display** and **editor** cards aligned with OpenCode line-comment
 - Compact editors show a cancel action when empty, unless \`allowEmpty\` enables submitting an optional comment.
 
 ### Send with the comment
-- \`alternateSubmit\` adds a second action on Mod+Enter or a modified click, which the app uses to send the comment to the session now. The browser pane, file viewer and review diff label it by the session: **Send comment** while idle, and while it works **Steer comment** or **Queue comment** as the follow-up behavior setting says. (The composer's own quote editor says **Send quote**, **Steer with quote** or **Queue quote**; see App/Quotes/Quote comment.)
+- \`alternateSubmit\` adds a second action on Mod+Enter or a modified click, which the app uses to send the comment to the session now. The file viewer and review diff label it by the session: **Send comment** while idle, and while it works **Steer comment** or **Queue comment** as the follow-up behavior setting says. (The composer's own quote editor says **Send quote**, **Steer with quote** or **Queue quote**; see App/Quotes/Quote comment.)
 - The submit button's tooltip lists both actions, and holding the modifier switches the button to the second one. \`disabled\` keeps it listed while nothing can be sent.
 `
 
@@ -225,7 +225,7 @@ export const EditorInPopover = {
 
 const sendDraft = { ...editor, autofocus: false, value: "Tighten this sentence" }
 
-/** The browser pane's compact editor while the session is idle: Mod+Enter sends the comment as its own prompt. */
+/** Compact editor while the session is idle: Mod+Enter sends the comment as its own prompt. */
 export const EditorCompactSend = {
   args: { ...sendDraft, variant: "compact", delivery: "send", allowEmpty: true },
   render: Editor.render,
@@ -249,7 +249,7 @@ export const EditorCompactSendUnavailable = {
   render: Editor.render,
 }
 
-/** An empty compact draft that may still be attached ("Add to session" in the browser pane). */
+/** An empty compact draft that may still be attached. */
 export const EditorCompactEmptySteer = {
   args: { ...EditorCompactSteer.args, value: "", submitLabel: "Add to session" },
   render: Editor.render,

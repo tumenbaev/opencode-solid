@@ -36,7 +36,6 @@ export default {
   "view.actions": "Tiedoston toiminnot",
   "view.download": "Lataa",
   "view.reveal": "Näytä sovelluksessa {{app}}",
-  "view.openInBrowser": "Avaa selaimessa",
   "view.fullscreen": "Siirry koko näytön tilaan",
   "view.binary": "Binääritiedosto · {{size}}",
   "view.loadFailed": "Tätä tiedostoa ei voitu ladata.",

@@ -25,7 +25,7 @@ export const builtins = compose({
   file,
   review,
   details,
-  browser: { ...browser, mainEntry: () => import("./browser/main") },
+  browser,
   pairing: { ...pairing, mainEntry: () => import("./pairing/main") },
   updater,
   ssh: { ...ssh, mainEntry: () => import("./ssh/main") },
