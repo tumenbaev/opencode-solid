@@ -72,7 +72,7 @@ export function createSessionComposerController(input: {
     },
   })
 
-  const composer = createComposerModel(adapter, { queue, headerStop: input.immersive })
+  const composer = createComposerModel(adapter, { queue, immersive: input.immersive })
   const reading = createMemo(() => input.immersive() && region.showComposer() && !composer.composing())
   const editable = createMemo(() => region.showComposer() && !region.child() && !reading())
   // This controller is recreated when a session becomes active, which is when its composer takes focus

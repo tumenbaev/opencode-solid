@@ -168,6 +168,7 @@ export function Composer(props: {
             model={props.model.model.selection}
             label={modelLabel()}
             onClose={props.model.restoreFocus}
+            onPickerChange={props.model.onPickerChange}
             onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
           />
         }
@@ -187,6 +188,7 @@ function ComposerModelControl(props: {
   model: ComposerModel["model"]["selection"]
   label: ComposerModelLabel
   onClose: () => void
+  onPickerChange?: (open: boolean) => void
   onUnpaidClick: () => void
 }) {
   // A preview paints the chip in its resting state, and the loaded names replace it in place.
@@ -344,6 +346,7 @@ function ComposerModelControl(props: {
         >
           <ModelSelectorDrawer
             model={props.model}
+            onPickerChange={props.onPickerChange}
             trigger={(triggerProps) => (
               <Button
                 {...triggerProps}

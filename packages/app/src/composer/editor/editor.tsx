@@ -153,7 +153,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   const touch = platform.platform === "desktop" ? () => false : createTouchMobile()
   // The shell's slot at the bottom of the screen; without one (a page), the touch bar stays under the composer.
   const [dock, setDock] = createSignal<HTMLElement>()
-  const touchStop = () => touch() && view.submit.working?.() && !view.submit.headerStop?.()
+  const touchStop = () => touch() && view.submit.working?.() && !view.immersive?.()
 
   // Stop can land under a second click when it replaces Send or the touch bar closes.
   // Guard button clicks only, not the keyboard shortcut.
@@ -168,7 +168,10 @@ export function ComposerEditor(props: ComposerEditorProps) {
     if (event.timeStamp >= stopAfter) props.controller.stop()
   }
 
-  onMount(() => {
+  createEffect(() => {
+    // Immersive writing watches for keyboard dismissal, not focus moving to a control or drawer.
+    if (view.immersive?.()) return
+
     const leave = (event: FocusEvent) => {
       const target = event.relatedTarget
 
@@ -301,6 +304,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
         type="file"
         multiple
         class="hidden"
+        on:cancel={() => props.controller.onPickerChange?.(false)}
         onChange={(event) => {
           const list = event.currentTarget.files
 
@@ -360,6 +364,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
               <div class="px-2 pt-2">{props.secretEditor}</div>
             </Show>
             <ComposerAttachments
+              onRemoved={view.immersive?.() ? props.controller.resumeWriting : undefined}
               attachments={props.controller.attachments()}
               uploads={props.controller.uploads()}
               comments={props.controller.comments()}
@@ -609,6 +614,10 @@ export function ComposerEditor(props: ComposerEditorProps) {
             class="h-full min-w-0 flex-1 overflow-x-auto overscroll-x-contain no-scrollbar"
             classList={{ "ms-1 me-3": !touch() }}
             onScroll={updateOverflow}
+            // Blurring on press resizes the shell and moves the picker trigger before the tap's click.
+            onMouseDown={(event) => {
+              if (view.immersive?.() && document.activeElement === editor && event.button === 0) event.preventDefault()
+            }}
             // Chromium leaves a partly visible control where it is when it takes focus, cut off by the edge.
             onFocusIn={() => document.activeElement?.scrollIntoView({ block: "nearest", inline: "nearest" })}
             aria-hidden={mode() === "shell"}
@@ -619,6 +628,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
               <Show when={view.agent} keyed>
                 {(control) => (
                   <ComposerEditorConfiguredSelect
+                    mobileDrawer={view.immersive?.()}
+                    onPickerChange={props.controller.onPickerChange}
                     fitMenuToOptions
                     class={touch() ? "max-md:ps-2" : undefined}
                     title={i18n.t("ui.promptInput.chooseAgent")}
@@ -634,6 +645,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                     <Show when={control.options().length > 1}>
                       <ComposerEditorConfiguredSelect
                         mobileDrawer
+                        onPickerChange={props.controller.onPickerChange}
                         title={i18n.t("ui.promptInput.chooseVariant")}
                         keybind={["Shift", "Mod", "D"]}
                         control={control}
@@ -650,6 +662,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                     <Show when={control.options().length > 1 && control.current() !== "standard"}>
                       <ComposerEditorConfiguredSelect
                         mobileDrawer
+                        onPickerChange={props.controller.onPickerChange}
                         title={i18n.t("ui.promptInput.chooseSpeed")}
                         control={control}
                       />
@@ -915,6 +928,7 @@ function parseComposerEditor(editor: HTMLDivElement) {
 }
 
 function ComposerAttachments(props: {
+  onRemoved?: () => void
   attachments: ComposerAttachment[]
   uploads?: Upload[]
   comments?: ComposerComment[]
@@ -944,6 +958,24 @@ function ComposerAttachments(props: {
   const percent = (upload: Upload) => (upload.size === 0 ? 100 : Math.floor((upload.loaded / upload.size) * 100))
   // A quote added with its editor open renders its chip in the same update, so the anchors are reactive.
   const [anchors, setAnchors] = createStore<Record<string, HTMLElement | undefined>>({})
+
+  const RemoveButton = (button: { onClick: () => void; label?: string }) => (
+    <button
+      type="button"
+      onMouseDown={(event) => {
+        // Don't move focus from the editor to a button that's about to disappear.
+        if (props.onRemoved) event.preventDefault()
+      }}
+      onClick={() => {
+        button.onClick()
+        props.onRemoved?.()
+      }}
+      class="absolute -top-1 -end-1 size-4 rounded-full bg-v2-icon-icon-muted outline-solid outline-1 outline-v2-icon-icon-contrast flex items-center justify-center hover-reveal group-hover:opacity-100"
+      aria-label={button.label ?? props.removeLabel}
+    >
+      <Icon name="close" class="text-v2-icon-icon-contrast" />
+    </button>
+  )
 
   // Plain functions, not inline conditionals: the tooltip reads these from event handlers, outside any owner.
   const quoteTitle = (comment: ComposerComment) => (comment.type === "quote" ? quoteTooltip(comment) : undefined)
@@ -1002,14 +1034,7 @@ function ComposerAttachments(props: {
                     }}
                   />
                 </Tooltip>
-                <button
-                  type="button"
-                  onClick={() => props.onCommentRemove?.(comment)}
-                  class="absolute -top-1 -end-1 size-4 rounded-full bg-v2-icon-icon-muted outline-solid outline-1 outline-v2-icon-icon-contrast flex items-center justify-center hover-reveal group-hover:opacity-100"
-                  aria-label={props.removeLabel}
-                >
-                  <Icon name="close" class="text-v2-icon-icon-contrast" />
-                </button>
+                <RemoveButton onClick={() => props.onCommentRemove?.(comment)} />
               </div>
             )}
           </For>
@@ -1029,14 +1054,7 @@ function ComposerAttachments(props: {
                     </span>
                   </AttachmentCard>
                 </Tooltip>
-                <button
-                  type="button"
-                  onClick={() => props.onSecretRemove?.(secret.name)}
-                  class="absolute -top-1 -end-1 size-4 rounded-full bg-v2-icon-icon-muted outline-solid outline-1 outline-v2-icon-icon-contrast flex items-center justify-center hover-reveal group-hover:opacity-100"
-                  aria-label={props.removeLabel}
-                >
-                  <Icon name="close" class="text-v2-icon-icon-contrast" />
-                </button>
+                <RemoveButton onClick={() => props.onSecretRemove?.(secret.name)} />
               </div>
             )}
           </For>
@@ -1058,14 +1076,7 @@ function ComposerAttachments(props: {
                     </span>
                   </AttachmentCard>
                 </Tooltip>
-                <button
-                  type="button"
-                  onClick={() => props.onFileRemove?.(file)}
-                  class="absolute -top-1 -end-1 size-4 rounded-full bg-v2-icon-icon-muted outline-solid outline-1 outline-v2-icon-icon-contrast flex items-center justify-center hover-reveal group-hover:opacity-100"
-                  aria-label={props.removeLabel}
-                >
-                  <Icon name="close" class="text-v2-icon-icon-contrast" />
-                </button>
+                <RemoveButton onClick={() => props.onFileRemove?.(file)} />
               </div>
             )}
           </For>
@@ -1150,14 +1161,7 @@ function ComposerAttachments(props: {
                       />
                     </Show>
                   </Tooltip>
-                  <button
-                    type="button"
-                    onClick={() => props.onAttachmentRemove(attachment)}
-                    class="absolute -top-1 -end-1 size-4 rounded-full bg-v2-icon-icon-muted outline-solid outline-1 outline-v2-icon-icon-contrast flex items-center justify-center hover-reveal group-hover:opacity-100"
-                    aria-label={props.removeLabel}
-                  >
-                    <Icon name="close" class="text-v2-icon-icon-contrast" />
-                  </button>
+                  <RemoveButton onClick={() => props.onAttachmentRemove(attachment)} />
                 </div>
               )
             }}
@@ -1173,14 +1177,10 @@ function ComposerAttachments(props: {
                     </span>
                   </AttachmentCard>
                 </Tooltip>
-                <button
-                  type="button"
+                <RemoveButton
                   onClick={() => props.onUploadCancel?.(upload)}
-                  class="absolute -top-1 -end-1 size-4 rounded-full bg-v2-icon-icon-muted outline-solid outline-1 outline-v2-icon-icon-contrast flex items-center justify-center hover-reveal group-hover:opacity-100"
-                  aria-label={i18n.t("ui.promptInput.cancelUpload")}
-                >
-                  <Icon name="close" class="text-v2-icon-icon-contrast" />
-                </button>
+                  label={i18n.t("ui.promptInput.cancelUpload")}
+                />
               </div>
             )}
           </For>
@@ -1333,6 +1333,7 @@ function pointerFocusReturn() {
 
 function ComposerEditorConfiguredSelect(props: {
   mobileDrawer?: boolean
+  onPickerChange?: (open: boolean) => void
   fitMenuToOptions?: boolean
   title: string
   keybind?: string[]
@@ -1346,6 +1347,7 @@ function ComposerEditorConfiguredSelect(props: {
   return (
     <ComposerEditorSelect
       mobileDrawer={props.mobileDrawer}
+      onOpenChange={props.onPickerChange}
       fitMenuToOptions={props.fitMenuToOptions}
       title={props.title}
       class={props.class}
@@ -1381,6 +1383,7 @@ function ComposerEditorSelect(props: {
   let trigger: HTMLButtonElement | undefined
 
   const setOpen = (open: boolean) => {
+    if (open === store.open) return
     setStore("open", open)
 
     if (open) setStore("loaded", true)
@@ -1473,6 +1476,9 @@ function ComposerEditorSelect(props: {
               open={store.open}
               onOpenChange={setOpen}
               returnFocus={() => trigger}
+              onFinalFocus={(event) => {
+                if (props.onOpenChange) event.preventDefault()
+              }}
             >
               <div class="flex flex-col overflow-hidden rounded-lg border border-v2-border-border-base bg-v2-background-bg-layer-02 divide-y divide-v2-border-border-base">
                 <For each={props.options}>

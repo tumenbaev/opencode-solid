@@ -84,7 +84,7 @@ const sendFailedTitle = {
 
 export function createComposerModel(
   adapter: ComposerAdapter,
-  options?: { queue?: ComposerQueue; headerStop?: () => boolean },
+  options?: { queue?: ComposerQueue; immersive?: () => boolean },
 ): ComposerModel {
   const sdk = useWorkspaceLocation()
   const data = useData()
@@ -93,7 +93,7 @@ export function createComposerModel(
   const available = () =>
     server.conn.type !== "plugin" || !server.conn.managed || server.ctx.sdk.connection.status() === "connected"
   const stopScope = createMemo(() => {
-    if (adapter.kind !== "active-session" || !options?.headerStop?.() || !adapter.working() || !available()) return
+    if (adapter.kind !== "active-session" || !options?.immersive?.() || !adapter.working() || !available()) return
     return tabKey({ type: "session", server: server.key, sessionId: adapter.session().id })
   })
 
@@ -621,6 +621,7 @@ export function createComposerModel(
       store: platform.draftStore?.putBlob,
     },
     view: {
+      immersive: options?.immersive,
       placeholder,
       get agent() {
         const agents = adapter.controls().agents
@@ -671,7 +672,6 @@ export function createComposerModel(
         busy: () => submitView().busy,
         canSubmit: () => submitView().canSubmit,
         working: adapter.working,
-        headerStop: options?.headerStop,
         queue: options?.queue,
         quote:
           adapter.kind === "active-session"

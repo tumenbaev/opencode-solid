@@ -308,6 +308,7 @@ export function ModelSelectorDrawer(props: {
   model?: ModelState
   trigger: ModelSelectorTrigger
   onClose?: () => void
+  onPickerChange?: (open: boolean) => void
 }) {
   const dialog = useDialog()
   const location = useWorkspaceLocation()
@@ -339,6 +340,7 @@ export function ModelSelectorDrawer(props: {
       onConnect={connect}
       chatgptPlan={chatgptPlan()}
       onClose={() => props.onClose?.()}
+      onPickerChange={props.onPickerChange}
     />
   )
 }
@@ -349,6 +351,7 @@ function ModelDrawer(props: {
   provider?: string
   chatgptPlan?: boolean
   onClose: () => void
+  onPickerChange?: (open: boolean) => void
   onManage: () => void
   onConnect?: () => void
 }) {
@@ -357,8 +360,15 @@ function ModelDrawer(props: {
   let closeTimer: ReturnType<typeof setTimeout> | undefined
 
   const dispatch = (event: ModelDrawerEvent) => {
-    const next = transitionModelDrawer(untrack(drawer), event)
+    const previous = untrack(drawer)
+    const next = transitionModelDrawer(previous, event)
     setDrawer(next.state)
+    // Hand the keyboard back within the gesture, unless focus is going to another dialog.
+    if (next.state !== previous && props.onPickerChange) {
+      if (event.type === "opened") props.onPickerChange(true)
+      if (event.type === "dismissed" || (event.type === "action.selected" && event.action === "select"))
+        props.onPickerChange(false)
+    }
     next.effects.forEach((effect) => {
       if (effect.type === "schedule-close-timeout") {
         clearTimeout(closeTimer)
@@ -372,7 +382,7 @@ function ModelDrawer(props: {
       if (effect.action === "manage") return props.onManage()
 
       if (effect.action === "connect") return props.onConnect?.()
-      queueMicrotask(props.onClose)
+      if (!props.onPickerChange) queueMicrotask(props.onClose)
     })
   }
 
@@ -405,7 +415,7 @@ function ModelDrawer(props: {
             initialFocus={() => content}
             returnFocus={() => trigger?.querySelector("button") ?? undefined}
             onFinalFocus={(event) => {
-              if (!selectDrawerRestoreTrigger(drawer())) event.preventDefault()
+              if (props.onPickerChange || !selectDrawerRestoreTrigger(drawer())) event.preventDefault()
             }}
             onContentPresentChange={(present) => {
               if (!present) dispatch({ type: "hidden" })

@@ -1,4 +1,5 @@
 import { Predicate } from "effect"
+import { makeEventListener } from "@solid-primitives/event-listener"
 import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js"
 import { unwrap } from "solid-js/store"
 import { useFilteredList } from "@opencode/ui/hooks"
@@ -6,6 +7,8 @@ import { abort } from "@opencode/util/abort"
 import { createComposerAttachments, type ComposerAttachmentConfig } from "../attachments/attachments"
 import type { Upload } from "../attachments/uploads"
 import { resolveBlobUrl } from "@/runtime/persistence/drafts"
+import { keyboardInset } from "@/runtime/platform/keyboard"
+import { IDLE_WRITING, isWriting, transitionWriting, type WritingEvent } from "./writing-machine"
 import { createComposerEditorActions, type ComposerStateStoreInput } from "./actions"
 import type {
   ComposerAttachment,
@@ -54,6 +57,7 @@ export type ComposerSelectControl = {
 
 export type ComposerEditorView = {
   draftOnly?: boolean
+  immersive?: Accessor<boolean>
   placeholder?: Accessor<string>
   add?: {
     onAttach: () => void
@@ -71,7 +75,6 @@ export type ComposerEditorView = {
     /** False while a send, client command or quote is underway, so the composer cannot submit it twice. */
     canSubmit?: Accessor<boolean>
     working?: Accessor<boolean>
-    headerStop?: Accessor<boolean>
     queue?: ComposerQueue
     /** The quote comment editor's Mod+Enter send, which takes the composer's Mod+Enter delivery. */
     quote?: ComposerCommentSend
@@ -128,7 +131,9 @@ export function createComposerEditor(input: {
   // The user is writing: they tapped into the editor, pressed a key in the composer, or an action of theirs returned
   // focus to it (editing a queued prompt, closing the model picker). A session or draft opening focuses the editor
   // without a keyboard and does not count.
-  const [composing, setComposing] = createSignal(false)
+  const [writing, setWriting] = createSignal(IDLE_WRITING)
+  const composing = createMemo(() => isWriting(writing()))
+  const write = (event: WritingEvent) => setWriting((state) => transitionWriting(state, event))
 
   const cancelFocus = () => {
     if (focusFrame === undefined) return
@@ -136,6 +141,36 @@ export function createComposerEditor(input: {
     focusFrame = undefined
     focusRequest = undefined
   }
+
+  const setComposing = (value: boolean) => {
+    if (!value && input.view.immersive?.()) cancelFocus()
+    write(value ? "start" : "end")
+  }
+
+  createEffect(() => {
+    if (!input.view.immersive?.() || !composing()) return
+    const viewport = window.visualViewport
+    if (!viewport) return
+
+    makeEventListener(document, "focusin", (event) => {
+      if (event.target !== editor && event.target !== document.body) write("interrupt")
+    })
+    makeEventListener(viewport, "resize", () => {
+      if (!editor?.isConnected) return
+      const active = document.activeElement
+      if (keyboardInset(viewport)) {
+        if (active === editor) write("keyboard.shown")
+        return
+      }
+      // iOS can blur the editor before the viewport expands; other browsers leave it focused.
+      if (active !== editor && active !== document.body) return
+      if (!isWriting(write("keyboard.hidden"))) {
+        cancelFocus()
+        editor.blur()
+      }
+    })
+    onCleanup(() => write("interrupt"))
+  })
 
   const flushFocus = () => {
     const request = focusRequest
@@ -159,6 +194,25 @@ export function createComposerEditor(input: {
 
   onCleanup(cancelFocus)
   const draft = createComposerEditorActions(input.store)
+  const resumeWriting = () => {
+    if (!composing() || !editor?.isConnected) return
+    cancelFocus()
+    if (document.activeElement === editor) return
+    // WebKit only opens the keyboard during the gesture, not after a frame or closing animation.
+    editor.focus({ preventScroll: true })
+    setCursorPosition(editor, draft.state.cursor ?? promptLength(draft.state.prompt))
+  }
+
+  const pickerChanged = (open: boolean) => {
+    if (!open) return resumeWriting()
+    cancelFocus()
+    write("interrupt")
+    if (!editor || document.activeElement !== editor) return
+    const cursor = getCursorPosition(editor)
+    if (cursor !== undefined) draft.setCursor(cursor)
+    editor.blur()
+  }
+
   const quoteComment = input.quoteComment ?? createQuoteCommentController()
   // A signal, not a store: the machine shares frozen states, which a store write would merge into and mutate. Memos
   // keep readers of one field from rerunning when another changes.
@@ -244,7 +298,11 @@ export function createComposerEditor(input: {
 
     // The add menu leaves focus on its trigger, so return it to the editor once files are picked.
     attachments.pick(
-      () => fileInput?.click(),
+      () => {
+        if (!fileInput) return
+        if (input.view.immersive?.()) pickerChanged(true)
+        fileInput.click()
+      },
       () => restoreFocus(),
     )
   }
@@ -668,6 +726,10 @@ export function createComposerEditor(input: {
     view: input.view,
     composing,
     setComposing,
+    get onPickerChange() {
+      return input.view.immersive?.() ? pickerChanged : undefined
+    },
+    resumeWriting,
     suggestions,
     dispatch,
     onKeyDown,
@@ -900,6 +962,7 @@ export function createComposerEditor(input: {
     addAttachments(files: File[]) {
       if (!attachments) return
       void attachments.addAttachments(files)
+      if (input.view.immersive?.()) return resumeWriting()
       restoreFocus()
     },
     setQuery(value: string) {

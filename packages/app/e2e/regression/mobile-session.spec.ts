@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
-import { pageMessagesFrom, seed, sessionHref, type SeedInput } from "../utils/app"
+import { pageMessagesFrom, provider, seed, sessionHref, type SeedInput } from "../utils/app"
 import { browseFiles, openFileLauncher } from "../utils/side-panel"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { userMessage, userText } from "../utils/timeline"
@@ -516,9 +516,24 @@ test.describe("immersive reading", () => {
 
   const id = "ses_immersive_reading"
 
+  // Chromium touch emulation has no software keyboard. Reproduce the visual viewport change it causes.
+  async function keyboard(page: Page, visible: boolean) {
+    await page.evaluate((visible) => {
+      const viewport = window.visualViewport!
+      Object.defineProperty(viewport, "height", {
+        configurable: true,
+        value: document.documentElement.clientHeight - (visible ? 310 : 0),
+      })
+      viewport.dispatchEvent(new Event("resize"))
+    }, visible)
+  }
+
   async function openReader(
     page: Page,
-    options: Pick<WorkspaceInput, "onPermissionReply" | "onPrompt" | "sessionStatus" | "seed"> = {},
+    options: Pick<
+      WorkspaceInput,
+      "onPermissionReply" | "onPrompt" | "onFileWrite" | "provider" | "sessionStatus" | "seed"
+    > = {},
   ) {
     const text = "A transcript to read"
     const { push, directory } = await mockWorkspace(page, {
@@ -572,6 +587,105 @@ test.describe("immersive reading", () => {
     await expect(editor).toHaveText("Keep this drat")
     await page.keyboard.insertText("f")
     await expect(editor).toHaveText("Keep this draft")
+  })
+
+  test("closing the keyboard after typing returns to reading without losing the draft", async ({ page }) => {
+    const { editor } = await openReader(page)
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    await editor.fill("Keep writing")
+    await keyboard(page, true)
+    await editor.blur()
+    await keyboard(page, false)
+    await expect(editor).toBeHidden()
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText("Keep writing")
+    await keyboard(page, true)
+    // Some browsers leave the editor focused when the software keyboard is dismissed.
+    await keyboard(page, false)
+    await expect(editor).toBeHidden()
+  })
+
+  test("selecting and dismissing pickers resume writing at the caret", async ({ page }) => {
+    const { editor, message } = await openReader(page, {
+      provider: provider({ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta", variants: { high: {} } }),
+    })
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    await editor.fill("Keep writin!")
+    await editor.press("ArrowLeft")
+    await keyboard(page, true)
+    const model = page.locator('[data-action="composer-model"]')
+    await expect(model).toContainText("Alpha")
+    await model.tap()
+    const picker = page.getByRole("dialog", { name: "Select model", exact: true })
+    await expect(picker.locator('[data-slot="model-selector-drawer"]')).toBeFocused()
+    await keyboard(page, false)
+    await expect(editor).toBeVisible()
+    const search = picker.getByRole("searchbox", { name: "Search models", exact: true })
+    await search.tap()
+    await expect(search).toBeFocused()
+    await keyboard(page, true)
+    await search.fill("Beta")
+    await keyboard(page, false)
+    await expect(editor).toBeVisible()
+    await picker.getByRole("button", { name: /Beta/ }).tap()
+    await expect(picker).toBeHidden()
+    await expect(model).toContainText("Beta")
+    await expect(editor).toBeFocused()
+    await keyboard(page, true)
+    await model.tap()
+    await expect(picker).toBeInViewport({ ratio: 1 })
+    await expect(picker).not.toHaveAttribute("data-transitioning")
+    await keyboard(page, false)
+    await page.locator('[data-slot="mobile-drawer-overlay"]').tap({ position: { x: 10, y: 10 } })
+    await expect(picker).toBeHidden()
+    await expect(editor).toBeFocused()
+    await keyboard(page, true)
+    const variant = page.getByRole("button", { name: "Choose model variant", exact: true })
+    await variant.tap()
+    const variants = page.getByRole("dialog", { name: "Choose model variant", exact: true })
+    await expect(variants).toBeVisible()
+    await keyboard(page, false)
+    await variants.getByRole("button", { name: "high", exact: true }).tap()
+    await expect(variants).toBeHidden()
+    await expect(variant).toHaveText("high")
+    await expect(editor).toBeFocused()
+    await page.keyboard.insertText("g")
+    await expect(editor).toHaveText("Keep writing!")
+    await expect(page.locator('[data-slot="composer-touch-bar"]')).toBeVisible()
+    await message.tap()
+    await expect(editor).toBeHidden()
+  })
+
+  test("removing the last attachment restores the editor and caret even if focus was lost", async ({ page }) => {
+    const { editor } = await openReader(page, { onFileWrite: () => {} })
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    await editor.fill("Check thi!")
+    await editor.press("ArrowLeft")
+    await keyboard(page, true)
+    const chooser = page.waitForEvent("filechooser")
+    await page.getByRole("button", { name: "Add images and files", exact: true }).tap()
+    const files = await chooser
+    await keyboard(page, false)
+    await expect(editor).toBeVisible()
+    await files.setFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Notes"),
+    })
+    const attachments = page.locator('[data-component="composer-attachments"]')
+    const remove = attachments.getByRole("button", { name: "Remove attachment", exact: true })
+    await expect(remove).toBeVisible()
+    await expect(editor).toBeFocused()
+    await editor.blur()
+    await remove.tap()
+    await expect(attachments).toHaveCount(0)
+    await expect(editor).toBeFocused()
+    await page.keyboard.insertText("s")
+    await expect(editor).toHaveText("Check this!")
   })
 
   test("sending while running hides the composer and header Stop interrupts the session", async ({ page }) => {
