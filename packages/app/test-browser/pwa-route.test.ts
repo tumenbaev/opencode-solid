@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { MemoryRouter, createMemoryHistory } from "@solidjs/router"
+import { MemoryRouter, Router, createMemoryHistory } from "@solidjs/router"
 import { createComponent, render } from "solid-js/web"
-import { isStandalone, PwaRoutePersistence, restorePwaRoute } from "../src/runtime/platform/pwa"
+import { isStandalone, prepareBrowserHistory, PwaRoutePersistence } from "../src/runtime/platform/pwa"
 
 const key = "opencode.pwa.last-route"
 
@@ -34,17 +34,22 @@ test("detects iOS home-screen apps when the standalone media query does not matc
   }
 })
 
-test("restores the last PWA route including query and hash without adding history", () => {
+test("restores the last PWA session above Home exactly once, including query and hash", async () => {
   window.history.replaceState({ retained: true }, "", "http://localhost/")
   const length = window.history.length
   localStorage.setItem(key, "/server/local/session/session-1?view=files#file")
 
-  restorePwaRoute()
+  prepareBrowserHistory(true)
+  prepareBrowserHistory(true)
 
   expect(window.location.pathname + window.location.search + window.location.hash).toBe(
     "/server/local/session/session-1?view=files#file",
   )
-  expect(window.history.length).toBe(length)
+  expect(window.history.length).toBe(length + 1)
+  const back = new Promise<void>((resolve) => window.addEventListener("popstate", () => resolve(), { once: true }))
+  window.history.back()
+  await back
+  expect(window.location.href).toBe("http://localhost/")
   expect(window.history.state).toEqual({ retained: true })
 })
 
@@ -53,14 +58,30 @@ test("preserves explicit launch routes, queries, and hashes", () => {
 
   for (const route of ["/server/local/session/linked", "/new-session?draftId=123", "/?launch=1", "/#launch"]) {
     window.history.replaceState(null, "", `http://localhost${route}`)
-    restorePwaRoute()
+    prepareBrowserHistory(true)
     expect(window.location.pathname + window.location.search + window.location.hash).toBe(route)
+  }
+})
+
+test("a PWA closed on a nested subagent remembers the root session", () => {
+  const root = "/server/local/session/root"
+  history.replaceState(
+    { opencodeParents: ["/", root, "/server/local/session/child"] },
+    "",
+    "/server/local/session/nested",
+  )
+  const host = document.createElement("div")
+  const dispose = render(() => createComponent(Router, { root: PwaRoutePersistence }), host)
+  try {
+    expect(localStorage.getItem(key)).toBe(root)
+  } finally {
+    dispose()
   }
 })
 
 test("ignores missing, invalid, external, and auth-bearing saved routes", () => {
   window.history.replaceState(null, "", "http://localhost/")
-  restorePwaRoute()
+  prepareBrowserHistory(true)
   expect(window.location.pathname).toBe("/")
 
   for (const value of [
@@ -72,7 +93,7 @@ test("ignores missing, invalid, external, and auth-bearing saved routes", () => 
     "/#pair=one-time-code",
   ]) {
     localStorage.setItem(key, value)
-    restorePwaRoute()
+    prepareBrowserHistory(true)
     expect(window.location.href).toBe("http://localhost/")
   }
 })

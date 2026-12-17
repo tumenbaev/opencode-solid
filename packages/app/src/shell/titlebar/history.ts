@@ -1,5 +1,6 @@
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js"
 import { useLocation, useNavigate } from "@solidjs/router"
+import { usePlatform } from "@/runtime/platform/platform"
 import { useSettingsSurface } from "@/settings/surface"
 import { useProjectNavigation } from "@/shell/project-navigation"
 import { tabHref, useTabs } from "@/shell/tabs/tabs"
@@ -10,10 +11,20 @@ import {
   type TitlebarHistoryEvent,
 } from "./history-machine"
 
-/** The titlebar's own Back and Forward history, across tab switches and in-app navigation. */
+/** On web, commands and native gestures traverse the very same entries. */
 export function createTitlebarHistory() {
   const navigate = useNavigate()
   const location = useLocation()
+  if (usePlatform().platform === "web") {
+    return {
+      back: () => {
+        if (location.pathname !== "/") navigate(-1)
+      },
+      forward: () => navigate(1),
+    }
+  }
+
+  // The desktop memory router does not retain location state on traversal.
   const projectNavigation = useProjectNavigation()
 
   const settings = useSettingsSurface()
@@ -40,7 +51,7 @@ export function createTitlebarHistory() {
       () => dispatch({ type: "traverse.timed-out", attempt: effect.attempt, currentUrl: untrack(path) }),
       effect.timeoutMs,
     )
-    navigate(effect.to.url, { state: effect.to.state })
+    navigate(effect.to.url, { replace: true, state: effect.to.state })
   }
 
   createEffect(() => {

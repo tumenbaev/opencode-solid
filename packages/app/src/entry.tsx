@@ -8,7 +8,7 @@ import { AppBaseProviders, AppInterface } from "@/app"
 import { loadInitialLocale, useLanguage } from "@/runtime/i18n/language"
 import { PlatformProvider } from "@/runtime/platform/platform"
 import { createWebPlatform } from "@/runtime/platform/web"
-import { isStandalone, PwaRoutePersistence, restorePwaRoute } from "@/runtime/platform/pwa"
+import { isStandalone, prepareBrowserHistory, PwaRoutePersistence } from "@/runtime/platform/pwa"
 import { KeyboardInsets } from "@/runtime/platform/keyboard"
 import en from "@/runtime/i18n/en"
 import zh from "@/runtime/i18n/zh"
@@ -85,7 +85,7 @@ if (root instanceof HTMLElement && root.dataset.opencodeMounted === undefined) {
     const standalone = isStandalone()
     root.dataset.standalone = String(standalone)
 
-    if (standalone) restorePwaRoute()
+    prepareBrowserHistory(standalone && !result && !queryAuth)
 
     const server: ServerConnection.Http | undefined = web.currentServerUrl
       ? {

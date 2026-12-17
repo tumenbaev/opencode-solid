@@ -385,8 +385,20 @@ test("Sessions search lives on All sessions, which opens Home with its search fi
   await expect(list.locator('[data-action="navigation-search"]')).toHaveCount(0)
 
   await page.locator('[data-action="vertical-tabs-home"]').filter({ hasText: "All sessions" }).click()
-  await expect(page.locator('[data-slot="home-session-search-field"] input')).toBeFocused()
+  const search = page.locator('[data-slot="home-session-search-field"] input')
+  await expect(search).toBeFocused()
   // Home picks the project from the search field instead of its project column.
   await expect(page.getByRole("button", { name: "Projects", exact: true })).toBeVisible()
   await expect(page.locator('[data-component="home-project-row"]')).toHaveCount(0)
+
+  await search.fill(b.title)
+  const rows = page.locator('[data-component="home-session-row"]')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText(b.title)
+  await search.press("Enter")
+  await expectSessionTitle(page, b.title)
+  await page.goBack()
+  await expect(search).toHaveValue(b.title)
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText(b.title)
 })

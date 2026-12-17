@@ -49,6 +49,22 @@ test("navigates to a subagent child session missing from the session list", asyn
   // Escape returns to the parent session.
   await page.keyboard.press("Escape")
   await Promise.all([expect(page).toHaveURL(sessionHref(parentID)), expectSessionTitle(page, parentTitle)])
+  await page.goBack()
+  await expectPath(page, "/")
+  await expect(page.locator('[data-slot="home-panel"]')).toContainText(parentTitle)
+})
+
+test("starting a draft from a subagent leaves only Home under the draft", async ({ page }) => {
+  await setup(page)
+  await openChildFromParent(page)
+  await expectSessionTitle(page, taskDescription)
+  await page.getByRole("button", { name: "New session", exact: true }).click()
+  await expect(page).toHaveURL(/\/new-session\?draftId=.+$/)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
+
+  await page.goBack()
+  await expectPath(page, "/")
+  await expect(page.locator('[data-slot="home-panel"]')).toContainText(parentTitle)
 })
 
 test("keeps the parent title anchored when opening a subagent", async ({ page }) => {

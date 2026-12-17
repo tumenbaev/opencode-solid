@@ -178,12 +178,12 @@ export function createHomeSessionSearchController(
       title: language.t("session.search.placeholder"),
       keybind: "mod+f",
       hidden: true,
-      onSelect: focus,
+      onSelect: () => focus(),
     },
   ])
 
-  function focus() {
-    input?.focus()
+  function focus(options?: FocusOptions) {
+    input?.focus(options)
     dispatch({ type: "focused" })
   }
 
@@ -200,7 +200,7 @@ export function createHomeSessionSearchController(
   function select(record: HomeSessionRecord, options?: { background?: boolean }) {
     sessions.session.open(record.session, options)
 
-    if (!options?.background) close()
+    if (!options?.background && !inline()) close()
   }
 
   return {

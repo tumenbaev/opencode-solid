@@ -1217,7 +1217,7 @@ test("restores the draft after closing and revisiting a pending session that fai
   await expect(tab).toHaveCount(0)
   await expect(pending.shimmer).toHaveCount(0)
 
-  await page.goBack()
+  await page.keyboard.press("ControlOrMeta+Shift+t")
 
   await expect(page).toHaveURL(pending.url)
   await expect(tab).toBeVisible()

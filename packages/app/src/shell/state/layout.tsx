@@ -280,6 +280,7 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
     }>({
       sessionTabPreview: {},
     })
+    let homeOverview: (HomeProjectSelection & { search: string; scroll: number }) | undefined
 
     const route = useCurrentRoute()
 
@@ -533,6 +534,10 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
       ready,
       home: {
         selection: createMemo(() => store.home.selection),
+        overview: {
+          get: () => homeOverview,
+          set: (value: typeof homeOverview) => (homeOverview = value),
+        },
         setSelection(selection: HomeProjectSelection) {
           setStore("home", "selection", reconcile(selection))
         },

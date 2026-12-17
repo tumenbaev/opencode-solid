@@ -1,3 +1,5 @@
+import { parentsOf, screenKey } from "@/shell/routes/history-machine"
+
 export const MAX_TITLEBAR_HISTORY = 100
 
 /** How long a Back or Forward waits for the router to arrive before it counts as done where the router is. */
@@ -129,7 +131,12 @@ function idle(state: Live, stack: readonly HistoryLocation[], index: number): Ti
 }
 
 function push(state: Live, current: HistoryLocation, max: number) {
-  const stack = [...state.stack.slice(0, state.index + 1), current]
+  const parents = parentsOf(current.state)
+  const end = parents?.length ?? state.index + 1
+  if (end <= state.index && screenKey(state.stack[end]!.url) === screenKey(current.url))
+    return idle(state, replace(state.stack, end, current), end)
+
+  const stack = [...state.stack.slice(0, end), current]
   const cut = Math.max(0, stack.length - max)
 
   return idle(state, stack.slice(cut), stack.length - 1 - cut)

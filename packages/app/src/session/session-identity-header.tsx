@@ -585,8 +585,9 @@ export function useOpenSessionRoute() {
         (item.sessionId === from || item.routeSessionId === from),
     )
 
-    if (tab?.type === "session") tabs.rememberSessionRoute(tab, id, server.ctx.data.session.get(id)?.parentID)
-    navigate(sessionHref(server.key, id), reveal ? { state: { reveal } } : undefined)
+    const parent = server.ctx.data.session.get(id)?.parentID
+    if (tab?.type === "session") tabs.rememberSessionRoute(tab, id, parent)
+    navigate(sessionHref(server.key, id), { state: { reveal, subagent: parent === from } })
   }
 }
 

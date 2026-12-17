@@ -38,6 +38,21 @@ const step = (state: TitlebarHistoryState, type: "back" | "forward") => {
 }
 
 describe("titlebar history", () => {
+  test("desktop Back follows screen ancestry instead of previous tab selections", () => {
+    const first = "/server/local/session/a"
+    const second = "/server/local/session/b"
+    const child = "/server/local/session/c"
+    const screen = (url: string, ...opencodeParents: string[]) => arrive({ url, state: { opencodeParents } })
+    const state = replay([visit(first), screen(second, "/"), screen(child, "/", second)]).state
+    expect(step(state, "back").to?.url).toBe(second)
+
+    const switched = transitionTitlebarHistory(state, screen(first, "/")).state
+    expect(step(switched, "back").to?.url).toBe("/")
+    const home = transitionTitlebarHistory(switched, screen("/")).state
+    expect(step(home, "back").to).toBeUndefined()
+    expect(step(home, "forward").to?.url).toBe(first)
+  })
+
   test("a redirect during Back is a new visit, not swallowed", () => {
     const start = replay([visit("/"), visit("/a"), visit("/b")]).state
     const back = step(start, "back")

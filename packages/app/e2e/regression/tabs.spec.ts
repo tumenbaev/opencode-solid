@@ -279,6 +279,33 @@ test("the browser title names the open session and resets after leaving it", asy
   await expect(page).toHaveTitle("OpenCode")
 })
 
+test("browser and in-app back skip tab switches and forward restores the latest session", async ({ page }) => {
+  await mockWorkspace(page, { name: "HistoryTabs", sessions: [a, b] })
+  await page.goto("/")
+
+  const homeA = page.locator(`[data-component="home-session-row-container"][data-session-id="${a.id}"]`)
+  await expect(homeA).toContainText(a.title)
+  await homeA.locator('[data-component="home-session-row"]').click()
+  await expectPath(page, sessionHref(a.id))
+  await expectSessionTitle(page, a.title)
+
+  await page.locator(`a[data-titlebar-tab-link][href="${sessionHref(b.id)}"]`).click()
+  await expectPath(page, sessionHref(b.id))
+  await expectSessionTitle(page, b.title)
+
+  await page.goBack()
+  await expectPath(page, "/")
+  await expect(homeA).toContainText(a.title)
+
+  await page.goForward()
+  await expectPath(page, sessionHref(b.id))
+  await expectSessionTitle(page, b.title)
+
+  await page.keyboard.press("ControlOrMeta+[")
+  await expectPath(page, "/")
+  await expect(homeA).toContainText(a.title)
+})
+
 for (const [tabLayout, direction, label] of [
   ["horizontal", "ltr", "Close tabs to the right"],
   ["horizontal", "rtl", "Close tabs to the left"],
