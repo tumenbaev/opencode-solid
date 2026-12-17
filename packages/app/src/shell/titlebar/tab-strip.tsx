@@ -31,9 +31,8 @@ import { createTabComposerState } from "@/composer/persistence"
 import { base64Encode } from "@opencode/util/encode"
 import { showToast } from "@/shell/notifications/toast"
 import { adjacentTabKey, mergeVisibleTabOrder } from "./tab-order"
-import { Button } from "@opencode/ui/button"
 import { useDialog } from "@opencode/ui/context/dialog"
-import { Dialog, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
+import { DeleteSessionDialog } from "@/shell/navigation/delete-session-dialog"
 import { sessionMayHoldRequests, sessionTreeIDs } from "@/session/requests/session-request-tree"
 import { sessionTitle } from "@/session/title"
 import { errorMessage } from "@/shell/layout/helpers"
@@ -64,8 +63,6 @@ function SessionTabSlot(
     id: string
     index: number
     group?: string
-    footer?: JSX.Element
-    label?: string
     hideAvatar?: boolean
     active: boolean
     orientation: "horizontal" | "vertical"
@@ -77,14 +74,6 @@ function SessionTabSlot(
     shortcut?: number
     fallbackTitle?: string
     fallbackDirectory?: string
-    muted?: boolean
-    menuItems?: () => JSX.Element
-    customDrag?: boolean
-    dragSource?: boolean
-    offsetY?: number
-    laneShift?: "in" | "out"
-    combineColor?: string
-    combineOrder?: "before" | "after"
     contextMenuExtra?: () => JSX.Element
     selection?: SidebarSelectableHandlers
     onDelete: () => void
@@ -106,33 +95,21 @@ function SessionTabSlot(
     get accept() {
       return props.group
     },
-    get disabled() {
-      return !!props.customDrag
-    },
   })
 
   let ref!: HTMLDivElement
 
   return (
     <div
-      ref={(el) => {
-        if (!props.customDrag) sortable.ref(el)
-      }}
+      ref={sortable.ref}
       data-titlebar-tab-slot
       data-tab-key={props.id}
       data-active={props.active}
-      data-drag-source={props.dragSource ? "true" : undefined}
-      data-lane-shift={props.laneShift}
-      data-combine-target={props.combineColor ? "true" : undefined}
-      data-combine-order={props.combineOrder}
-      data-group-color={props.combineColor}
       data-orientation={props.orientation}
-      style={props.offsetY ? { transform: `translate3d(0, ${props.offsetY}px, 0)` } : undefined}
       class="relative flex"
       classList={{
         "w-56 min-w-7 max-w-56 flex-shrink": props.orientation === "horizontal",
         "w-full shrink-0": props.orientation === "vertical",
-        "flex-col": !!props.footer,
       }}
     >
       <TabNavItem
@@ -147,24 +124,20 @@ function SessionTabSlot(
         attention={props.attention}
         loading={props.loading}
         shortcut={props.shortcut}
-        label={props.label}
         hideAvatar={props.hideAvatar}
         fallbackTitle={props.fallbackTitle}
         fallbackDirectory={props.fallbackDirectory}
-        muted={props.muted}
-        menuItems={props.menuItems}
         onDelete={props.onDelete}
         onNavigate={() => props.onNavigate(ref)}
         onClose={props.onClose}
         onCloseOthers={props.onCloseOthers}
         onCloseAfter={props.onCloseAfter}
         active={props.active}
-        dragging={props.customDrag ? !!props.dragSource : sortable.isDragSource()}
+        dragging={sortable.isDragSource()}
         orientation={props.orientation}
         contextMenuExtra={props.contextMenuExtra}
         selection={props.selection}
       />
-      {props.footer}
     </div>
   )
 }
@@ -175,8 +148,6 @@ function SessionTabEntry(
     id: string
     index: number
     group?: string
-    footer?: JSX.Element
-    label?: string
     hideAvatar?: boolean
     active: boolean
     highlightActive?: boolean
@@ -185,14 +156,6 @@ function SessionTabEntry(
     view: SessionTabView
     status: SessionTabStatus | undefined
     shortcut?: number
-    muted?: boolean
-    menuItems?: () => JSX.Element
-    customDrag?: boolean
-    dragSource?: boolean
-    offsetY?: number
-    laneShift?: "in" | "out"
-    combineColor?: string
-    combineOrder?: "before" | "after"
     contextMenuExtra?: () => JSX.Element
     onNavigate: (element: HTMLDivElement) => void
   },
@@ -207,8 +170,6 @@ function SessionTabEntry(
     const confirm = async () => {
       const value = session()
       const ctx = props.serverCtx
-
-      dialog.close()
 
       if (!value || !ctx) return
       const ids = sessionTreeIDs(ctx.data.session.list(), value.id)
@@ -225,24 +186,10 @@ function SessionTabEntry(
     }
 
     return (
-      <Dialog fit>
-        <DialogHeader hideClose>
-          <DialogTitleGroup
-            title={language.t("session.delete.title")}
-            description={language.t("session.delete.confirm", {
-              name: sessionTitle(session()?.title) ?? language.t("session.tab.session"),
-            })}
-          />
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="ghost" autofocus onClick={() => dialog.close()}>
-            {language.t("common.cancel")}
-          </Button>
-          <Button variant="danger" onClick={confirm}>
-            {language.t("session.delete.button")}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      <DeleteSessionDialog
+        title={sessionTitle(session()?.title) ?? language.t("session.tab.session")}
+        onConfirm={confirm}
+      />
     )
   }
 
@@ -253,8 +200,6 @@ function SessionTabEntry(
         id={props.id}
         index={props.index}
         group={props.group}
-        footer={props.footer}
-        label={props.label}
         hideAvatar={props.hideAvatar}
         active={props.active && props.highlightActive !== false}
         orientation={props.orientation}
@@ -273,14 +218,6 @@ function SessionTabEntry(
           }[props.view.fallbackTitle]
         }
         fallbackDirectory={props.view.fallbackDirectory}
-        muted={props.muted}
-        menuItems={props.menuItems}
-        customDrag={props.customDrag}
-        dragSource={props.dragSource}
-        offsetY={props.offsetY}
-        laneShift={props.laneShift}
-        combineColor={props.combineColor}
-        combineOrder={props.combineOrder}
         contextMenuExtra={props.contextMenuExtra}
         selection={{ key: `tab:${props.id}`, tab: () => props.tab }}
         onDelete={() => dialog.show(() => <DeleteDialog />)}
@@ -304,7 +241,6 @@ function createSessionTabTracker(input: {
   key: string
   index: () => number
   active: () => boolean
-  muted: () => boolean
   serverBlocked: () => boolean
   view: () => SessionTabView
 }) {
@@ -338,7 +274,10 @@ function createSessionTabTracker(input: {
     )
       return
 
-    const timer = window.setTimeout(() => syncInactiveSession(server, input.tab.sessionId), 300 + untrack(input.index) * 50)
+    const timer = window.setTimeout(
+      () => syncInactiveSession(server, input.tab.sessionId),
+      300 + untrack(input.index) * 50,
+    )
 
     onCleanup(() => window.clearTimeout(timer))
   })
@@ -363,8 +302,8 @@ function createSessionTabTracker(input: {
   })
 
   return {
-    // A busy session shows its progress indicator instead of the unread dot; a muted one shows neither.
-    unread: createMemo(() => status.unread() && !status.loading() && !input.muted()),
+    // A busy session shows its progress indicator instead of the unread dot.
+    unread: createMemo(() => status.unread() && !status.loading()),
     attention: status.attention,
     loading: status.loading,
   }
@@ -534,18 +473,10 @@ function DraftTabSlot(
     id: string
     index: number
     group?: string
-    footer?: JSX.Element
-    label?: string
     active: boolean
     orientation: "horizontal" | "vertical"
     title: string
     shortcut?: number
-    customDrag?: boolean
-    dragSource?: boolean
-    offsetY?: number
-    laneShift?: "in" | "out"
-    combineColor?: string
-    combineOrder?: "before" | "after"
     contextMenuExtra?: () => JSX.Element
     onNavigate: (element: HTMLDivElement) => void
   },
@@ -565,33 +496,21 @@ function DraftTabSlot(
     get accept() {
       return props.group
     },
-    get disabled() {
-      return !!props.customDrag
-    },
   })
 
   let ref!: HTMLDivElement
 
   return (
     <div
-      ref={(el) => {
-        if (!props.customDrag) sortable.ref(el)
-      }}
+      ref={sortable.ref}
       data-titlebar-tab-slot
       data-tab-key={props.id}
       data-active={props.active}
-      data-drag-source={props.dragSource ? "true" : undefined}
-      data-lane-shift={props.laneShift}
-      data-combine-target={props.combineColor ? "true" : undefined}
-      data-combine-order={props.combineOrder}
-      data-group-color={props.combineColor}
       data-orientation={props.orientation}
-      style={props.offsetY ? { transform: `translate3d(0, ${props.offsetY}px, 0)` } : undefined}
       class="relative flex"
       classList={{
         "w-56 min-w-7 max-w-56 flex-shrink": props.orientation === "horizontal",
         "w-full shrink-0": props.orientation === "vertical",
-        "flex-col": !!props.footer,
       }}
     >
       <DraftTabItem
@@ -601,18 +520,16 @@ function DraftTabSlot(
         href={tabHref(props.tab)}
         title={props.title}
         shortcut={props.shortcut}
-        label={props.label}
         onNavigate={() => props.onNavigate(ref)}
         onClose={props.onClose}
         onCloseOthers={props.onCloseOthers}
         onCloseAfter={props.onCloseAfter}
         active={props.active}
-        dragging={props.customDrag ? !!props.dragSource : sortable.isDragSource()}
+        dragging={sortable.isDragSource()}
         orientation={props.orientation}
         contextMenuExtra={props.contextMenuExtra}
         selection={{ key: `tab:${props.id}`, tab: () => props.tab }}
       />
-      {props.footer}
     </div>
   )
 }
@@ -635,20 +552,6 @@ export type TabStripSection = {
   }
 }
 
-export type CustomVerticalDragBinding = {
-  isDraggingStrip: () => boolean
-  isDraggingTab: (key: string) => boolean
-  isDraggingGroup: (groupKey: string) => boolean
-  isDropInsideGroup: (groupKey: string) => boolean
-  tabTransformY: (key: string) => number
-  tabLaneShift: (key: string) => "in" | "out" | undefined
-  groupTransformY: (groupKey: string) => number
-  groupRailAdjustment: (groupKey: string) => { top: number; bottom: number; empty: boolean } | undefined
-  combineOfTab: (key: string) => { color: string; sourceOrder: "before" | "after" } | undefined
-  onPointerDown: (event: PointerEvent, listEl: HTMLDivElement, scrollEl: HTMLDivElement) => void
-  onScroll: (listEl: HTMLDivElement) => void
-}
-
 export type TabStripLeading = {
   content: JSX.Element
   /** Row keys in display order, in `tabKey` form so the current tab can match one. */
@@ -663,16 +566,7 @@ export function TitlebarTabStrip(props: {
   tabs: Tab[]
   /** Groups the rendered tabs. Tabs in no section stay open but are not shown. Top tabs show no headers or footers. */
   sections?: TabStripSection[]
-  customVerticalDrag?: CustomVerticalDragBinding
   tabContextMenu?: (tab: Tab) => JSX.Element | undefined
-  /** Vertical only: extra content rendered right after a tab row (e.g. its subagent sessions). */
-  tabFooter?: (tab: Tab) => JSX.Element | undefined
-  /** Vertical only: a faint trailing label on a tab row (e.g. its server). */
-  tabLabel?: (tab: Tab) => string | undefined
-  /** Vertical only: menu items shown above a session tab's own. */
-  tabMenu?: (tab: SessionTab) => JSX.Element
-  /** Vertical only: whether a session tab is muted, which swaps its unread dot for a muted mark. */
-  tabMuted?: (tab: SessionTab) => boolean
   /** Rows that share the tabs' shortcuts and are numbered first (e.g. pinned sessions). Side tabs only render `content`. */
   leading?: TabStripLeading
   /** Open tabs shown elsewhere (e.g. pinned), kept in the tab order but not rendered here. */
@@ -688,7 +582,6 @@ export function TitlebarTabStrip(props: {
   const appTabs = useTabs()
   const vertical = () => props.orientation === "vertical"
   const sections = () => props.sections
-  const customDrag = () => (vertical() ? props.customVerticalDrag : undefined)
 
   const model = createTabStripModel({
     tabs: () => props.tabs,
@@ -732,7 +625,6 @@ export function TitlebarTabStrip(props: {
           key,
           index,
           active: () => model.isCurrentTab(tab),
-          muted: () => (vertical() ? !!props.tabMuted?.(tab) : false),
           serverBlocked: () => model.isServerBlocked(tab.server),
           view,
         }),
@@ -828,9 +720,6 @@ export function TitlebarTabStrip(props: {
 
     const serverCtx = createMemo(() => (tab.type === "session" ? global.serverCtx(tab.server) : undefined))
 
-    const footer = createMemo(() => (vertical() ? props.tabFooter?.(tab) : undefined))
-
-    const label = () => (vertical() ? props.tabLabel?.(tab) : undefined)
     const active = () => model.isCurrentTab(tab)
     const shortcutNumber = createMemo(() => shortcut(visibleIndex()))
     const view = createMemo(() => model.view(id))
@@ -843,8 +732,6 @@ export function TitlebarTabStrip(props: {
           id={id}
           index={visibleIndex()}
           group={group}
-          footer={footer()}
-          label={label()}
           hideAvatar={section?.hideAvatars}
           active={active()}
           highlightActive={props.highlightActive}
@@ -853,14 +740,6 @@ export function TitlebarTabStrip(props: {
           view={view()}
           status={status()}
           shortcut={shortcutNumber()}
-          muted={vertical() ? props.tabMuted?.(tab) : undefined}
-          menuItems={vertical() && props.tabMenu ? () => props.tabMenu?.(tab) : undefined}
-          customDrag={!!customDrag()}
-          dragSource={customDrag()?.isDraggingTab(id)}
-          offsetY={customDrag()?.tabTransformY(id)}
-          laneShift={customDrag()?.tabLaneShift(id)}
-          combineColor={customDrag()?.combineOfTab(id)?.color}
-          combineOrder={customDrag()?.combineOfTab(id)?.sourceOrder}
           contextMenuExtra={menuExtra}
           onNavigate={(element) => {
             ref = element
@@ -879,18 +758,10 @@ export function TitlebarTabStrip(props: {
         id={id}
         index={visibleIndex()}
         group={group}
-        footer={footer()}
-        label={label()}
         active={active() && props.highlightActive !== false}
         orientation={vertical() ? "vertical" : "horizontal"}
         title={language.t("session.tab.session")}
         shortcut={shortcutNumber()}
-        customDrag={!!customDrag()}
-        dragSource={customDrag()?.isDraggingTab(id)}
-        offsetY={customDrag()?.tabTransformY(id)}
-        laneShift={customDrag()?.tabLaneShift(id)}
-        combineColor={customDrag()?.combineOfTab(id)?.color}
-        combineOrder={customDrag()?.combineOfTab(id)?.sourceOrder}
         contextMenuExtra={menuExtra}
         onNavigate={(element) => {
           ref = element
@@ -908,14 +779,9 @@ export function TitlebarTabStrip(props: {
       data-titlebar-tab-list
       data-focus-scope
       data-orientation={vertical() ? "vertical" : "horizontal"}
-      data-dragging={customDrag()?.isDraggingStrip() ? "true" : undefined}
       class="relative flex w-full min-w-0"
       classList={{ "flex-row items-center": !vertical(), "flex-col items-stretch": vertical() }}
       ref={listRef}
-      onPointerDown={(event) => {
-        if (sidebarSelection && isSidebarSelectionModifier(event)) return
-        customDrag()?.onPointerDown(event, listRef, scrollRef)
-      }}
     >
       <Show when={sections()} fallback={<For each={model.displayTabs()}>{(tab) => renderTab(tab)}</For>}>
         {(list) => (
@@ -940,49 +806,23 @@ export function TitlebarTabStrip(props: {
                   </>
                 }
               >
-                {(meta) => {
-                  const groupKey = () => section().key
-                  const railAdj = () => customDrag()?.groupRailAdjustment(groupKey())
-
-                  const groupStyle = (): JSX.CSSProperties | undefined => {
-                    const dy = customDrag()?.groupTransformY(groupKey()) ?? 0
-                    const rail = railAdj()
-
-                    if (!dy && !rail) return undefined
-                    const style: JSX.CSSProperties = {}
-
-                    if (dy) style.transform = `translate3d(0, ${dy}px, 0)`
-
-                    if (rail) {
-                      style["--group-rail-top"] = `${rail.top}px`
-                      style["--group-rail-bottom"] = `${rail.bottom}px`
-                    }
-
-                    return style
-                  }
-
-                  return (
-                    <div
-                      data-tab-group
-                      data-group-key={groupKey()}
-                      data-group-color={meta().color}
-                      data-collapsed={meta().collapsed ? "" : undefined}
-                      data-dragging={customDrag()?.isDraggingGroup(groupKey()) ? "true" : undefined}
-                      data-drop-inside={customDrag()?.isDropInsideGroup(groupKey()) ? "true" : undefined}
-                      data-rail-empty={railAdj()?.empty ? "true" : undefined}
-                      data-orientation={vertical() ? "vertical" : "horizontal"}
-                      style={groupStyle()}
-                    >
-                      {section().header}
-                      <Show when={section().tabs.length > 0}>
-                        <div data-tab-group-items data-orientation={vertical() ? "vertical" : "horizontal"}>
-                          <For each={section().tabs}>{(tab) => renderTab(tab, section())}</For>
-                        </div>
-                      </Show>
-                      {section().footer}
-                    </div>
-                  )
-                }}
+                {(meta) => (
+                  <div
+                    data-tab-group
+                    data-group-key={section().key}
+                    data-group-color={meta().color}
+                    data-collapsed={meta().collapsed ? "" : undefined}
+                    data-orientation={vertical() ? "vertical" : "horizontal"}
+                  >
+                    {section().header}
+                    <Show when={section().tabs.length > 0}>
+                      <div data-tab-group-items data-orientation={vertical() ? "vertical" : "horizontal"}>
+                        <For each={section().tabs}>{(tab) => renderTab(tab, section())}</For>
+                      </div>
+                    </Show>
+                    {section().footer}
+                  </div>
+                )}
               </Show>
             )}
           </Key>
@@ -1013,73 +853,65 @@ export function TitlebarTabStrip(props: {
             : undefined
         }
         onScroll={() => {
-          if (vertical()) {
-            measureFade()
-            customDrag()?.onScroll(listRef)
-          }
+          if (vertical()) measureFade()
         }}
       >
         {vertical() ? leading()?.content : undefined}
-        <Show
-          when={!customDrag()}
-          fallback={renderList()}
+        <DragDropProvider
+          sensors={[
+            PointerSensor.configure({
+              activationConstraints: (event) =>
+                event.pointerType === "touch"
+                  ? [new PointerActivationConstraints.Distance({ value: 8 })]
+                  : [new PointerActivationConstraints.Distance({ value: 4 })],
+              preventActivation: (event) =>
+                (vertical() && !!sidebarSelection && isSidebarSelectionModifier(event)) ||
+                (event.target instanceof Element &&
+                  !!event.target.closest(
+                    '[data-slot="tab-close"], [data-group-menu-trigger], [contenteditable="true"], [contenteditable="plaintext-only"]',
+                  )),
+            }),
+          ]}
+          modifiers={[
+            vertical() ? RestrictToVerticalAxis : RestrictToHorizontalAxis,
+            RestrictToElement.configure({ element: () => listRef }),
+          ]}
+          plugins={(defaults) => [
+            ...defaults.filter((plugin) => plugin !== Accessibility),
+            AutoScroller.configure({ acceleration: 8, threshold: vertical() ? { x: 0, y: 0.05 } : { x: 0.05, y: 0 } }),
+            Feedback.configure({ dropAnimation: null }),
+          ]}
+          onDragStart={(event) => {
+            const source = event.operation.source
+
+            if (!source) return
+            const tab = model.tabByKey(source.id.toString())
+
+            if (!tab) return
+
+            if (vertical()) return
+            const tabEl = source.element?.querySelector<HTMLDivElement>("[data-titlebar-tab]")
+            props.onNavigate(tab, tabEl ?? undefined)
+          }}
+          onDragEnd={(event) => {
+            const current = model.visibleTabIds()
+            const source = event.operation.source
+
+            if (event.canceled || !isSortable(source)) return
+
+            const { initialIndex, index } = source
+
+            if (initialIndex === index) return
+            const next = arrayMove(current, initialIndex, index)
+
+            // Sections are contiguous, so a move within one keeps every position's section.
+            if (sections() && next.some((key, i) => model.sectionOf().get(key) !== model.sectionOf().get(current[i])))
+              return
+            props.onReorder(mergeVisibleTabOrder(props.tabs.map(model.keyOf), current, next))
+          }}
         >
-          <DragDropProvider
-            sensors={[
-              PointerSensor.configure({
-                activationConstraints: (event) =>
-                  event.pointerType === "touch"
-                    ? [new PointerActivationConstraints.Distance({ value: 8 })]
-                    : [new PointerActivationConstraints.Distance({ value: 4 })],
-                preventActivation: (event) =>
-                  (vertical() && !!sidebarSelection && isSidebarSelectionModifier(event)) ||
-                  (event.target instanceof Element &&
-                    !!event.target.closest(
-                      '[data-slot="tab-close"], [data-group-menu-trigger], [contenteditable="true"], [contenteditable="plaintext-only"]',
-                    )),
-              }),
-            ]}
-            modifiers={[
-              vertical() ? RestrictToVerticalAxis : RestrictToHorizontalAxis,
-              RestrictToElement.configure({ element: () => listRef }),
-            ]}
-            plugins={(defaults) => [
-              ...defaults.filter((plugin) => plugin !== Accessibility),
-              AutoScroller.configure({ acceleration: 8, threshold: vertical() ? { x: 0, y: 0.05 } : { x: 0.05, y: 0 } }),
-              Feedback.configure({ dropAnimation: null }),
-            ]}
-            onDragStart={(event) => {
-              const source = event.operation.source
-
-              if (!source) return
-              const tab = model.tabByKey(source.id.toString())
-
-              if (!tab) return
-
-              if (vertical()) return
-              const tabEl = source.element?.querySelector<HTMLDivElement>("[data-titlebar-tab]")
-              props.onNavigate(tab, tabEl ?? undefined)
-            }}
-            onDragEnd={(event) => {
-              const current = model.visibleTabIds()
-              const source = event.operation.source
-
-              if (event.canceled || !isSortable(source)) return
-
-              const { initialIndex, index } = source
-
-              if (initialIndex === index) return
-              const next = arrayMove(current, initialIndex, index)
-
-              // Sections are contiguous, so a move within one keeps every position's section.
-              if (sections() && next.some((key, i) => model.sectionOf().get(key) !== model.sectionOf().get(current[i])))
-                return
-              props.onReorder(mergeVisibleTabOrder(props.tabs.map(model.keyOf), current, next))
-            }}
-          >
-            {renderList()}
-          </DragDropProvider>
-        </Show>
+          {renderList()}
+        </DragDropProvider>
       </div>
       <Show when={!vertical()}>
         <div

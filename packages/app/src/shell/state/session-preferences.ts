@@ -8,9 +8,9 @@ import type { HiddenUntilReply } from "@/shell/navigation/model"
 import {
   recentSessionEndpoints,
   recentSessionKey,
-  removePin,
+  removeSessionKey,
   splitRecentSessionKey,
-} from "@/shell/titlebar/recent-sessions-model"
+} from "./session-preference-keys"
 
 const Preferences = Persistence.struct({
   hidden: Persistence.array(Schema.String),
@@ -81,7 +81,7 @@ export function createSessionPreferences() {
     whenReady(() => {
       if (keys[kind]().has(key(server, id)) === enabled) return
       const value = recentSessionKey(server, id)
-      set(kind, (current) => (enabled ? [...current, value] : removePin(current, value, endpoints())))
+      set(kind, (current) => (enabled ? [...current, value] : removeSessionKey(current, value, endpoints())))
     })
 
   return {

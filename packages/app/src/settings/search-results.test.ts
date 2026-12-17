@@ -21,6 +21,7 @@ function index(input: Partial<Parameters<typeof settingsSearchIndex>[0]> = {}) {
     linux: false,
     browser: false,
     mobile: false,
+    navigation: "tabs",
     classicQuestions: false,
     translate: (key) => strings.get(key) ?? key,
     ...input,
@@ -56,7 +57,6 @@ describe("settings search index", () => {
     expect(targets({})).not.toContain("settings-zoom")
     expect(targets({})).not.toContain("settings-experimental-browser")
     expect(targets({})).not.toContain("settings-show-project-icon")
-    expect(targets({})).toContain("settings-tab-layout")
     expect(targets({ desktop: true })).toContain("settings-pinch-zoom")
     expect(targets({ desktop: true })).toContain("settings-zoom")
     expect(targets({ desktop: true })).not.toContain("settings-smooth-scrolling")
@@ -69,6 +69,24 @@ describe("settings search index", () => {
     expect(targets({ mobile: true })).toContain("settings-immersive-reading")
     expect(targets({})).not.toContain("settings-question-submit-key")
     expect(targets({ classicQuestions: true })).toContain("settings-question-submit-key")
+  })
+
+  test("finds Navigation under Preferences, with only the controls for the current layout", () => {
+    const tabs = index()
+    expect(rankSettings("navigation", tabs)[0]).toMatchObject({
+      page: "Preferences / Navigation",
+      view: { tab: "general", target: "settings-navigation-mode" },
+    })
+    expect(rankSettings("tab position", tabs)[0].view.target).toBe("settings-navigation-tab-position")
+    expect(tabs.map((item) => item.view.target)).not.toContain("settings-navigation-group-by")
+
+    const sessions = index({ navigation: "sessions" })
+    expect(rankSettings("group by", sessions)[0].view.target).toBe("settings-navigation-group-by")
+    expect(sessions.map((item) => item.view.target)).not.toContain("settings-navigation-tab-position")
+    expect(sessions.map((item) => item.view.target)).not.toContain("settings-tab-layout")
+    expect(sessions.map((item) => item.view.target)).not.toContain("settings-new-navigation")
+    expect(sessions.map((item) => item.view.target)).not.toContain("settings-sidebar-organize")
+    expect(sessions.map((item) => item.view.target)).not.toContain("settings-tab-groups")
   })
 
   test("uses section labels and stable identities independent of translated text", () => {
@@ -121,9 +139,7 @@ describe("settings search ranking", () => {
 
   test("qualifies project settings by project name on the selected server", () => {
     expect(rankSettings("opencode name", index()).map((item) => item.view.target)).toEqual(["settings-project-name"])
-    expect(rankSettings("opencode name", index({ selected: "remote" })).map((item) => item.server)).toEqual([
-      "remote",
-    ])
+    expect(rankSettings("opencode name", index({ selected: "remote" })).map((item) => item.server)).toEqual(["remote"])
     expect(rankSettings("opencode skills", index()).map((item) => item.view.subtab)).toEqual(["skills"])
   })
 

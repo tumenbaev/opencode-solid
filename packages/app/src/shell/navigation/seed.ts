@@ -1,42 +1,65 @@
-import type { NavigationSettings, SeedInput } from "./model"
+import { DEFAULT_NAVIGATION, type NavigationSettings } from "./model"
 
-/**
- * Settings for the first enable, from the current layout. The Consolidated prototype forces the vertical sidebar, so it
- * decides first.
- */
-export function seedNavigation(input: SeedInput): NavigationSettings {
-  return { ...input.current, ...seed(input), enabled: true, seeded: true }
+export type LegacyNavigation = {
+  tabLayout?: "horizontal" | "vertical" | "inbox"
+  sidebarOrganize?: "list" | "projects" | "customize" | "recent" | "consolidated"
+  prototypeNavigation?: "tabs" | "list"
+  prototypeGrouping?: "none" | "project" | "server"
+  customize?: {
+    grouping?: "none" | "project" | "server-project" | "server"
+    show?: { subagents?: boolean }
+  }
 }
 
-function seed(input: SeedInput): Partial<NavigationSettings> {
-  if (input.sidebarOrganize === "consolidated") return consolidated(input)
+/** Whether the legacy layout uses the Customize preferences in the separate `sidebar.view` store. */
+export function usesCustomSidebar(input: LegacyNavigation) {
+  return (
+    input.tabLayout === "vertical" &&
+    (input.sidebarOrganize === "customize" ||
+      (input.sidebarOrganize === "projects" && input.prototypeNavigation === undefined))
+  )
+}
 
-  if (input.tabLayout === "horizontal") return { mode: "tabs", tabPosition: "top" }
+/** Closest layout for a profile that did not use the navigation experiment. */
+export function seedNavigation(input: LegacyNavigation): NavigationSettings {
+  const tabPosition = !input.tabLayout || input.tabLayout === "horizontal" ? "top" : "side"
+  const defaults = { ...DEFAULT_NAVIGATION, tabPosition } as const
+
+  // Consolidated's List was independent of tab placement. Retired Projects could also use this prototype.
+  if (input.sidebarOrganize === "consolidated" || (input.sidebarOrganize === "projects" && input.prototypeNavigation)) {
+    return input.prototypeNavigation === "list"
+      ? { ...defaults, mode: "sessions", groupBy: input.prototypeGrouping ?? "none", show: "week" }
+      : defaults
+  }
 
   if (input.tabLayout === "inbox") {
     return {
+      ...defaults,
       mode: "sessions",
       groupBy: "status",
       rowDetails: "detailed",
+      show: "week",
       archived: true,
       runningAtBottom: true,
       rowActions: ["archive"],
     }
   }
 
-  if (input.sidebarOrganize === "recent") return { mode: "sessions", groupBy: "none", show: "week", rowActions: [] }
+  if (tabPosition === "top") return defaults
 
-  if (input.sidebarOrganize === "customize") {
-    return { mode: "sessions", groupBy: "project", subagents: input.customizeSubagents }
+  if (input.sidebarOrganize === "recent") return { ...defaults, mode: "sessions", show: "week", rowActions: [] }
+
+  if (usesCustomSidebar(input)) {
+    const { grouping, show } = input.customize ?? {}
+
+    // Project sections already belong to their server, so this also preserves the projects in Server → Project.
+    return {
+      ...defaults,
+      mode: "sessions",
+      groupBy: !grouping || grouping === "server-project" ? "project" : grouping,
+      subagents: show?.subagents ?? false,
+    }
   }
 
-  return { mode: "tabs", tabPosition: "side" }
-}
-
-function consolidated(input: SeedInput): Partial<NavigationSettings> {
-  if (input.prototypeNavigation === "tabs") {
-    return { mode: "tabs", tabPosition: input.tabLayout === "horizontal" ? "top" : "side" }
-  }
-
-  return { mode: "sessions", groupBy: input.prototypeGrouping, show: "week" }
+  return defaults
 }

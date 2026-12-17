@@ -13,7 +13,7 @@ import { SessionReadMenuItem } from "@/session/session-read-menu-item"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { draftHref, tabHref } from "@/shell/tabs/tabs"
 import { GroupSquare } from "@/shell/titlebar/pinned-area"
-import { DeleteSessionDialog } from "@/shell/titlebar/recent-sessions"
+import { DeleteSessionDialog } from "./delete-session-dialog"
 import {
   isSidebarSelectionModifier,
   SidebarBulkMenuItems,
@@ -528,10 +528,7 @@ function DetailedRow(props: {
         </Menu.Context.Trigger>
         <Menu.Context.Portal>
           <Menu.Context.Content>
-            <Show
-              when={sidebarSelection?.isBulkMenu(selectionKey())}
-              fallback={props.menu(() => setRenaming(true))}
-            >
+            <Show when={sidebarSelection?.isBulkMenu(selectionKey())} fallback={props.menu(() => setRenaming(true))}>
               <SidebarBulkMenuItems />
             </Show>
           </Menu.Context.Content>

@@ -4,13 +4,11 @@ import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
 import { TextInput } from "@opencode/ui/text-input"
-import { uuid } from "@opencode/util/uuid"
 import { useLanguage } from "@/runtime/i18n/language"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import { tabKey, useTabs, type Tab } from "@/shell/tabs/tabs"
 import { GroupSquare, PinnedArea, usePins } from "@/shell/titlebar/pinned-area"
-import { nextManualGroupColor, nextManualGroupNumber } from "@/shell/titlebar/tab-groups"
 import { TitlebarTabStrip, type TabStripLeading, type TabStripSection } from "@/shell/titlebar/tab-strip"
 import { GROUP_COLORS, navigationKey, type NavigationGroup } from "./model"
 import { createNavigationGroups, type NavigationGroupsStore } from "./groups"
@@ -22,7 +20,7 @@ const TabsViewSchema = Persistence.struct({ collapsed: Persistence.record(Schema
 type Plan = { key: string; group: string | undefined; tabs: Tab[] }
 
 /**
- * New navigation's Tabs mode: the tab strip with pinned sessions first and manual groups from
+ * Tabs layout: the tab strip with pinned sessions first and manual groups from
  * `navigation.groups`, made by hand from a tab's menu like browser tab groups. Side tabs show a group as a headed block
  * with its color square, top tabs as a colored chip before its tabs; either collapses, still showing the current tab.
  * A group's tabs show together where its first tab is. Closing a tab only closes it: it never unpins or ungroups.
@@ -30,6 +28,7 @@ type Plan = { key: string; group: string | undefined; tabs: Tab[] }
 export function NavigationTabs(props: {
   position: "top" | "side"
   currentTab: Tab | undefined
+  onNavigate?: () => void
   /** Shared with the Sessions list when it is mounted too; one is made here otherwise. */
   groups?: NavigationGroupsStore
 }) {
@@ -45,14 +44,6 @@ export function NavigationTabs(props: {
 
   const side = () => props.position === "side"
 
-  const sessionKey = (tab: Tab) => (tab.type === "session" ? navigationKey(tab.server, tab.sessionId) : undefined)
-
-  const groupOfTab = (tab: Tab) => {
-    const key = sessionKey(tab)
-
-    return key ? groups.groupOf(key) : undefined
-  }
-
   const groupById = (id: string) => groups.groups().find((group) => group.id === id)
 
   const collapsed = (id: string) => !!view.collapsed[id]
@@ -63,7 +54,7 @@ export function NavigationTabs(props: {
     tabs.visible
       .filter((tab) => !pins.holds(tab))
       .forEach((tab) => {
-        const group = groupOfTab(tab)?.id
+        const group = tab.type === "session" ? groups.groupOf(navigationKey(tab.server, tab.sessionId))?.id : undefined
 
         const previous = out.at(-1)
 
@@ -121,7 +112,7 @@ export function NavigationTabs(props: {
   // Built once here: the shortcuts read `leading()` from key handlers, outside any owner, where rendering throws.
   const pinned = (
     <Show when={side()}>
-      <PinnedArea orientation="vertical" divider />
+      <PinnedArea orientation="vertical" onNavigate={props.onNavigate} />
     </Show>
   )
 
@@ -132,7 +123,10 @@ export function NavigationTabs(props: {
           content: pinned,
           keys: pins.keys(),
           unread: pins.unread,
-          navigate: pins.openKey,
+          navigate: (key) => {
+            pins.openKey(key)
+            props.onNavigate?.()
+          },
         }
 
   // Closing the current tab selects the next row shown, as browsers do; its neighbour in tab order may be in a group.
@@ -154,32 +148,10 @@ export function NavigationTabs(props: {
 
   const toggle = (id: string) => setView("collapsed", id, !collapsed(id))
 
-  const newGroup = (tab: Tab) => {
-    const key = sessionKey(tab)
-
-    if (!key) return
-
-    const existing = groups.groups()
-
-    const number = nextManualGroupNumber(existing, (value) =>
-      language.t("navigation.tabGroup.unnamed", { number: value }),
-    )
-
-    const group: NavigationGroup = {
-      id: uuid(),
-      name: language.t("navigation.tabGroup.unnamed", { number }),
-      color: nextManualGroupColor(existing),
-    }
-
-    groups.create(group, [key])
-    setRenaming(group.id)
-  }
-
   const tabMenu = (tab: Tab): JSX.Element | undefined => {
-    const key = sessionKey(tab)
+    if (tab.type !== "session") return
 
-    if (!key || tab.type !== "session") return
-
+    const key = navigationKey(tab.server, tab.sessionId)
     const ref = { server: tab.server, sessionId: tab.sessionId }
 
     const member = () => groups.groupOf(key)
@@ -215,7 +187,7 @@ export function NavigationTabs(props: {
               <Show when={groups.groups().length > 0}>
                 <Menu.Separator />
               </Show>
-              <Menu.Item onSelect={() => newGroup(tab)}>
+              <Menu.Item onSelect={() => setRenaming(groups.create(key))}>
                 <Icon name="plus" />
                 <span>{language.t("navigation.tabGroup.new")}</span>
               </Menu.Item>
@@ -427,6 +399,7 @@ export function NavigationTabs(props: {
       currentTab={props.currentTab}
       onNavigate={(tab, el) => {
         tabs.select(tab)
+        props.onNavigate?.()
         el?.scrollIntoView({ behavior: "instant", block: "nearest" })
       }}
       onClose={close}

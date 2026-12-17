@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { createEffect, createMemo, on, onCleanup, untrack, type Accessor } from "solid-js"
+import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js"
 import { reconcile } from "solid-js/store"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { uuid } from "@opencode/util/uuid"
@@ -55,8 +55,11 @@ export function openElsewhere(state: OpenSessions, windowKey: string, now: numbe
  * auto-archive in any window keeps what is open anywhere. The entry is rewritten when the rows change, when another
  * window's write dropped it, and on each `tick`, and removed when the window goes away.
  */
-export function createOpenSessions(input: { open: Accessor<RowKey[]>; tick: Accessor<number> }) {
+export function createOpenSessions(open: Accessor<RowKey[]>) {
   const platform = usePlatform()
+  const [tick, setTick] = createSignal(0)
+  const timer = setInterval(() => setTick((value) => value + 1), AUTO_ARCHIVE_INTERVAL)
+  onCleanup(() => clearInterval(timer))
 
   // Desktop window ids survive a reload, so a reloaded window replaces its entry. Each browser tab gets its own.
   const windowKey = platform.platform === "desktop" ? platform.windowID : uuid()
@@ -78,7 +81,7 @@ export function createOpenSessions(input: { open: Accessor<RowKey[]>; tick: Acce
   })
 
   createEffect(
-    on([ready, input.open, own, input.tick], (values) => {
+    on([ready, open, own, tick], (values) => {
       // Writing before the store has loaded would replace the other windows' entries.
       if (!values[0]) return
       untrack(() => write(publishOpen(state.windows, windowKey, values[1], Date.now())))
@@ -97,6 +100,7 @@ export function createOpenSessions(input: { open: Accessor<RowKey[]>; tick: Acce
 
   return {
     ready,
+    tick,
     /** Rows open in other windows. */
     elsewhere: (now: number) => openElsewhere(state.windows, windowKey, now),
   }

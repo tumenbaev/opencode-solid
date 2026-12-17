@@ -1,10 +1,8 @@
-import { createEffect, createSignal, on, onCleanup, untrack } from "solid-js"
+import { createEffect, createSignal, on, untrack } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useGlobal } from "@/runtime/server/runtime"
 import { useSettings } from "@/settings/model"
-import type { InboxEntry } from "@/shell/titlebar/inbox-model"
 import {
-  AUTO_ARCHIVE_INTERVAL,
   autoArchiveDays,
   navigationKey,
   type ArchiveKeep,
@@ -14,7 +12,6 @@ import {
   type NavSession,
   type RowKey,
 } from "./model"
-import { createOpenSessions } from "./open-sessions"
 import type { NavigationSource } from "./source"
 
 const DAY = 24 * 60 * 60 * 1000
@@ -94,15 +91,11 @@ type ArchiveAnnouncement =
   | "navigation.announce.hidden"
 
 /**
- * Archive, Restore and Hide until reply for New navigation over the Inbox's paths (`SessionInbox.archive` and
- * `unarchive`, the same request as `session.archive`, and the session preferences). Removing the selected session, or
- * one holding the selected subagent, selects the next row first, so the view never falls back to tab order. Restore
- * also shows a hidden session again. Each success is announced.
+ * Archive, Restore and Hide until reply use the session index and session preferences.
+ * The window handles selection after removal. Hiding is local, so it selects its own successor.
  */
 export function createNavigationArchive(input: {
   source: NavigationSource
-  /** The Inbox entry for a session key, as `NavigationSessions` builds it. */
-  entryOf: (key: NavigationKey) => InboxEntry | undefined
   view: () => ListView
   select: (key: RowKey) => void
   announce: (text: string) => void
@@ -115,7 +108,7 @@ export function createNavigationArchive(input: {
     sessions: input.source.sessions,
     selected: input.source.selected,
     view: input.view,
-    entryOf: input.entryOf,
+    entryOf: input.source.entryOf,
     archive: input.source.inbox.archive,
     unarchive: input.source.inbox.unarchive,
     hideUntilReply: global.sessionPreferences.hideUntilReply,
@@ -154,11 +147,9 @@ export function navigationArchive<Entry>(input: {
 
     if (!session || session.parentID !== undefined || !entry) return false
 
-    const next = nextOf(key)
-
+    // The shared removal event handles selection for both the row action and the keyboard command.
     if (!(await input.archive(entry))) return false
 
-    if (next) input.select(next)
     input.announce(input.t("navigation.announce.archived", { title: session.title }))
 
     return true
@@ -202,33 +193,17 @@ export function navigationArchive<Entry>(input: {
 }
 
 /**
- * Auto-archive while New navigation is on: once the Inbox index has loaded, again every `AUTO_ARCHIVE_INTERVAL`, and
+ * Auto-archive in Sessions: once the index has loaded, again every `AUTO_ARCHIVE_INTERVAL`, and
  * at once when the setting changes. Takes `autoArchiveCandidates` through the Inbox's archive path, keeping what is
  * open in any window or browser tab, and announces how many it took.
  */
-export function createAutoArchive(input: {
-  source: NavigationSource
-  entryOf: (key: NavigationKey) => InboxEntry | undefined
-  announce: (text: string) => void
-}) {
+export function createAutoArchive(input: { source: NavigationSource; announce: (text: string) => void }) {
   const settings = useSettings()
   const language = useLanguage()
 
   const [run, setRun] = createSignal<AutoArchiveRun>("idle")
 
-  const [tick, setTick] = createSignal(0)
-
-  const timer = setInterval(() => setTick((value) => value + 1), AUTO_ARCHIVE_INTERVAL)
-  onCleanup(() => clearInterval(timer))
-
-  const open = createOpenSessions({
-    open: () => {
-      const selected = input.source.selected()
-
-      return selected ? [...input.source.open(), selected] : input.source.open()
-    },
-    tick,
-  })
+  const windows = input.source.windows
 
   const pass = async () => {
     const value = settings.navigation.get().autoArchive
@@ -237,15 +212,11 @@ export function createAutoArchive(input: {
 
     const keys = autoArchiveCandidates(input.source.sessions(), { autoArchive: value }, now, {
       pins: input.source.pins(),
-      open: [...input.source.open(), ...open.elsewhere(now)],
+      open: [...input.source.open(), ...windows.elsewhere(now)],
       selected: input.source.selected(),
     })
 
-    const entries = keys.flatMap((key) => {
-      const entry = input.entryOf(key)
-
-      return entry ? [entry] : []
-    })
+    const entries = keys.flatMap((key) => input.source.entryOf(key) ?? [])
 
     const count = (await Promise.all(entries.map((entry) => input.source.inbox.archive(entry)))).filter(Boolean).length
 
@@ -271,12 +242,12 @@ export function createAutoArchive(input: {
     on(
       [
         () =>
-          settings.general.newNavigation() &&
           settings.navigation.get().mode === "sessions" &&
+          input.source.ready() &&
           !input.source.inbox.loading() &&
-          open.ready(),
+          windows.ready(),
         () => settings.navigation.get().autoArchive,
-        tick,
+        windows.tick,
       ],
       ([ready, value]) => {
         if (!ready || value === "never") return

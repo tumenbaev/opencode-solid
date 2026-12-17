@@ -20,7 +20,7 @@ export type RouteTabSnapshot = {
   /** The root to open a tab for: the routed session while it is pending, or a root confirmed by the cache. */
   readonly rootID: string | undefined
   readonly serverReady: boolean
-  /** Whether a route without a tab opens one. The Inbox layout lists sessions in place of tabs, so it opens none. */
+  /** Whether a route without a tab opens one. Sessions lists sessions in place of tabs. */
   readonly addsTabs: boolean
 }
 

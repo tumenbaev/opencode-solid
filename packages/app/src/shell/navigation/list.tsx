@@ -69,7 +69,8 @@ export type NavigationListProps = NavigationRowActions & {
   loading?: boolean
   onToggleSection: (id: string) => void
   onShowMore: (id: string) => void
-  onNewSession: () => void
+  /** Omitted when the drawer footer already supplies the action. */
+  onNewSession?: () => void
   /** The Filter button, at the end of the last action row (Settings). */
   options?: JSX.Element
   /** The shell's own sidebar buttons (All sessions, Automations, Settings), after New session. */
@@ -92,7 +93,7 @@ export type NavigationGroupActions = {
 const NEEDS_YOU = new Set(["approval", "question", "unread", "failed"])
 
 /**
- * The New navigation Sessions list: New session and the shell's actions (with Filter at the end of the last), then drafts,
+ * The Sessions list: New session and the shell's actions (with Filter at the end of the last), then drafts,
  * Pinned, the grouped list and Archived in one scroller; the Running shelf stays pinned to the bottom edge, like the
  * Inbox Working shelf. Renders a `ListView` only; every change goes back through the props.
  */
@@ -303,18 +304,27 @@ export function NavigationList(props: NavigationListProps) {
         class="relative flex w-full shrink-0 flex-col gap-[3px]"
         classList={{ "[&>button:last-of-type]:pe-8": !!props.options }}
       >
-        <div data-slot="navigation-new-session-row" class="relative flex w-full">
-          <ListAction
-            action="navigation-new-session"
-            icon="edit"
-            label={language.t("command.session.new")}
-            keybind={command.keybindParts("tab.new")}
-            onClick={props.onNewSession}
-          />
-        </div>
+        <Show when={props.onNewSession} keyed>
+          {(create) => (
+            <div data-slot="navigation-new-session-row" class="relative flex w-full">
+              <ListAction
+                action="navigation-new-session"
+                icon="edit"
+                label={language.t("command.session.new")}
+                keybind={command.keybindParts("tab.new")}
+                onClick={create}
+              />
+            </div>
+          )}
+        </Show>
         {props.actions}
         <Show when={props.options}>
-          <div class="absolute end-0 bottom-0 flex h-7 items-center pe-0.5">{props.options}</div>
+          <div
+            class="flex h-7 items-center pe-0.5"
+            classList={{ "absolute end-0 bottom-0": !!props.onNewSession, "justify-end": !props.onNewSession }}
+          >
+            {props.options}
+          </div>
         </Show>
       </div>
       <Show when={props.search} fallback={<div class="h-2 w-full shrink-0" aria-hidden="true" />}>

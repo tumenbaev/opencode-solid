@@ -14,13 +14,14 @@ import { sessionBusy } from "@/shell/layout/project-avatar-state"
 import { useLayout } from "@/shell/state/layout"
 import { pinKey, pinnedRefs } from "@/shell/tabs/pins"
 import { useTabs, type DraftTab } from "@/shell/tabs/tabs"
-import { createSessionInbox } from "@/shell/titlebar/inbox-model"
+import { createSessionInbox, type InboxEntry } from "@/shell/titlebar/inbox-model"
 import { workingSince } from "@/shell/titlebar/inbox-working"
 import { usePins } from "@/shell/titlebar/pinned-area"
 import { pathKey } from "@/workspaces/path-key"
 import {
   draftKey,
   navigationKey,
+  type NavigationKey,
   type NavDraft,
   type NavProject,
   type NavServer,
@@ -29,6 +30,7 @@ import {
   type Status,
 } from "./model"
 import { createHideUntilReply } from "./hide"
+import { createOpenSessions } from "./open-sessions"
 
 type Tabs = ReturnType<typeof useTabs>
 
@@ -39,43 +41,59 @@ type SessionState = {
   autoApprove: boolean
 }
 
+/** Track open rows in both layouts without loading a session index for Tabs. */
+export function createNavigationActivity(ready: () => boolean) {
+  const tabs = useTabs()
+  const layout = useLayout()
+  const settings = useSettings()
+  const global = useGlobal()
+  const open = createMemo(() =>
+    tabs.visible.map(
+      (tab): RowKey => (tab.type === "draft" ? draftKey(tab.draftID) : navigationKey(tab.server, tab.sessionId)),
+    ),
+  )
+  const selected = createMemo((): RowKey | undefined => {
+    const route = layout.route()
+    if (route.type === "draft") return draftKey(route.draftID)
+    if (route.type !== "session") return
+
+    // With Subagents off a subagent has no row, so its root is the selected one.
+    if (settings.navigation.get().subagents) return navigationKey(route.server, route.sessionId)
+    return navigationKey(
+      route.server,
+      global.serverCtx(route.server)?.data.session.root(route.sessionId) ?? route.sessionId,
+    )
+  })
+  const windows = createOpenSessions(() => {
+    const key = selected()
+    return key && !open().includes(key) ? [...open(), key] : open()
+  })
+
+  return { open, selected, windows, ready }
+}
+
 /**
- * The real data behind the New navigation view: every root session the Inbox index lists (archived ones too while
+ * The data behind Sessions: every root session the index lists (archived ones too while
  * Archived is on), the subagents and pinned sessions this window has loaded, the window's drafts and tabs, pins,
  * servers and projects. Statuses are each session's own, except that a root runs while anything in its family runs;
  * the view gives roots their family's requests. Activity is the latest of the last reply (`time.idle`, else
  * `time.updated`), the current run's start and the pending request, so reading a session never moves it.
  * Runs under the Pins provider. Reads no resources, so nothing here suspends.
  */
-export function createNavigationSource() {
+export function createNavigationSource(activity: ReturnType<typeof createNavigationActivity>) {
   const global = useGlobal()
-  const servers = useServers()
   const settings = useSettings()
   const layout = useLayout()
   const tabs = useTabs()
   const pins = usePins()
 
-  const inbox = createSessionInbox({
-    get archived() {
-      return settings.navigation.get().archived
-    },
-  })
+  const inbox = createSessionInbox(() => settings.navigation.get().archived)
 
   // Request snapshots have no timestamp; live events give newly waiting sessions their actual waiting age.
   const [requestTimes, setRequestTimes] = createStore<Record<string, number | undefined>>({})
 
-  const contexts = createMemo(() =>
-    servers.visible.flatMap((conn) => {
-      const server = ServerConnection.key(conn)
-
-      const ctx = global.serverCtx(server)
-
-      return ctx ? [{ conn, server, ctx }] : []
-    }),
-  )
-
   createEffect(() => {
-    contexts().forEach((item) => {
+    inbox.connections().forEach((item) => {
       const data = item.ctx.data
 
       const set = (id: string, value: number | undefined) => setRequestTimes(`${item.server}\0${id}`, value)
@@ -93,7 +111,7 @@ export function createNavigationSource() {
 
     const pinned = Map.groupBy(pinnedRefs(pins.state), (ref) => ref.server)
 
-    return contexts().flatMap((item) => {
+    return inbox.connections().flatMap((item) => {
       const data = item.ctx.data
 
       const closed = new Set(item.ctx.projects.closed())
@@ -163,50 +181,45 @@ export function createNavigationSource() {
     }),
   )
 
-  const open = createMemo(() =>
-    tabs.visible.map(
-      (tab): RowKey => (tab.type === "draft" ? draftKey(tab.draftID) : navigationKey(tab.server, tab.sessionId)),
-    ),
-  )
+  const hiddenUntilReply = createHideUntilReply(sessions, activity.selected)
 
-  // With Subagents off a subagent has no row, so its root is the selected one.
-  const selected = createMemo((): RowKey | undefined => {
-    const route = layout.route()
+  // Subagents and older pins may only exist in the server's loaded sessions.
+  const entryOf = (key: NavigationKey): InboxEntry | undefined => {
+    const indexed = inbox.byKey().get(key)
+    if (indexed) return indexed
 
-    if (route.type === "draft") return draftKey(route.draftID)
+    const item = sessions().find((session) => session.key === key)
+    if (!item) return
 
-    if (route.type !== "session") return undefined
-
-    if (settings.navigation.get().subagents) return navigationKey(route.server, route.sessionId)
-
-    return navigationKey(
-      route.server,
-      global.serverCtx(route.server)?.data.session.root(route.sessionId) ?? route.sessionId,
-    )
-  })
-
-  const hiddenUntilReply = createHideUntilReply(sessions, selected)
+    const connection = inbox.connections().find((value) => value.server === item.server)
+    const session = connection?.ctx.data.session.get(item.id)
+    if (connection && session) return { ...connection, key, session }
+  }
 
   return {
     /** The Inbox index this source reads, for its loading state and session actions (open, archive, branches). */
     inbox,
+    entryOf,
     sessions,
     drafts,
     pins: createMemo(() => pinnedRefs(pins.state).map(pinKey)),
-    servers: createMemo(() => contexts().map((item): NavServer => ({ key: item.server, name: serverName(item.conn) }))),
-    projects: createMemo(() =>
-      contexts().flatMap((item) =>
-        item.ctx.projects
-          .list()
-          .map((project): NavProject => ({ server: item.server, id: project.id, name: displayName(project) })),
-      ),
+    servers: createMemo(() =>
+      inbox.connections().map((item): NavServer => ({ key: item.server, name: serverName(item.conn) })),
     ),
-    selected,
-    open,
+    projects: createMemo(() =>
+      inbox
+        .connections()
+        .flatMap((item) =>
+          item.ctx.projects
+            .list()
+            .map((project): NavProject => ({ server: item.server, id: project.id, name: displayName(project) })),
+        ),
+    ),
+    ...activity,
     /** Hide until reply, already pruned of sessions that replied: pass it as `ViewInput.hiddenUntilReply`. */
     hiddenUntilReply,
     /** A clock that ticks every minute, for Show's last 7 days. */
-    now: () => inbox.now("ready"),
+    now: inbox.now,
   }
 }
 

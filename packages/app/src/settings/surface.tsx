@@ -3,13 +3,13 @@ import { batch, createEffect, createMemo, createSignal, on, onCleanup, untrack }
 import { createSimpleContext } from "@opencode/ui/context"
 import { useLayout, type LayoutRoute } from "@/shell/state/layout"
 import { tabHref, tabMatchesRoute, useTabs } from "@/shell/tabs/tabs"
-import { useProjectNavigation } from "@/shell/project-navigation"
 import { useServers } from "@/runtime/server/registry"
 import { useCommand } from "@/shell/commands/command"
 import { usePlatform } from "@/runtime/platform/platform"
 import { flushPersisted } from "@/runtime/persistence/persist"
 import { createSettingsPages } from "@/runtime/plugin/settings-pages"
 import { useSettingsServers } from "./servers/inventory"
+import { useSettings } from "./model"
 import {
   canReturnToSearchOrigin,
   createSettingsSearchState,
@@ -56,10 +56,10 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     const servers = useSettingsServers()
     const registry = useServers()
     const tabs = useTabs()
-    const projectNavigation = useProjectNavigation()
+    const settings = useSettings()
 
     const location = useLocation<{
-      settings?: { route: Exclude<LayoutRoute, { type: "settings" }>; view?: SettingsTransientView }
+      settings?: { route: Exclude<LayoutRoute, { type: "settings" }>; sessions?: boolean; view?: SettingsTransientView }
     }>()
 
     const plugins = createSettingsPages()
@@ -79,9 +79,6 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     // The server of the tab settings opened from, which per-server pages show until another is selected.
     const sourceServer = createMemo(() => {
       const route = source()
-
-      if (projectNavigation() && open())
-        return tabs.restoreTab(route)?.server ?? tabs.lastTarget()?.server ?? layout.home.selection().server
 
       if (route.type === "session") return route.server
 
@@ -117,6 +114,10 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
         state: {
           settings: {
             route: route.type === "settings" ? source() : route,
+            sessions:
+              route.type === "settings"
+                ? location.state?.settings?.sessions
+                : settings.navigation.get().mode === "sessions",
             view: { target: view.target, searchActivation: view.searchActivation },
           },
         },
@@ -142,6 +143,9 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     // Going back to a session or draft whose tab was closed in Settings would open that tab again.
     const leave = () => {
       const route = source()
+
+      // A session opened without a tab is still the return destination, even after switching to Tabs.
+      if (route.type === "session" && location.state?.settings?.sessions) return command.trigger("common.goBack")
 
       const tab = tabs.restoreTab(route)
 
@@ -316,9 +320,7 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
 
         // Preserve the server shown on per-server pages when moving Settings into its own window.
         const resolved =
-          current.type === "root" && !current.server && server()
-            ? { ...current, server: server()!.key }
-            : current
+          current.type === "root" && !current.server && server() ? { ...current, server: server()!.key } : current
 
         flushPersisted()
         const opened = await platform.openSettingsWindow(settingsViewUrl(resolved))

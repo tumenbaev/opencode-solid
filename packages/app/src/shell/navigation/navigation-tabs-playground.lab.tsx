@@ -42,7 +42,7 @@ import {
   type Knob,
   type ProjectColors,
 } from "./playground-kit"
-import { createNavigationGroupsPrune, createNavigationWindow, NavigationAnnouncer } from "./sidebar"
+import { createNavigationGroupsPrune } from "./sidebar"
 import { NavigationTabs } from "./tabs"
 
 /*
@@ -543,7 +543,7 @@ function Workbench(props: { args: LabArgs }) {
 
 const build = ServerConnection.key(BUILD_SERVER)
 
-const navigationSettings: NavigationSettings = { ...DEFAULT_NAVIGATION, enabled: true, seeded: true, mode: "tabs" }
+const navigationSettings: NavigationSettings = { ...DEFAULT_NAVIGATION, mode: "tabs" }
 
 /** One preview: its own window with the world's tabs open, as the app would open it. */
 function Pane(props: { id: string; label: string; frame: Frame; world: World }) {
@@ -627,8 +627,6 @@ function PaneSidebar(props: { frame: Frame; world: World; currentTab: Tab | unde
   const groups = createNavigationGroups()
   createNavigationGroupsPrune(groups)
 
-  const navigation = createNavigationWindow()
-
   const mac = () => props.frame.header === "mac"
 
   const openNewTab = () => void tabs.newDraft({ server: local, directory: LAB_DIRECTORY })
@@ -645,7 +643,7 @@ function PaneSidebar(props: { frame: Frame; world: World; currentTab: Tab | unde
   )
 
   return (
-    <SidebarFrame frame={props.frame} action={home} after={<NavigationAnnouncer navigation={navigation} />}>
+    <SidebarFrame frame={props.frame} action={home}>
       <div class="flex w-full shrink-0 flex-col gap-[3px]">
         <Show when={mac()}>{home()}</Show>
         <SidebarAction

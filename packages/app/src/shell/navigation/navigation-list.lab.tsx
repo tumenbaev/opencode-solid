@@ -330,7 +330,7 @@ function Surface(props: Args) {
 
   const settings = () => ({
     ...DEFAULT_NAVIGATION,
-    enabled: true,
+    mode: "sessions" as const,
     groupBy: groupBy(),
     rowDetails: props.preset === "detailed" ? "detailed" : props.details,
     subagents: props.preset === "subagents",

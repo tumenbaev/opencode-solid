@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, startTransition, type JSX } from "solid-js"
+import { useNavigate } from "@solidjs/router"
 import { Schema } from "effect"
 import { Menu } from "@opencode/ui/menu"
-import { uuid } from "@opencode/util/uuid"
 import { useLanguage } from "@/runtime/i18n/language"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
@@ -11,17 +11,15 @@ import { useSettings } from "@/settings/model"
 import { useSettingsSurface } from "@/settings/surface"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
 import { useTabs } from "@/shell/tabs/tabs"
-import type { InboxEntry } from "@/shell/titlebar/inbox-model"
 import { usePins } from "@/shell/titlebar/pinned-area"
-import { nextManualGroupColor, nextManualGroupNumber } from "@/shell/titlebar/tab-groups"
 import { draftKey, navigationKey, type NavigationKey, type RowKey, type SessionRow } from "./model"
-import { createAutoArchive, createNavigationArchive } from "./archive"
+import { createAutoArchive, createNavigationArchive, nextAfterRemoval } from "./archive"
 import type { NavigationGroupsStore } from "./groups"
 import { NavigationList } from "./list"
 import { NavigationViewMenu } from "./view-menu"
 import { NavigationRowActionButtons, toggleRowAction } from "./row-actions"
 import { layoutLines, shownLayout } from "./row-layout"
-import { createNavigationSource } from "./source"
+import { type createNavigationActivity, createNavigationSource } from "./source"
 import { localeWeekStart, navigationView } from "./view"
 
 const SessionsViewSchema = Persistence.struct({
@@ -30,34 +28,17 @@ const SessionsViewSchema = Persistence.struct({
 })
 
 /**
- * What New navigation shares across one window in both modes: the source, the Inbox entry of each session, the
- * announcements' live region text, and auto-archive. Create it once per window while New navigation is on.
+ * The session source, visible order and removal handling outlive a sidebar or drawer mount.
  */
-export function createNavigationWindow() {
-  const global = useGlobal()
-  const servers = useServers()
-  const source = createNavigationSource()
+export function createNavigationWindow(
+  groups: NavigationGroupsStore,
+  activity: ReturnType<typeof createNavigationActivity>,
+) {
+  const settings = useSettings()
+  const tabs = useTabs()
+  const source = createNavigationSource(activity)
 
   const [announcement, setAnnouncement] = createSignal("")
-
-  // Index rows already are Inbox entries; subagents and older pins are built from the loaded session.
-  const entryOf = (key: NavigationKey): InboxEntry | undefined => {
-    const indexed = source.inbox.byKey().get(key)
-
-    if (indexed) return indexed
-
-    const item = source.sessions().find((session) => session.key === key)
-
-    const ctx = item && global.serverCtx(item.server)
-
-    const session = item && ctx?.data.session.get(item.id)
-
-    const conn = item && servers.visible.find((value) => ServerConnection.key(value) === item.server)
-
-    if (!item || !ctx || !session || !conn) return
-
-    return { key, conn, server: item.server, ctx, session, status: "ready", since: undefined }
-  }
 
   // The same text twice in a row is announced again.
   const announce = (text: string) => {
@@ -65,49 +46,7 @@ export function createNavigationWindow() {
     queueMicrotask(() => setAnnouncement(text))
   }
 
-  createAutoArchive({ source, entryOf, announce })
-
-  return { source, entryOf, announce, announcement }
-}
-
-export type NavigationWindow = ReturnType<typeof createNavigationWindow>
-
-/** The window's one live region for New navigation announcements. */
-export function NavigationAnnouncer(props: { navigation: NavigationWindow }) {
-  return (
-    <span class="sr-only" role="status" aria-atomic="true" data-slot="navigation-announcer">
-      {props.navigation.announcement()}
-    </span>
-  )
-}
-
-/**
- * New navigation's Sessions mode: the source and view feed the list, and its actions go to the
- * existing paths (tabs, pins, the shared manual groups, the Inbox's rename and delete). Collapsed sections and Show
- * more are kept per window. Runs under the Pins provider.
- */
-export function NavigationSessions(props: {
-  navigation: NavigationWindow
-  groups: NavigationGroupsStore
-  onNewSession: () => void
-  /** The shell's own sidebar buttons, shown after New session. */
-  actions?: JSX.Element
-}) {
-  const settings = useSettings()
-  const language = useLanguage()
-  const tabs = useTabs()
-  const pins = usePins()
-  const global = useGlobal()
-  const settingsSurface = useSettingsSurface()
-  const projectActions = createProjectSessionActions()
-  const source = props.navigation.source
-  const entryOf = props.navigation.entryOf
-
-  const projectOf = (server: ServerConnection.Key, projectID: string) =>
-    global
-      .serverCtx(server)
-      ?.projects.list()
-      .find((project) => project.id === projectID)
+  createAutoArchive({ source, announce })
 
   const [state, setState] = persisted(Persist.window("navigation.sessions"), SessionsViewSchema, {
     collapsed: {},
@@ -122,7 +61,7 @@ export function NavigationSessions(props: {
         sessions: source.sessions(),
         drafts: source.drafts(),
         pins: source.pins(),
-        groups: props.groups.state(),
+        groups: groups.state(),
         selected: source.selected(),
         open: source.open(),
         now: source.now(),
@@ -135,6 +74,81 @@ export function NavigationSessions(props: {
       settings.navigation.get(),
     ),
   )
+
+  const open = (key: RowKey) => {
+    const draft = tabs.visible.find((tab) => tab.type === "draft" && draftKey(tab.draftID) === key)
+
+    if (draft) return tabs.select(draft)
+
+    const entry = source.entryOf(key)
+
+    if (!entry) return
+
+    void startTransition(() => {
+      // Sessions selects a route without adding a tab.
+      tabs.select({ type: "session", server: entry.server, sessionId: entry.session.id })
+      entry.ctx.projects.touch(
+        entry.ctx.projects.forSession(entry.session)?.worktree ?? entry.session.location.directory,
+      )
+    })
+  }
+
+  // The server can remove a row before the local archive/delete request returns. Keep its
+  // last visible neighbor, but never move a user who has since picked another session.
+  const navigate = useNavigate()
+  const successor = createMemo<{ key: RowKey; next?: RowKey } | undefined>((previous) => {
+    const key = source.selected()
+    if (!key) return
+    const item = source.sessions().find((session) => session.key === key)
+    if (previous?.key === key && (!item || item.archived)) return previous
+    return { key, next: nextAfterRemoval(view(), key) }
+  })
+  onCleanup(
+    tabs.setRemovedSessionSuccessor(({ server, sessionIDs }) => {
+      const current = successor()
+      if (!current || !sessionIDs.some((id) => navigationKey(server, id) === current.key)) return false
+      if (current.next && view().order.includes(current.next)) open(current.next)
+      else navigate("/")
+      return true
+    }),
+  )
+
+  return { source, announce, announcement, groups, view, open, state, setState }
+}
+
+export type NavigationWindow = ReturnType<typeof createNavigationWindow>
+
+export function NavigationAnnouncer(props: { navigation: NavigationWindow }) {
+  return (
+    <span class="sr-only" role="status" aria-atomic="true" data-slot="navigation-announcer">
+      {props.navigation.announcement()}
+    </span>
+  )
+}
+
+/** The desktop sidebar and mobile drawer share the window's Sessions view. */
+export function NavigationSessions(props: {
+  navigation: NavigationWindow
+  onNewSession?: () => void
+  onNavigate?: () => void
+  /** The shell's own sidebar buttons, shown after New session. */
+  actions?: JSX.Element
+}) {
+  const settings = useSettings()
+  const language = useLanguage()
+  const tabs = useTabs()
+  const pins = usePins()
+  const global = useGlobal()
+  const settingsSurface = useSettingsSurface()
+  const projectActions = createProjectSessionActions()
+  const { source, groups, view, open, state, setState, announce } = props.navigation
+  const { entryOf } = source
+
+  const projectOf = (server: ServerConnection.Key, projectID: string) =>
+    global
+      .serverCtx(server)
+      ?.projects.list()
+      .find((project) => project.id === projectID)
 
   // Git info is not stored on the session, so load it for every rendered row while the row layout shows a branch.
   createEffect(() => {
@@ -153,51 +167,19 @@ export function NavigationSessions(props: {
     )
   })
 
-  const refOf = (key: NavigationKey) => {
-    const item = source.sessions().find((session) => session.key === key)
-
-    return item && { server: item.server, sessionId: item.id }
-  }
-
-  const open = (key: RowKey) => {
-    const draft = tabs.visible.find((tab) => tab.type === "draft" && draftKey(tab.draftID) === key)
-
-    if (draft) return tabs.select(draft)
-
-    const entry = entryOf(key)
-
-    if (!entry) return
-
-    void startTransition(() => {
-      // Sessions mode lists sessions, not tabs: select the session as the inbox does, without adding a tab.
-      tabs.select({ type: "session", server: entry.server, sessionId: entry.session.id })
-      entry.ctx.projects.touch(
-        entry.ctx.projects.forSession(entry.session)?.worktree ?? entry.session.location.directory,
-      )
-    })
-  }
-
-  const archive = createNavigationArchive({
-    source,
-    entryOf,
-    view,
-    select: (key) => open(key),
-    announce: props.navigation.announce,
-  })
-
-  const titleOf = (key: NavigationKey) => source.sessions().find((session) => session.key === key)?.title ?? ""
+  const archive = createNavigationArchive({ source, view, select: open, announce })
+  const setArchived = (key: NavigationKey, archived: boolean) =>
+    void (archived ? archive.archiveSession(key) : archive.restoreSession(key))
 
   const pin = (key: NavigationKey, pinned: boolean) => {
-    const ref = refOf(key)
+    const item = source.sessions().find((session) => session.key === key)
 
-    if (!ref) return
+    if (!item) return
 
+    const ref = { server: item.server, sessionId: item.id }
     if (pinned) pins.pin(ref)
-
-    if (!pinned) pins.unpin(ref)
-    props.navigation.announce(
-      language.t(pinned ? "navigation.announce.pinned" : "navigation.announce.unpinned", { title: titleOf(key) }),
-    )
+    else pins.unpin(ref)
+    announce(language.t(pinned ? "navigation.announce.pinned" : "navigation.announce.unpinned", { title: item.title }))
   }
 
   const markRead = (key: NavigationKey, read: boolean) => {
@@ -205,12 +187,10 @@ export function NavigationSessions(props: {
 
     if (!entry) return
 
-    if (read) source.inbox.markViewed(entry)
-
-    if (!read) entry.ctx.notification.session.markUnread(entry.session.id)
-    props.navigation.announce(
+    source.inbox.setRead(entry, read)
+    announce(
       language.t(read ? "navigation.announce.markedRead" : "navigation.announce.markedUnread", {
-        title: titleOf(key),
+        title: source.sessions().find((session) => session.key === key)?.title ?? "",
       }),
     )
   }
@@ -218,33 +198,12 @@ export function NavigationSessions(props: {
   const markSectionRead = (keys: NavigationKey[], read: boolean) => {
     const entries = keys.flatMap((key) => entryOf(key) ?? [])
 
-    entries.forEach((entry) => {
-      if (read) return source.inbox.markViewed(entry)
-
-      entry.ctx.notification.session.markUnread(entry.session.id)
-    })
-    props.navigation.announce(
+    entries.forEach((entry) => source.inbox.setRead(entry, read))
+    announce(
       language.plural(
         read ? "navigation.announce.markedAllRead" : "navigation.announce.markedAllUnread",
         entries.length,
       ),
-    )
-  }
-
-  const newGroup = (key: NavigationKey) => {
-    const existing = props.groups.groups()
-
-    const number = nextManualGroupNumber(existing, (value) =>
-      language.t("navigation.tabGroup.unnamed", { number: value }),
-    )
-
-    props.groups.create(
-      {
-        id: uuid(),
-        name: language.t("navigation.tabGroup.unnamed", { number }),
-        color: nextManualGroupColor(existing),
-      },
-      [key],
     )
   }
 
@@ -254,11 +213,14 @@ export function NavigationSessions(props: {
       settings={settings.navigation.get()}
       now={source.now()}
       servers={source.servers()}
-      groups={props.groups.groups()}
+      groups={groups.groups()}
       loading={source.inbox.loading()}
       actions={props.actions}
       options={<NavigationViewMenu />}
-      onOpen={open}
+      onOpen={(key) => {
+        open(key)
+        props.onNavigate?.()
+      }}
       onToggleSection={(id) => setState("collapsed", id, !state.collapsed[id])}
       onShowMore={(id) => {
         const section = view().sections.find((item) => item.id === id)
@@ -269,7 +231,7 @@ export function NavigationSessions(props: {
       onNewSession={props.onNewSession}
       onMarkSectionRead={markSectionRead}
       onPin={pin}
-      onArchive={(key, archived) => void (archived ? archive.archiveSession(key) : archive.restoreSession(key))}
+      onArchive={setArchived}
       onHide={archive.hideSession}
       onMarkRead={markRead}
       rowActions={(row) => (
@@ -280,7 +242,7 @@ export function NavigationSessions(props: {
             ? toggleRowAction(settings.navigation.get().rowActions, "pin", true)
             : settings.navigation.get().rowActions
           ).filter((action) => action !== "archive" || canArchive(row))}
-          onArchive={(key, archived) => void (archived ? archive.archiveSession(key) : archive.restoreSession(key))}
+          onArchive={setArchived}
           onPin={pin}
           onMarkRead={markRead}
           onHide={archive.hideSession}
@@ -289,9 +251,7 @@ export function NavigationSessions(props: {
       rowMenu={(row, item) =>
         item === "archive" ? (
           <Show when={canArchive(row)}>
-            <Menu.Item
-              onSelect={() => void (away(row) ? archive.restoreSession(row.key) : archive.archiveSession(row.key))}
-            >
+            <Menu.Item onSelect={() => setArchived(row.key, !away(row))}>
               {language.t(away(row) ? "navigation.rowAction.undo.archive" : "navigation.rowAction.archive")}
             </Menu.Item>
           </Show>
@@ -303,9 +263,9 @@ export function NavigationSessions(props: {
           </Show>
         )
       }
-      onRenameGroup={(id, name) => props.groups.rename(id, name)}
-      onRecolorGroup={(id, color) => props.groups.recolor(id, color)}
-      onUngroup={(id) => props.groups.ungroup(id)}
+      onRenameGroup={groups.rename}
+      onRecolorGroup={groups.recolor}
+      onUngroup={groups.ungroup}
       onEditProject={(server, projectID) => {
         const project = projectOf(server, projectID)
 
@@ -316,8 +276,8 @@ export function NavigationSessions(props: {
 
         if (project) projectActions.closeProject(server, project)
       }}
-      onAssignGroup={(key, group) => props.groups.assign(key, group)}
-      onNewGroup={newGroup}
+      onAssignGroup={groups.assign}
+      onNewGroup={groups.create}
       onRename={(key, title) => {
         const entry = entryOf(key)
 
@@ -351,11 +311,8 @@ function canArchive(row: SessionRow) {
 export function createNavigationGroupsPrune(groups: NavigationGroupsStore) {
   const global = useGlobal()
   const servers = useServers()
-  const settings = useSettings()
 
   createEffect(() => {
-    if (!settings.general.newNavigation()) return
-
     servers.visible.forEach((conn) => {
       const server = ServerConnection.key(conn)
 
@@ -373,7 +330,7 @@ export function createNavigationGroupsPrune(groups: NavigationGroupsStore) {
   })
 
   createEffect(() => {
-    if (!settings.general.newNavigation() || !groups.ready()) return
+    if (!groups.ready()) return
 
     groups.prune((key) => {
       const parts = key.split("\0")

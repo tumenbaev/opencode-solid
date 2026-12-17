@@ -1,6 +1,7 @@
 import type { SettingsPage } from "@opencode/plugin/gui"
 import type { useLanguage } from "@/runtime/i18n/language"
 import type { LocalProject } from "@/shell/state/layout"
+import type { NavigationMode } from "@/shell/navigation/model"
 import { displayName } from "@opencode/ui/project-avatar"
 import { clientSettings, projectSettings, serverSettings } from "./search-catalog"
 import { pageIcons, pageLabels } from "./pages"
@@ -25,6 +26,7 @@ export function settingsSearchIndex(input: {
   linux: boolean
   browser: boolean
   mobile: boolean
+  navigation: NavigationMode
   /** The New question UI is switched off, so the classic dock's settings apply. */
   classicQuestions: boolean
   /** The Model roles experiment is switched on, moving title generation and adding subagent models on Roles. */
@@ -107,6 +109,9 @@ export function settingsSearchIndex(input: {
     if (entry.available === "mobile" && !input.mobile) return
 
     if (entry.available === "classic-questions" && !input.classicQuestions) return
+
+    if ((entry.available === "tabs" || entry.available === "sessions") && entry.available !== input.navigation) return
+
     add(entry, { type: "root", tab: entry.tab, target: entry.target }, "")
   })
   plugins.forEach((item) => {

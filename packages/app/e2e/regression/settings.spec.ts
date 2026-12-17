@@ -2454,9 +2454,7 @@ test("providers: a disconnect that finds no stored credentials keeps the provide
 })
 
 // Console sends a workspace without balance or invoicing its priced `opencode` models disabled, so only free ones list.
-for (const models of [
-  { paid: { id: "paid", name: "Paid Model", cost: { input: 3 }, limit: { context: 200_000 } } },
-]) {
+for (const models of [{ paid: { id: "paid", name: "Paid Model", cost: { input: 3 }, limit: { context: 200_000 } } }]) {
   const name = Object.values(models)[0].name
 
   test(`providers: a Console sign-in without Go or workspace connections lists ${name} at once`, async ({
@@ -2766,9 +2764,7 @@ test("models: a Console workspace's provider picked on Providers opens its colla
   await expect(settings.getByRole("switch", { name: "Managed Gemini", exact: true })).toBeVisible()
 })
 
-test("roles: experiment enables Roles page to assign a subagent model with effort and reset it", async ({
-  page,
-}) => {
+test("roles: experiment enables Roles page to assign a subagent model with effort and reset it", async ({ page }) => {
   const patches: unknown[] = []
 
   const { settings } = await open(page, {
@@ -3022,17 +3018,20 @@ test("a pairing code with several addresses keeps the first one that works with 
   await expect(settings.getByText(second, { exact: true })).toHaveCount(0)
 })
 
-test("the Side tabs interface mode switches to vertical tabs and survives reload", async ({ page }) => {
+test("side tab position switches to side tabs and survives reload", async ({ page }) => {
   const { settings } = await open(page)
-  const layout = settings.getByRole("group", { name: "Interface layout", exact: true })
-  await expect(layout.getByRole("radio", { name: "Top tabs", exact: true })).toBeChecked()
-  await layout.getByText("Side tabs", { exact: true }).click()
-  await expect(layout.getByRole("radio", { name: "Side tabs", exact: true })).toBeChecked()
+  await settings.getByRole("tab", { name: "Preferences", exact: true }).click()
+  const position = settings.locator('[data-action="settings-navigation-tab-position"]')
+  await expect(position).toHaveText(/Top/)
+  await position.click()
+  await page.getByRole("option", { name: "Side", exact: true }).click()
+  await expect(position).toHaveText(/Side/)
   await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toBeVisible()
   await expect(page.locator('[data-slot="titlebar-tabs"]')).toHaveCount(0)
 
   await page.reload()
-  await expect(layout.getByRole("radio", { name: "Side tabs", exact: true })).toBeChecked()
+  await settings.getByRole("tab", { name: "Preferences", exact: true }).click()
+  await expect(position).toHaveText(/Side/)
   await expect(page.locator('[data-slot="vertical-tabs-sidebar"]')).toBeVisible()
   await expect(page.locator('[data-slot="titlebar-tabs"]')).toHaveCount(0)
 })

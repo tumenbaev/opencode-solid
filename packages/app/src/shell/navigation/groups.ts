@@ -1,4 +1,6 @@
 import { Schema } from "effect"
+import { uuid } from "@opencode/util/uuid"
+import { useLanguage } from "@/runtime/i18n/language"
 import { Persistence } from "@/runtime/persistence/schema"
 import { Persist, persisted } from "@/runtime/persistence/storage"
 import {
@@ -17,6 +19,21 @@ export const NavigationGroupsSchema = Persistence.struct({
   membership: Persistence.record(Schema.String),
   order: Persistence.array(Schema.String),
 })
+
+const palette = ["blue", "green", "orange", "purple", "cyan", "pink"] as const
+
+function nextManualGroupColor(existing: readonly NavigationGroup[]): GroupColor {
+  const used = new Set(existing.map((group) => group.color))
+  return palette.find((color) => !used.has(color)) ?? palette[existing.length % palette.length] ?? "blue"
+}
+
+function nextManualGroupNumber(existing: readonly NavigationGroup[], formatName: (number: number) => string) {
+  const taken = new Set(existing.map((group) => group.name.trim().toLocaleLowerCase()))
+  for (let n = 1; n <= existing.length; n++) {
+    if (!taken.has(formatName(n).trim().toLocaleLowerCase())) return n
+  }
+  return existing.length + 1
+}
 
 export function createGroup(state: NavigationGroups, group: NavigationGroup, keys: NavigationKey[]) {
   if (state.groups.some((item) => item.id === group.id)) return state
@@ -112,10 +129,12 @@ function updateGroup(state: NavigationGroups, id: string, update: (group: Naviga
 }
 
 /**
- * The manual groups of tabs and of Group by Manual, persisted for every window. Create it once and share it between
+ * Manual groups, persisted for every window. Create the store once and share it between
  * the tabs and the Sessions list: two instances in one window do not see each other's writes.
  */
 export function createNavigationGroups() {
+  const language = useLanguage()
+  const groupName = (number: number) => language.t("navigation.tabGroup.unnamed", { number })
   const [state, setState, , ready] = persisted(
     { ...Persist.global("navigation.groups"), sync: true },
     NavigationGroupsSchema,
@@ -135,9 +154,18 @@ export function createNavigationGroups() {
   return {
     ready,
     state: snapshot,
+    importGroups: (next: NavigationGroups) => setState(next),
     groups: () => state.groups,
     groupOf: (key: NavigationKey) => state.groups.find((group) => group.id === state.membership[key]),
-    create: (group: NavigationGroup, keys: NavigationKey[]) => apply((value) => createGroup(value, group, keys)),
+    create(key: NavigationKey) {
+      const group = {
+        id: uuid(),
+        name: groupName(nextManualGroupNumber(state.groups, groupName)),
+        color: nextManualGroupColor(state.groups),
+      }
+      apply((value) => createGroup(value, group, [key]))
+      return group.id
+    },
     rename: (id: string, name: string) => apply((value) => renameGroup(value, id, name)),
     recolor: (id: string, color: GroupColor) => apply((value) => recolorGroup(value, id, color)),
     ungroup: (id: string) => apply((value) => ungroup(value, id)),

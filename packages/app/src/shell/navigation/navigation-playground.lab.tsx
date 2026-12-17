@@ -66,6 +66,7 @@ import {
 } from "./playground-kit"
 import { laneOf, moveItem, sameLayout, setForm } from "./row-layout"
 import { createNavigationGroupsPrune, createNavigationWindow, NavigationAnnouncer, NavigationSessions } from "./sidebar"
+import { createNavigationActivity } from "./source"
 
 /*
  * A workbench for the New navigation sidebar in Sessions mode. Each preview is its own app runtime (settings, tabs,
@@ -788,8 +789,6 @@ function Pane(props: { id: string; label: string; frame: Frame; world: World; se
 
 const navigationSettings = (settings: ListSettings): NavigationSettings => ({
   ...DEFAULT_NAVIGATION,
-  enabled: true,
-  seeded: true,
   mode: "sessions",
   ...settings,
 })
@@ -825,7 +824,7 @@ function PaneSidebar(props: { frame: Frame; world: World; currentTab: Tab | unde
   const groups = createNavigationGroups()
   createNavigationGroupsPrune(groups)
 
-  const navigation = createNavigationWindow()
+  const navigation = createNavigationWindow(groups, createNavigationActivity(groups.ready))
 
   const navigate = useNavigate()
 
@@ -847,7 +846,6 @@ function PaneSidebar(props: { frame: Frame; world: World; currentTab: Tab | unde
       <div class="flex min-h-0 flex-1 flex-col gap-1">
         <NavigationSessions
           navigation={navigation}
-          groups={groups}
           onNewSession={() => void tabs.newDraft({ server: local, directory: LAB_DIRECTORY })}
           actions={
             <>

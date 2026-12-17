@@ -232,12 +232,12 @@ describe("navigationArchive", () => {
     return { controller, log, selected, announced }
   }
 
-  test("archiving the selected row selects the next one and announces it", async () => {
+  test("archiving announces success and leaves selection to the shared removal event", async () => {
     const run = setup({ selected: key("a") })
 
     expect(await run.controller.archiveSession(key("a"))).toBe(true)
     expect(run.log).toEqual([`archive ${key("a")}`])
-    expect(run.selected).toEqual([key("b")])
+    expect(run.selected).toEqual([])
     expect(run.announced).toEqual(["navigation.announce.archived a"])
   })
 

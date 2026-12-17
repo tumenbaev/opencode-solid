@@ -2,9 +2,8 @@ import { describe, expect, test } from "bun:test"
 import { ServerConnection } from "@/runtime/server/registry"
 import { EMPTY_PINS, type PinsState } from "@/shell/tabs/pins"
 import { tabKey, type Tab } from "@/shell/tabs/tabs"
-import { DEFAULT_TAB_GROUPS_STATE, type TabGroupsState } from "@/shell/titlebar/tab-groups"
 import { EMPTY_NAVIGATION_GROUPS, navigationKey, type NavigationGroups } from "./model"
-import { migratePins, migrateTabGroups } from "./migrate"
+import { migratePins, migrateTabGroups, type LegacyTabGroups } from "./migrate"
 
 const local = ServerConnection.Key.make("local")
 
@@ -24,9 +23,7 @@ const d = session("d")
 
 const key = (tab: Tab) => (tab.type === "session" ? navigationKey(tab.server, tab.sessionId) : "")
 
-const old: TabGroupsState = {
-  ...DEFAULT_TAB_GROUPS_STATE,
-  mode: "none",
+const old: LegacyTabGroups = {
   manualGroups: [
     { id: "g1", name: "Docs", color: "pink" },
     { id: "g2", name: "Bugs", color: "green" },
@@ -77,7 +74,9 @@ describe("migrateTabGroups", () => {
     const once = migrateTabGroups(old, [a, b, c], EMPTY_NAVIGATION_GROUPS)
 
     expect(migrateTabGroups(old, [a, b, c], once)).toBe(once)
-    expect(migrateTabGroups(DEFAULT_TAB_GROUPS_STATE, [a, b], EMPTY_NAVIGATION_GROUPS)).toBe(EMPTY_NAVIGATION_GROUPS)
+    expect(migrateTabGroups({ manualGroups: [], manualAssignments: {} }, [a, b], EMPTY_NAVIGATION_GROUPS)).toBe(
+      EMPTY_NAVIGATION_GROUPS,
+    )
   })
 })
 
@@ -100,6 +99,16 @@ const pins: PinsState = {
 }
 
 describe("migratePins", () => {
+  test("manual tab membership wins over a legacy pin folder without dropping the pin", () => {
+    const manual = migrateTabGroups(old, [b], EMPTY_NAVIGATION_GROUPS)
+    const next = migratePins(["local\0e"], pins, manual)
+
+    expect(next.groups.membership[key(b)]).toBe("g1")
+    expect(next.groups.membership[key(c)]).toBe("f1")
+    expect(next.pins.items).toContainEqual({ type: "session", server: local, sessionId: "e" })
+    expect(next.pins.items).toContainEqual(pins.items[1])
+  })
+
   test("copies each folder into a manual group and leaves the folders in place", () => {
     const next = migratePins([], pins, EMPTY_NAVIGATION_GROUPS)
 

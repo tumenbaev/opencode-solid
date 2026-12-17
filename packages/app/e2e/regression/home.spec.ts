@@ -116,46 +116,19 @@ test("Home keeps the session list in every interface mode", async ({ page }) => 
   await expect(search).toBeVisible()
   await expect(row(page, earlier.title)).toBeVisible()
 
-  // The Inbox mode moves session tabs into the sidebar inbox; Home stays the session list.
-  for (const mode of ["Side tabs", "Inbox", "Top tabs"]) {
+  for (const mode of ["Sessions", "Tabs"]) {
     await page.keyboard.press("Control+,")
     const settings = page.getByTestId("settings-screen")
-    const option = settings.getByRole("radio", { name: mode, exact: true })
-    await settings
-      .getByRole("group", { name: "Interface layout", exact: true })
-      .getByText(mode, { exact: true })
-      .click()
+    await settings.getByRole("tab", { name: "Preferences", exact: true }).click()
+    const navigation = settings.locator('[data-action="settings-navigation-mode"]')
+    const option = navigation.getByRole("radio", { name: mode, exact: true })
+    await navigation.getByText(mode, { exact: true }).click()
     await expect(option).toBeChecked()
     await settings.getByRole("button", { name: "Back to app", exact: true }).click()
     await expect(page).toHaveURL("/")
     await expect(search).toBeVisible()
     await expect(row(page, earlier.title)).toBeVisible()
   }
-})
-
-test("choosing Customize replaces Home with Settings in desktop side tabs", async ({ page }) => {
-  await mockWorkspace(page, {
-    name: "Website",
-    sessions: [],
-    seed: { settings: { appearance: { tabLayout: "vertical" } } },
-  })
-  await page.goto(`/e2e/utils/windows-menu.html?${new URLSearchParams({ server: SERVER })}`)
-  const sidebar = page.locator("#vertical-tabs-sidebar")
-
-  const main = page.getByRole("main")
-
-  await expect(sidebar.getByRole("button", { name: "Home", exact: true })).toBeVisible()
-  await main.getByRole("button", { name: "Settings", exact: true }).click()
-  await main.getByRole("tab", { name: "Experimental", exact: true }).click()
-  await main.locator('[data-action="settings-sidebar-organize"]').click()
-  await page.getByRole("option", { name: "Customize", exact: true }).click()
-  await expect(sidebar.getByRole("button", { name: "Home", exact: true })).toHaveCount(0)
-  await main.getByRole("button", { name: "Back to app", exact: true }).click()
-  const recent = main.getByLabel("Recent sessions", { exact: true })
-  await expect(recent.getByRole("button", { name: "New session", exact: true })).toBeVisible()
-  await expect(sidebar.getByRole("button", { name: "View options", exact: true })).toBeVisible()
-  await sidebar.getByRole("button", { name: "Settings", exact: true }).click()
-  await expect(page.getByTestId("settings-screen")).toBeVisible()
 })
 
 test("a working Home session keeps its project avatar and shows its activity ring at the end of the row", async ({

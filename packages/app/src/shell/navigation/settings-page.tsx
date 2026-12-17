@@ -11,7 +11,6 @@ import { SettingsList } from "@/settings/list"
 import { useSettings } from "@/settings/model"
 import { SettingsRow } from "@/settings/row"
 import "@/settings/settings.css"
-import "@/settings/general/interface-mode.css"
 import {
   AUTO_ARCHIVES,
   DEFAULT_CUSTOM_LAYOUT,
@@ -29,8 +28,8 @@ import { useNavigationServerCount } from "./source"
 import { toggleRowAction } from "./row-actions"
 
 /**
- * Settings → Preferences → Navigation while New navigation is on: Layout, then Tab position (Tabs) or every list
- * setting (Sessions). Tabs have no Group by: tab groups are made from a tab's menu.
+ * Settings → Preferences → Navigation: Layout, then Tab position (Tabs) or list settings (Sessions).
+ * Tabs have no Group by: tab groups are made from a tab's menu.
  */
 export function NavigationSettingsSection() {
   const language = useLanguage()
@@ -53,9 +52,9 @@ export function NavigationSettingsSection() {
     ))
 
   return (
-    <>
-      <section class="settings-section" aria-label={language.t("navigation.page.title")}>
-        <h3 class="settings-section-title">{language.t("navigation.page.title")}</h3>
+    <section class="settings-section" aria-label={language.t("navigation.page.title")}>
+      <h3 class="settings-section-title">{language.t("navigation.page.title")}</h3>
+      <Show when={settings.ready()}>
         <SettingsList>
           <NavigationModeRow />
           <Show when={navigation().mode === "tabs"}>
@@ -120,17 +119,14 @@ export function NavigationSettingsSection() {
                 />
               </div>
             </SettingsRow>
-          </Show>
-          <Show when={navigation().mode === "sessions"}>
             <SessionListRows />
           </Show>
         </SettingsList>
-      </section>
-    </>
+      </Show>
+    </section>
   )
 }
 
-/** The Navigation cards (Settings → General), with Sessions in place of List. */
 function NavigationModeRow() {
   const language = useLanguage()
 
@@ -158,10 +154,7 @@ function NavigationModeRow() {
                 checked={mode() === option}
                 onChange={() => settings.navigation.set({ mode: option })}
               />
-              <ModeSketch
-                slot="navigation-mode-sketch"
-                mode={option === "sessions" ? "list" : settings.navigation.get().tabPosition}
-              />
+              <ModeSketch mode={option === "sessions" ? "list" : settings.navigation.get().tabPosition} />
               <span data-slot="navigation-mode-name">{language.t(`navigation.setting.mode.${option}`)}</span>
               <Show when={mode() === option}>
                 <ModeCheck />

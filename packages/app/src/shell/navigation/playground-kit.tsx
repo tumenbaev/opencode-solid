@@ -763,10 +763,7 @@ export function PlaygroundWindow(props: {
 
   const windowStorage = storage(`opencode.window.${props.seed.windowID}.dat`)
 
-  storage().setItem(
-    "settings.v3",
-    JSON.stringify({ navigation: { ...DEFAULT_NAVIGATION, enabled: true, seeded: true, ...props.seed.navigation } }),
-  )
+  storage().setItem("settings.v3", JSON.stringify({ navigation: { ...DEFAULT_NAVIGATION, ...props.seed.navigation } }))
   windowStorage.setItem("tabs", JSON.stringify(props.seed.tabs))
   windowStorage.setItem("navigation.tabs", JSON.stringify({ collapsed: props.seed.collapsed ?? {} }))
   storage("opencode.global.dat").setItem(

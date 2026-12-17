@@ -50,6 +50,16 @@
   flex-direction: column;
 }
 
+[data-slot="mobile-tabs-drawer-list"] [data-component="navigation-list"] {
+  height: 65dvh;
+  --sidebar-inset-start: 8px;
+  --sidebar-inset-end: 8px;
+}
+
+[data-slot="mobile-tabs-drawer-list"] [data-slot="navigation-scroll"] {
+  overscroll-behavior: contain;
+}
+
 [data-slot="mobile-tabs-actions"] {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

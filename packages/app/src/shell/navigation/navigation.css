@@ -1,4 +1,4 @@
-/* New navigation Sessions list. Rows are the tab rows (tab-nav.css); only what the list adds is styled here. */
+/* Sessions list. Rows are the tab rows (tab-nav.css); only what the list adds is styled here. */
 
 /* The Customize button sits at the end of the New session row, so the label stops short of it. */
 [data-slot="navigation-new-session-row"] > [data-titlebar-tab-action] {

@@ -113,7 +113,7 @@ describe("route tab sync", () => {
     expect(result.state).toMatchObject({ tab: "adding", lookup: "resolved" })
   })
 
-  test("the Inbox layout routes to a session without opening its tab", () => {
+  test("the Sessions layout routes to a session without opening its tab", () => {
     const result = replay([
       sync(snapshot("ses_root", { rootID: "ses_root", addsTabs: false })),
       sync(

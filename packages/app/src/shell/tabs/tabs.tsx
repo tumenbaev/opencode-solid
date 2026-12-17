@@ -125,7 +125,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       key: undefined,
     })
 
-    const [info, setInfo, , infoReady] = persisted(Persist.window("tabs.info"), TabStorage.Infos, {})
+    const [info, setInfo] = persisted(Persist.window("tabs.info"), TabStorage.Infos, {})
     const [regions, setRegions, , regionsReady] = persisted(Persist.window("tabs.panes"), TabStorage.Regions, {})
     // Whether the side region is open in every tab while the shared side panel setting is on.
     const [sharedSide, setSharedSide] = persisted(Persist.window("tabs.panes.shared"), TabStorage.SharedSide, {})
@@ -409,8 +409,22 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       }
 
       const href = tabHref(tab)
-      setRecentKey(tabKey(tab))
+      if (tab.type === "draft" || settings.navigation.get().mode === "tabs") setRecentKey(tabKey(tab))
       navigate(href, { state })
+    }
+
+    // Home and Automations toggle back to the route we left, even if it has no tab.
+    // Keep this separate from the last open tab so switching layouts does not lose it.
+    let returnSession: SessionTab | undefined
+    const rememberSource = (current?: Tab) => {
+      const route = currentRoute()
+      returnSession = route.type === "session" && settings.navigation.get().mode === "sessions" ? route : undefined
+      if (!returnSession && current && current !== preview.current()) setRecentKey(tabKey(current))
+    }
+    const returnTarget = () => {
+      if (returnSession && settings.navigation.get().mode === "sessions" && !isHiddenServerTab(returnSession))
+        return returnSession
+      return visibleTabs().find((tab) => tabKey(tab) === recentKey())
     }
 
     const disposeTab = (tab: Tab) => {
@@ -517,10 +531,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         return open.find((tab) => tabKey(tab) === recentKey()) ?? open.at(-1)
       },
       lastTarget: () => recent.target,
-      rememberTarget(server: ServerConnection.Key, directory: string | undefined) {
-        if (recent.target?.server === server && recent.target.directory === directory) return
-        setRecent("target", { server, directory })
-      },
       preview: preview.current,
       previewSession(tab: Omit<SessionTab, "type">) {
         void startTransition(() => preview.open(tab))
@@ -552,8 +562,12 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
           (current ? findSessionTab([current], server, sessionID) : undefined)
         )
       },
-      addSessionTab: (tab: Omit<SessionTab, "type">) => {
+      addSessionTab: (tab: Omit<SessionTab, "type">, options?: { background?: boolean }) => {
         const next = { type: "session" as const, ...tab }
+
+        // Home, Search, notifications and deep links all request a navigation target here.
+        // Sessions routes directly; only an explicit background open needs a stored tab.
+        if (!options?.background && settings.navigation.get().mode === "sessions") return next
 
         const current = preview.current()
 
@@ -841,6 +855,8 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       },
       removeSessions: (input: SessionTabsRemovedDetail) => {
         const targetServer = input.server
+        if (returnSession?.server === targetServer && input.sessionIDs.includes(returnSession.sessionId))
+          returnSession = undefined
 
         const current = preview.current()
 
@@ -898,7 +914,8 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
               }),
             )
 
-            if (moved && !removedSessionSuccessor?.(input)) {
+            // Sessions may be displaying a route that never had a tab.
+            if (!removedSessionSuccessor?.(input) && moved) {
               if (moved.next) navigateTab(moved.next)
               else navigate("/")
             }
@@ -966,25 +983,19 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
             return
           }
 
-          const tab = visibleTabs().find((tab) => tabKey(tab) === recentKey())
+          const tab = returnTarget()
 
           if (tab) navigateTab(tab)
 
           return
         }
 
-        if (input.current) {
-          if (input.current !== preview.current()) setRecentKey(tabKey(input.current))
-          navigate("/")
-
-          return
-        }
-
+        rememberSource(input.current)
         navigate("/")
       },
       toggleAutomations(input: { automations: boolean; current?: Tab }) {
         if (input.automations) {
-          const tab = visibleTabs().find((tab) => tabKey(tab) === recentKey())
+          const tab = returnTarget()
 
           if (tab) {
             navigateTab(tab)
@@ -997,10 +1008,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
           return
         }
 
-        if (input.current) {
-          setRecentKey(tabKey(input.current))
-        }
-
+        rememberSource(input.current)
         navigate("/automations")
       },
       state<T>(tab: Tab, name: string, init: () => T) {
@@ -1065,8 +1073,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       info,
       closed,
       ready,
-      infoReady,
-      recentReady,
       recentKey,
       closedReady,
       regionsReady,

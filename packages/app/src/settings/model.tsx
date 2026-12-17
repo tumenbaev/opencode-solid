@@ -8,21 +8,7 @@ import { persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ScopedKey, type ServerScope } from "@/runtime/server/scope"
-import {
-  AUTO_ARCHIVES,
-  DEFAULT_NAVIGATION,
-  GROUP_BYS,
-  ITEM_FORMS,
-  NAVIGATION_MODES,
-  ROW_ACTIONS,
-  ROW_DETAILS,
-  ROW_ITEMS,
-  SHOW_DAYS,
-  SHOW_WINDOWS,
-  TAB_POSITIONS,
-  type NavigationSettings,
-} from "@/shell/navigation/model"
-import { normalizeLayout } from "@/shell/navigation/row-layout"
+import { createNavigationSettings, navigationSchema } from "./navigation-preferences"
 
 export type Settings = typeof settingsSchema.Type
 
@@ -43,9 +29,7 @@ export const MODEL_PRESET_STYLES = ["off", "group"] as const
 
 export type ModelPresetStyle = (typeof MODEL_PRESET_STYLES)[number]
 
-export type SidebarOrganize = Exclude<Settings["general"]["sidebarOrganize"], "projects">
-
-export type TabLayout = Settings["appearance"]["tabLayout"]
+export type { TabLayout } from "./navigation-preferences"
 
 export type ReduceMotion = Settings["appearance"]["reduceMotion"]
 
@@ -160,12 +144,10 @@ const generalSchema = Persistence.struct({
   newCodeModeTimeline: Persistence.optional(Schema.Boolean),
   // Dedicated Settings → Roles page for assigning models to subagents and background tasks.
   modelRoles: Persistence.optional(Schema.Boolean),
-  // Browser-style session tab grouping across vertical and horizontal tabs.
-  tabGroups: Persistence.optional(Schema.Boolean),
   // One side panel open state for every session tab, instead of one per tab.
   sharedSidePanel: Persistence.optional(Schema.Boolean),
-  // "projects" is retired; `resolveSidebarOrganize` moves it to its replacement.
-  sidebarOrganize: Schema.Literals(["projects", "list", "customize", "recent", "consolidated"]),
+  // Old layouts are only read to derive the initial Navigation preferences.
+  sidebarOrganize: Persistence.optional(Schema.Literals(["projects", "list", "customize", "recent", "consolidated"])),
   mobileTitlebarPosition: Schema.Literals(["top", "bottom"]),
   immersiveReading: Persistence.optional(Schema.Boolean),
   // Owned by the review plugin, which copies it out once; kept so settings rewrites cannot drop it first.
@@ -181,11 +163,9 @@ const appearanceSchema = Persistence.struct({
   mono: Schema.String,
   sans: Schema.String,
   terminal: Schema.String,
-  // "inbox" is experimental: the vertical layout with a server-wide session inbox in place of tabs.
-  tabLayout: Schema.Literals(["horizontal", "vertical", "inbox"]),
-  // Prototype (local/dev desktop builds): tabs at `tabLayout`'s position, or one list of every session.
+  // Old layouts are only read to derive the initial Navigation preferences.
+  tabLayout: Persistence.optional(Schema.Literals(["horizontal", "vertical", "inbox"])),
   navigation: Persistence.optional(Schema.Literals(["tabs", "list"])),
-  // Prototype: open tabs grouped by their project or server.
   tabGrouping: Persistence.optional(Schema.Literals(["none", "project", "server"])),
   sidebarOpen: Persistence.optional(Schema.Boolean),
   reduceMotion: Schema.Literals(["system", "on", "off"]),
@@ -205,42 +185,6 @@ const workspacesSchema = Persistence.struct({
   lastUsed: Persistence.record(
     Schema.Literals(["local", "workspace"]).pipe(Schema.catchDecoding(() => Effect.succeed(Option.none()))),
   ),
-})
-
-const rowItemsSchema = Persistence.array(Schema.Literals(ROW_ITEMS))
-
-// The New navigation experiment. Every field is optional and decodes on its own, so one bad value falls back to its
-// default (`DEFAULT_NAVIGATION`) without resetting the rest.
-const navigationSchema = Persistence.struct({
-  enabled: Persistence.optional(Schema.Boolean),
-  seeded: Persistence.optional(Schema.Boolean),
-  mode: Persistence.optional(Schema.Literals(NAVIGATION_MODES)),
-  tabPosition: Persistence.optional(Schema.Literals(TAB_POSITIONS)),
-  // "manual" was a Group by choice before groups always showed first; it reads as Don't group.
-  groupBy: Persistence.optional(Schema.Literals([...GROUP_BYS, "manual"])),
-  rowDetails: Persistence.optional(Schema.Literals(ROW_DETAILS)),
-  rowLayout: Persistence.optional(
-    Persistence.struct({
-      line1: rowItemsSchema,
-      line2: rowItemsSchema,
-      line3: Persistence.optional(rowItemsSchema),
-      hidden: rowItemsSchema,
-      forms: Persistence.struct({
-        branch: Schema.Literals(ITEM_FORMS),
-        worktree: Persistence.optional(Schema.Literals(ITEM_FORMS)),
-        server: Schema.Literals(ITEM_FORMS),
-        projectName: Persistence.optional(Schema.Literals(ITEM_FORMS)),
-      }),
-    }),
-  ),
-  // "5", "10" and "30" were counts before Show became a time window; they read as Last 7 days.
-  show: Persistence.optional(Schema.Literals([...SHOW_WINDOWS, "5", "10", "30"])),
-  showDays: Persistence.optional(Schema.Number),
-  rowActions: Persistence.optional(Persistence.array(Schema.Literals(ROW_ACTIONS))),
-  subagents: Persistence.optional(Schema.Boolean),
-  archived: Persistence.optional(Schema.Boolean),
-  runningAtBottom: Persistence.optional(Schema.Boolean),
-  autoArchive: Persistence.optional(Schema.Literals(AUTO_ARCHIVES)),
 })
 
 const notificationsSchema = Persistence.struct({
@@ -383,13 +327,12 @@ export const defaultSettings: Settings = {
     timelineWidth: "comfortable",
     foldUserMessages: false,
     wrapCodeBlocks: false,
-    sidebarOrganize: "list",
     mobileTitlebarPosition: "top",
     immersiveReading: true,
     followUpBehavior: "steer",
     questionSubmitKey: "enter",
   },
-  appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "horizontal", reduceMotion: "system" },
+  appearance: { fontSize: 14, mono: "", sans: "", terminal: "", reduceMotion: "system" },
   keybinds: {},
   permissions: { autoApprove: false, autoApproveProjects: {} },
   workspaces: { defaultDestination: "last-used", lastUsed: {} },
@@ -411,92 +354,14 @@ function withFallback<T>(read: () => T | undefined, fallback: T) {
   return createMemo(() => read() ?? fallback)
 }
 
-/** Only local/dev desktop builds offer the Recent side-tab organization. */
-export function recentSessionsAvailable(platform: "web" | "desktop", channel: ImportMetaEnv["VITE_OPENCODE_CHANNEL"]) {
-  return platform === "desktop" && (channel === "local" || channel === "dev")
-}
-
-/**
- * Local and dev builds, and any dev server (`bun dev`, which sets no channel), offer the New navigation experiment, on
- * desktop and web alike: unlike the Recent and Consolidated prototypes it needs nothing desktop-only.
- */
-function clampDays(days: number | undefined) {
-  if (days === undefined || !Number.isFinite(days)) return SHOW_DAYS.default
-
-  return Math.min(SHOW_DAYS.max, Math.max(SHOW_DAYS.min, Math.round(days)))
-}
-
-export function newNavigationAvailable(channel: ImportMetaEnv["VITE_OPENCODE_CHANNEL"], dev = false) {
-  return channel === "local" || channel === "dev" || dev
-}
-
-/** Stored New navigation settings over their defaults, with row actions in their fixed order. */
-export function resolveNavigation(stored: Settings["navigation"]): NavigationSettings {
-  const rowActions = stored?.rowActions ?? DEFAULT_NAVIGATION.rowActions
-
-  return {
-    enabled: stored?.enabled ?? DEFAULT_NAVIGATION.enabled,
-    seeded: stored?.seeded ?? DEFAULT_NAVIGATION.seeded,
-    mode: stored?.mode ?? DEFAULT_NAVIGATION.mode,
-    tabPosition: stored?.tabPosition ?? DEFAULT_NAVIGATION.tabPosition,
-    groupBy: stored?.groupBy === "manual" ? "none" : (stored?.groupBy ?? DEFAULT_NAVIGATION.groupBy),
-    rowDetails: stored?.rowDetails ?? DEFAULT_NAVIGATION.rowDetails,
-    rowLayout: stored?.rowLayout && normalizeLayout(stored.rowLayout),
-    show: SHOW_WINDOWS.find((value) => value === stored?.show) ?? DEFAULT_NAVIGATION.show,
-    showDays: clampDays(stored?.showDays),
-    rowActions: ROW_ACTIONS.filter((action) => rowActions.includes(action)),
-    subagents: stored?.subagents ?? DEFAULT_NAVIGATION.subagents,
-    archived: stored?.archived ?? DEFAULT_NAVIGATION.archived,
-    runningAtBottom: stored?.runningAtBottom ?? DEFAULT_NAVIGATION.runningAtBottom,
-    autoArchive: stored?.autoArchive ?? DEFAULT_NAVIGATION.autoArchive,
-  }
-}
-
-/** Projects moved to Consolidated where this build offers it (local/dev desktop), and to Customize elsewhere. */
-export function resolveSidebarOrganize(
-  value: Settings["general"]["sidebarOrganize"] | undefined,
-  options: readonly SidebarOrganize[],
-): SidebarOrganize {
-  if (value === "projects") return options.includes("consolidated") ? "consolidated" : "customize"
-
-  return value && options.includes(value) ? value : "list"
-}
-
 export const { use: useSettings, provider: SettingsProvider } = createSimpleContext({
   name: "Settings",
   gate: false,
   init: () => {
-    const [store, setStore, , ready] = persisted(
-      { key: "settings.v3", sync: true },
-      settingsPersistence,
-      defaultSettings,
-    )
-
-    const prototypes = recentSessionsAvailable(usePlatform().platform, import.meta.env.VITE_OPENCODE_CHANNEL)
-
-    // Fixture builds offer it too, so e2e can switch it on. It stays off until switched on.
-    const navigationAvailable =
-      newNavigationAvailable(import.meta.env.VITE_OPENCODE_CHANNEL, import.meta.env.DEV) ||
-      import.meta.env.VITE_OPENCODE_TEST_FIXTURES === "1"
-
-    const navigation = createMemo(() => resolveNavigation(store.navigation))
-
-    const sidebarOrganizeOptions: SidebarOrganize[] = prototypes
-      ? ["list", "customize", "recent", "consolidated"]
-      : ["list", "customize"]
-
-    const newNavigation = createMemo(() => navigationAvailable && navigation().enabled)
-
-    // While New navigation is on, Tab groups, Organize vertical sidebar and the Inbox layout read as off, here and in
-    // `tabGroups` and `tabLayout`, so their readers need no check. Their stored values stay for when it turns off.
-    const sidebarOrganize = createMemo(() =>
-      newNavigation() ? "list" : resolveSidebarOrganize(store.general?.sidebarOrganize, sidebarOrganizeOptions),
-    )
-
-    const tabGroups = withFallback(
-      () => store.general?.tabGroups,
-      import.meta.env.DEV && import.meta.env.VITE_OPENCODE_TEST_FIXTURES !== "1",
-    )
+    const platform = usePlatform()
+    const settings = persisted({ key: "settings.v3", sync: true }, settingsPersistence, defaultSettings, platform)
+    const [store, setStore] = settings
+    const { ready, tabLayout, homeSearch, ...navigation } = createNavigationSettings(settings, platform)
 
     const showCustomAgents = withFallback(
       () => store.general?.showCustomAgents,
@@ -586,10 +451,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setModelRoles(value: boolean) {
           setStore("general", "modelRoles", value)
         },
-        tabGroups: createMemo(() => !newNavigation() && tabGroups()),
-        setTabGroups(value: boolean) {
-          setStore("general", "tabGroups", value)
-        },
         sharedSidePanel: withFallback(() => store.general?.sharedSidePanel, false),
         setSharedSidePanel(value: boolean) {
           setStore("general", "sharedSidePanel", value)
@@ -606,14 +467,6 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         questionComposer: withFallback(() => store.general?.questionComposer, true),
         setQuestionComposer(value: boolean) {
           setStore("general", "questionComposer", value)
-        },
-        newNavigationAvailable: navigationAvailable,
-        /** The New navigation experiment is on: switched on and offered by this build. */
-        newNavigation,
-        sidebarOrganizeOptions,
-        sidebarOrganize,
-        setSidebarOrganize(value: SidebarOrganize) {
-          setStore("general", "sidebarOrganize", value)
         },
         mobileTitlebarPosition: withFallback(
           () => store.general?.mobileTitlebarPosition,
@@ -641,14 +494,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       visibility: {
         customAgents: showCustomAgents,
       },
-      navigation: {
-        /** Every New navigation setting, defaults filled in. Read the effective switch with `general.newNavigation()`. */
-        get: navigation,
-        set(value: Partial<NavigationSettings>) {
-          // Whole values per key from a fresh copy, so a list replaces the stored one and never aliases a constant.
-          setStore("navigation", (current) => ({ ...current, ...structuredClone(unwrap(value)) }))
-        },
-      },
+      navigation,
       appearance: {
         fontSize: withFallback(() => store.appearance?.fontSize, defaultSettings.appearance.fontSize),
         setFontSize(value: number) {
@@ -666,43 +512,8 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setTerminalFont(value: string) {
           setStore("appearance", "terminal", value.trim() ? value : "")
         },
-        // The List layout always uses the sidebar, and the prototype has no Inbox, so both read as side tabs.
-        tabLayout: createMemo((): TabLayout => {
-          const stored = store.appearance?.tabLayout ?? defaultSettings.appearance.tabLayout
-          const prototype = sidebarOrganize() === "consolidated"
-
-          // New navigation places itself: Tabs at the top use the titlebar row, everything else the sidebar.
-          if (newNavigation()) {
-            return navigation().mode === "tabs" && navigation().tabPosition === "top" ? "horizontal" : "vertical"
-          }
-
-          if (prototype && (store.appearance?.navigation === "list" || stored === "inbox")) return "vertical"
-
-          return stored
-        }),
-        /** Where tabs go when the prototype's Tabs layout is chosen, whatever the List layout forces meanwhile. */
-        tabPosition: createMemo(() => (store.appearance?.tabLayout === "horizontal" ? "horizontal" : "vertical")),
-        setTabLayout(value: TabLayout) {
-          setStore("appearance", "tabLayout", value)
-        },
-        /** The navigation prototype (Experimental → Consolidated): pinned sessions and groups, and Tabs or List. */
-        navigationPrototype: createMemo(() => sidebarOrganize() === "consolidated"),
-        /** Search lives on Home and the sidebar has no Search button: the prototype, and New navigation's Sessions. */
-        homeSearch: createMemo(
-          () => sidebarOrganize() === "consolidated" || (newNavigation() && navigation().mode === "sessions"),
-        ),
-        navigation: createMemo(() =>
-          sidebarOrganize() === "consolidated" && store.appearance?.navigation === "list" ? "list" : "tabs",
-        ),
-        setNavigation(value: "tabs" | "list") {
-          setStore("appearance", "navigation", value)
-        },
-        tabGrouping: createMemo(() =>
-          sidebarOrganize() === "consolidated" ? (store.appearance?.tabGrouping ?? "none") : "none",
-        ),
-        setTabGrouping(value: "none" | "project" | "server") {
-          setStore("appearance", "tabGrouping", value)
-        },
+        tabLayout,
+        homeSearch,
         sidebarOpen: withFallback(() => store.appearance?.sidebarOpen, true),
         setSidebarOpen(value: boolean) {
           setStore("appearance", "sidebarOpen", value)

@@ -1,9 +1,6 @@
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js"
 import { useLocation, useNavigate } from "@solidjs/router"
 import { usePlatform } from "@/runtime/platform/platform"
-import { useSettingsSurface } from "@/settings/surface"
-import { useProjectNavigation } from "@/shell/project-navigation"
-import { tabHref, useTabs } from "@/shell/tabs/tabs"
 import {
   INITIAL_TITLEBAR_HISTORY_STATE,
   transitionTitlebarHistory,
@@ -25,12 +22,6 @@ export function createTitlebarHistory() {
   }
 
   // The desktop memory router does not retain location state on traversal.
-  const projectNavigation = useProjectNavigation()
-
-  const settings = useSettingsSurface()
-
-  const tabs = useTabs()
-
   const [historyState, setHistoryState] = createSignal(INITIAL_TITLEBAR_HISTORY_STATE)
   let settleTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -62,14 +53,7 @@ export function createTitlebarHistory() {
   onCleanup(() => dispatch({ type: "disposed" }))
 
   return {
-    back: () => {
-      if (!projectNavigation() || !settings.active()) return dispatch({ type: "back" })
-      const source = settings.route()
-
-      const tab = tabs.restoreReady() && tabs.restoreTab(source)
-
-      dispatch({ type: "back", destination: tab ? { url: tabHref(tab) } : { url: "/", state: { source } } })
-    },
+    back: () => dispatch({ type: "back" }),
     forward: () => dispatch({ type: "forward" }),
   }
 }

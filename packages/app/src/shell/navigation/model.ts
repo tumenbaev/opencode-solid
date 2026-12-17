@@ -1,5 +1,4 @@
 import type { ServerConnection } from "@/runtime/server/registry"
-import { TAB_GROUP_COLORS, type TabGroupColor } from "@/shell/titlebar/tab-groups"
 
 export const NAVIGATION_MODES = ["tabs", "sessions"] as const
 
@@ -99,10 +98,6 @@ export const DEFAULT_CUSTOM_LAYOUT: RowLayout = {
 
 /** Persisted under `settings.v3` → `navigation`. Read with `settings.navigation.get()`, write with `.set(partial)`. */
 export type NavigationSettings = {
-  /** The experiment switch. Read the effective value with `settings.general.newNavigation()`. */
-  enabled: boolean
-  /** First-enable seeding (`seedNavigation`) has run. It never runs again. */
-  seeded: boolean
   mode: NavigationMode
   tabPosition: TabPosition
   groupBy: GroupBy
@@ -123,17 +118,14 @@ export type NavigationSettings = {
   autoArchive: AutoArchive
 }
 
-/** What a never-seeded store reads as. Seeding replaces mode and the rest from the current layout on first enable. */
 export const DEFAULT_NAVIGATION: NavigationSettings = {
-  enabled: false,
-  seeded: false,
-  mode: "sessions",
-  tabPosition: "side",
+  mode: "tabs",
+  tabPosition: "top",
   groupBy: "none",
   rowDetails: "compact",
-  show: "week",
+  show: "all",
   showDays: SHOW_DAYS.default,
-  rowActions: ["archive"],
+  rowActions: ["pin"],
   subagents: false,
   archived: false,
   runningAtBottom: false,
@@ -206,9 +198,9 @@ export type NavServer = { key: ServerConnection.Key; name: string }
 
 export type NavProject = { server: ServerConnection.Key; id: string; name: string }
 
-export const GROUP_COLORS = TAB_GROUP_COLORS
+export const GROUP_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "gray"] as const
 
-export type GroupColor = TabGroupColor
+export type GroupColor = (typeof GROUP_COLORS)[number]
 
 export type NavigationGroup = { id: string; name: string; color: GroupColor }
 
@@ -339,20 +331,6 @@ export type ListView = {
   order: RowKey[]
   /** No session at all. */
   empty: boolean
-}
-
-/** The current layout, read once on first enable. Values as the settings accessors return them. */
-export type SeedInput = {
-  tabLayout: "horizontal" | "vertical" | "inbox"
-  sidebarOrganize: "list" | "customize" | "recent" | "consolidated"
-  tabGroups: boolean
-  /** The Consolidated prototype's Tabs or List (`settings.appearance.navigation()`). */
-  prototypeNavigation: "tabs" | "list"
-  /** Its tab grouping (`settings.appearance.tabGrouping()`). */
-  prototypeGrouping: "none" | "project" | "server"
-  /** Customize's show-subagents choice, when that organization is active. */
-  customizeSubagents: boolean
-  current: NavigationSettings
 }
 
 /** How often auto-archive runs after its first run at start. */

@@ -1,22 +1,23 @@
 import { describe, expect, test } from "bun:test"
 import { Schema } from "effect"
+import { createRoot } from "solid-js"
 import { timelinePresets } from "@opencode/session-ui/timeline/detail"
 import { Persistence } from "@/runtime/persistence/schema"
+import type { Platform } from "@/runtime/platform/platform"
+import { flushPersisted } from "@/runtime/persistence/persist"
+import { persisted } from "@/runtime/persistence/storage"
 import { DEFAULT_NAVIGATION } from "@/shell/navigation/model"
 import {
   settingsSchema,
   settingsPersistence,
   defaultSettings,
-  recentSessionsAvailable,
-  resolveSidebarOrganize,
-  newNavigationAvailable,
-  resolveNavigation,
   monoDefault,
   monoFontFamily,
   sansDefault,
   sansFontFamily,
   terminalFontFamily,
 } from "./model"
+import { createNavigationSettings, resolveNavigation } from "./navigation-preferences"
 
 const schema = Persistence.withInitial(settingsPersistence, defaultSettings)
 
@@ -104,7 +105,6 @@ describe("settings schema", () => {
         timelineWidth: "comfortable",
         foldUserMessages: false,
         wrapCodeBlocks: false,
-        sidebarOrganize: "list",
         mobileTitlebarPosition: "top",
         immersiveReading: true,
         followUpBehavior: "steer",
@@ -115,7 +115,6 @@ describe("settings schema", () => {
         mono: "",
         sans: "",
         terminal: "",
-        tabLayout: "horizontal",
         reduceMotion: "system",
       },
       keybinds: {},
@@ -140,23 +139,6 @@ describe("settings schema", () => {
     expect(decode({ general: { mobileTitlebarPosition: "bottom" } }).general.immersiveReading).toBe(true)
     const settings = decode({ general: { immersiveReading: false } })
     expect(decode(encode(settings)).general.immersiveReading).toBe(false)
-  })
-
-  test.each(["list", "projects", "customize", "recent", "consolidated"])(
-    "round trips saved side-tab organization %s",
-    (mode) => {
-      const settings = decode({ general: { sidebarOrganize: mode } })
-      expect(decode(encode(settings)).general.sidebarOrganize).toBe(mode)
-    },
-  )
-
-  test("the retired Projects organization moves to Consolidated where offered, and to Customize elsewhere", () => {
-    expect(resolveSidebarOrganize("projects", ["list", "customize", "recent", "consolidated"])).toBe("consolidated")
-    expect(resolveSidebarOrganize("projects", ["list", "customize"])).toBe("customize")
-  })
-
-  test("the retired Recent sessions switch does not opt into Recent organization", () => {
-    expect(decode({ general: { recentSessions: true } }).general.sidebarOrganize).toBe("list")
   })
 
   test("defaults invalid preferences locally while retaining valid siblings", () => {
@@ -189,8 +171,8 @@ describe("settings schema", () => {
       questionSubmitKey: "enter",
       backgroundActivity: "left",
       timelineWidth: "comfortable",
-      sidebarOrganize: "list",
     })
+    expect(settings.general.sidebarOrganize).toBeUndefined()
     expect(settings.appearance).toEqual({
       fontSize: 14,
       mono: "Custom Mono",
@@ -235,11 +217,6 @@ describe("settings schema", () => {
   })
 })
 
-test.each(["local", "dev", "beta", "prod", undefined] as const)("Recent availability in %s", (channel) => {
-  expect(recentSessionsAvailable("desktop", channel)).toBe(channel === "local" || channel === "dev")
-  expect(recentSessionsAvailable("web", channel)).toBe(false)
-})
-
 test("font defaults are Inter and OpenMono", () => {
   expect(sansDefault).toBe("Inter")
   expect(monoDefault).toBe("OpenMono")
@@ -259,12 +236,7 @@ test.each([
   expect(family(font)).toStartWith(prefix)
 })
 
-describe("New navigation settings", () => {
-  test("reads as the defaults until something is stored", () => {
-    expect(decode({}).navigation).toBeUndefined()
-    expect(resolveNavigation(undefined)).toEqual(DEFAULT_NAVIGATION)
-  })
-
+describe("Navigation settings", () => {
   test("drops invalid fields and keeps valid siblings", () => {
     const settings = decode({
       navigation: {
@@ -281,8 +253,8 @@ describe("New navigation settings", () => {
 
     expect(resolveNavigation(settings.navigation)).toEqual({
       ...DEFAULT_NAVIGATION,
-      enabled: true,
       mode: "tabs",
+      tabPosition: "side",
       show: "week",
       rowActions: ["pin", "archive"],
       rowLayout: {
@@ -294,6 +266,7 @@ describe("New navigation settings", () => {
       },
     })
     expect(settings.navigation).not.toHaveProperty("rowsPerGroup")
+    expect(settings.navigation).not.toHaveProperty("seeded")
     expect(decode(encode(settings))).toEqual(settings)
   })
 
@@ -342,12 +315,108 @@ describe("New navigation settings", () => {
     ])
   })
 
-  test("is offered on local and dev builds and on any dev server", () => {
-    expect(newNavigationAvailable("local")).toBe(true)
-    expect(newNavigationAvailable("dev")).toBe(true)
-    expect(newNavigationAvailable("beta")).toBe(false)
-    expect(newNavigationAvailable("prod")).toBe(false)
-    expect(newNavigationAvailable(undefined, true)).toBe(true)
-    expect(newNavigationAvailable(undefined)).toBe(false)
+  test.each([true, undefined])(
+    "keeps explicit active settings ahead of the old sidebar layout (enabled: %j)",
+    (enabled) => {
+      const { navigation } = decode({
+        navigation: { enabled, mode: "sessions", groupBy: "date", show: "custom", showDays: 4, rowActions: [] },
+      })
+      expect(resolveNavigation(navigation, { tabLayout: "inbox" })).toMatchObject({
+        mode: "sessions",
+        groupBy: "date",
+        rowDetails: "compact",
+        show: "custom",
+        showDays: 4,
+        rowActions: [],
+        archived: false,
+      })
+    },
+  )
+
+  test("hydrates Customize from sidebar.view and keeps subsequent edits after reload", async () => {
+    const saved = new Map([
+      [
+        "default:settings.v3",
+        JSON.stringify({
+          general: { sidebarOrganize: "customize" },
+          appearance: { tabLayout: "vertical" },
+          navigation: { enabled: false, seeded: true, mode: "tabs", autoArchive: "7" },
+        }),
+      ],
+    ])
+    const sidebarView = Promise.withResolvers<string>()
+    const platform: Platform = {
+      platform: "desktop",
+      windowID: "navigation-test",
+      openExternal() {},
+      async openDirectoryPickerDialog() {
+        return null
+      },
+      async restart() {},
+      async notify() {},
+      storage: (name = "default") => ({
+        async getItem(key) {
+          if (name === "opencode.global.dat" && key === "sidebar.view") return sidebarView.promise
+
+          return saved.get(`${name}:${key}`) ?? null
+        },
+        async setItem(key, value) {
+          saved.set(`${name}:${key}`, value)
+        },
+        async removeItem(key) {
+          saved.delete(`${name}:${key}`)
+        },
+      }),
+    }
+    const mount = () =>
+      createRoot((dispose) => {
+        const state = persisted("settings.v3", settingsPersistence, defaultSettings, platform)
+
+        return { ...createNavigationSettings(state, platform), settingsReady: state[3].promise, dispose }
+      })
+
+    const first = mount()
+    try {
+      await first.settingsReady
+      expect(first.ready()).toBe(false)
+      sidebarView.resolve(JSON.stringify({ grouping: "server", show: { subagents: true } }))
+      await first.ready.promise
+      expect(first.get()).toMatchObject({
+        mode: "sessions",
+        groupBy: "server",
+        subagents: true,
+        autoArchive: "never",
+      })
+      expect(first.tabLayout()).toBe("vertical")
+      expect(first.homeSearch()).toBe(true)
+      expect(first.get()).not.toHaveProperty("seeded")
+      first.set({ rowActions: [] })
+      first.set({ mode: "tabs", tabPosition: "top" })
+      flushPersisted()
+      const raw = saved.get("default:settings.v3")
+      expect(raw).toBeDefined()
+      const profile = decode(JSON.parse(raw!)).navigation
+      expect(profile).not.toHaveProperty("enabled")
+      expect(profile?.seeded).toBe(true)
+    } finally {
+      first.dispose()
+    }
+
+    const reloaded = mount()
+    try {
+      await reloaded.ready.promise
+      expect(reloaded.get()).toMatchObject({
+        mode: "tabs",
+        tabPosition: "top",
+        groupBy: "server",
+        subagents: true,
+        rowActions: [],
+        autoArchive: "never",
+      })
+      expect(reloaded.tabLayout()).toBe("horizontal")
+      expect(reloaded.homeSearch()).toBe(false)
+    } finally {
+      reloaded.dispose()
+    }
   })
 })

@@ -155,8 +155,7 @@ function MainShell(props: ParentProps) {
 
   const verticalTabs = () => preferences.appearance.tabLayout() !== "horizontal" && !mobile()
 
-  const organizedSidebar = () =>
-    preferences.appearance.tabLayout() === "vertical" && preferences.general.sidebarOrganize() !== "list"
+  const organizedSidebar = () => preferences.navigation.get().mode === "sessions"
 
   const toggleSidebar = () => preferences.appearance.setSidebarOpen(!preferences.appearance.sidebarOpen())
 
@@ -304,8 +303,7 @@ function MainShell(props: ParentProps) {
         "--session-header-inset-end": verticalTabs() ? "10px" : "12px",
         "--sidebar-inset-start": "11px",
         "--sidebar-inset-end": "3px",
-        "--sidebar-divider-bleed":
-          preferences.appearance.tabLayout() === "inbox" || organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
+        "--sidebar-divider-bleed": organizedSidebar() ? "var(--shell-inline-inset)" : "0px",
         // Native Windows chrome supplies the gap; retain outer-outline clearance.
         "--shell-top-inset": platform.platform === "desktop" && platform.os === "windows" ? "1px" : "8px",
         "--shell-bottom-inset": "max(0px, calc(8px - var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))",

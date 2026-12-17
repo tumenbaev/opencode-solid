@@ -1,17 +1,14 @@
 import { ScrollView } from "@opencode/ui/scroll-view"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createMobile } from "@/runtime/platform/layout"
-import { useLocation, useNavigate } from "@solidjs/router"
+import { useNavigate } from "@solidjs/router"
 import { createMemo, onCleanup, onMount, Show } from "solid-js"
 import { useLayout } from "@/shell/state/layout"
 import { useSettings } from "@/settings/model"
-import { useProjectNavigation } from "@/shell/project-navigation"
-import { parentsOf } from "@/shell/routes/history-machine"
 import { createProviderTip, ProviderTip } from "@/providers/connect/tip"
 import { ServerProvider } from "@/runtime/server/current"
 import { useServers } from "@/runtime/server/registry"
 import { sameHomeSelection } from "./machine"
-import { ProjectLanding } from "./projects/landing"
 import { createHomeController } from "./model"
 import { createHomeProjectsController } from "./projects/controller"
 import { HomeUtilityNav } from "./projects/view"
@@ -24,15 +21,9 @@ import { HomeSessions } from "./sessions/region"
 export function Home() {
   const settings = useSettings()
 
-  const projectNavigation = useProjectNavigation()
-  const location = useLocation()
-
   return (
     <Show when={settings.ready()}>
-      {/* The desktop project landing restores a tab only on launch, never on Back to Home. */}
-      <Show when={projectNavigation() && !parentsOf(location.state)} fallback={<HomeOverview />}>
-        <ProjectLanding />
-      </Show>
+      <HomeOverview />
     </Show>
   )
 }

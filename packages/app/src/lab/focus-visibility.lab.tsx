@@ -125,7 +125,12 @@ const surfaces: Surface[] = [
           >
             <div class="h-full flex-1 overflow-hidden flex flex-row items-center gap-1.5 px-2">
               <div class="-me-0.5 flex shrink-0 items-center gap-0.5">
-                <IconButton variant="ghost-muted" icon={<Icon name="sessions-stack" />} aria-label="Home" class="!w-9" />
+                <IconButton
+                  variant="ghost-muted"
+                  icon={<Icon name="sessions-stack" />}
+                  aria-label="Home"
+                  class="!w-9"
+                />
                 <IconButton
                   variant="ghost-muted"
                   icon={<Icon name="magnifying-glass" />}
@@ -627,34 +632,6 @@ const surfaces: Surface[] = [
           </ScrollView>
         ),
       },
-      ...(["Projects", "opencode"] as const).map(
-        (label): Case => ({
-          name: `Side tabs: ${label === "Projects" ? "Projects heading" : "project row"} has only a background change`,
-          failure: "Inconsistent",
-          target: '[data-slot="sidebar-project-row"] > button',
-          keys: `Open Side tabs and Tab to ${label}. Tab again to focus the adjacent icon button independently.`,
-          sizing: "The row spans the sidebar, including the trailing action.",
-          source: "app/src/shell/titlebar/sidebar-organized.tsx, sidebar-customized.tsx, tab-nav.css",
-          fix: "Draw the inset ring around the whole row when its main button has keyboard focus. The trailing button keeps its own ring.",
-          render: () => (
-            <div data-slot="sidebar-project-row" class="flex h-7 w-[250px] items-center rounded-[6px] pe-1">
-              <button
-                type="button"
-                class="flex h-full flex-1 items-center gap-2 px-2 text-13-regular focus-visible:outline-none"
-              >
-                {label === "Projects" ? null : <ProjectAvatar fallback="O" class="!size-4" />}
-                {label}
-              </button>
-              <IconButton
-                size="small"
-                variant="ghost-muted"
-                icon={<Icon name={label === "Projects" ? "folder-add-left" : "outline-dots"} />}
-                aria-label={label === "Projects" ? "Add project" : "More options"}
-              />
-            </div>
-          ),
-        }),
-      ),
       {
         name: "Recent sessions: keyboard focus looks like hover",
         failure: "Inconsistent",
@@ -811,16 +788,6 @@ const surfaces: Surface[] = [
   {
     name: "Settings",
     cases: [
-      {
-        name: "Interface layout: selection and focus use the same blue",
-        failure: "Inconsistent",
-        target: "input",
-        keys: "Tab onto the selected Interface layout card.",
-        sizing: "The card has a separate selected border and an outset focus ring.",
-        source: "app/src/settings/general/interface-mode.css",
-        fix: "Selection is a 2px neutral border, a check outside the corner and a faded sketch on the other cards. Blue is only the keyboard ring.",
-        render: () => <ModeCards group="interface" />,
-      },
       ...(["Work account", "Add account"] as const).map(
         (label): Case => ({
           name: `Connect: ${label} has only a background change`,
@@ -1172,80 +1139,6 @@ const surfaces: Surface[] = [
         ),
       },
       {
-        name: "Recent and Inbox Show more: a full-width button with an outset ring cut at both sides",
-        failure: "Clipped",
-        target: '[data-component="button-v2"]',
-        keys: "Tab past the last Recent row to Show more.",
-        sizing: "w-full in the sidebar's scroller; the ring reached 4px past each side.",
-        source: "app/src/shell/titlebar/recent-sessions.tsx, inbox.tsx",
-        fix: "Show more, Show less and Archived draw the shared ring inset (-2px).",
-        render: () => (
-          <div class="w-[240px] overflow-y-auto">
-            <Button
-              variant="ghost-muted"
-              size="normal"
-              class="w-full justify-start px-2 focus-visible:-outline-offset-2"
-            >
-              Show more
-            </Button>
-          </div>
-        ),
-      },
-      {
-        name: "Inbox rows and headings: keyboard focus only changes the background",
-        failure: "Inconsistent",
-        target: '[data-slot="sidebar-inbox-item"]',
-        keys: "With the Inbox layout, Tab into the list and move with the arrow keys.",
-        sizing: "Roving focus: one row is the Tab stop, arrows move between rows.",
-        source: "app/src/shell/titlebar/inbox.tsx",
-        fix: "Roving focus shows a ring on the focused row. Rows and section headings take the shared ring inset (-2px); the selected row keeps its pressed background, so selection stays distinct.",
-        render: () => (
-          <div class="flex w-[260px] flex-col gap-1">
-            <button
-              type="button"
-              aria-expanded="true"
-              class="flex h-6 w-full items-center rounded-[6px] px-2 text-start text-[13px] leading-4 font-medium text-v2-text-text-muted focus-visible:-outline-offset-2"
-            >
-              Needs attention
-            </button>
-            <button
-              type="button"
-              data-slot="sidebar-inbox-item"
-              class="flex h-[54px] w-full flex-col gap-1.5 rounded-[6px] p-2 text-start text-13-regular hover:bg-v2-overlay-simple-overlay-hover focus-visible:-outline-offset-2"
-            >
-              Refactor the session store
-            </button>
-          </div>
-        ),
-      },
-      {
-        name: "Tab groups: the header, colour swatches and menu draw no ring",
-        failure: "Invisible",
-        target: "[data-tab-group-header] button",
-        keys: "With tab groups on, Tab to a group's header, then open its menu and Tab to the colours.",
-        sizing: "The header fills its row; the swatches sit in a menu; the menu trigger is 20px.",
-        source: "app/src/shell/titlebar/tab-groups-ui.tsx",
-        fix: "All three suppressed the outline. The header and its menu trigger take the shared ring inset (-2px); swatches take the default ring, over the selected swatch's neutral ring.",
-        render: () => (
-          <div data-tab-group-header class="flex h-7 w-[240px] items-center gap-1 px-1">
-            <button
-              type="button"
-              aria-expanded="true"
-              class="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-[6px] px-1 text-start text-13-medium focus-visible:-outline-offset-2"
-            >
-              Release
-            </button>
-            <button
-              type="button"
-              aria-label="Group options"
-              class="my-auto flex size-5 shrink-0 items-center justify-center rounded-[4px] text-v2-icon-icon-muted focus-visible:-outline-offset-2"
-            >
-              <Icon name="sliders" />
-            </button>
-          </div>
-        ),
-      },
-      {
         name: "Mobile tabs drawer: Home, New session and Settings only change the background",
         failure: "Inconsistent",
         target: '[data-action="mobile-tabs-new-session"]',
@@ -1332,48 +1225,6 @@ const surfaces: Surface[] = [
         ),
       },
       {
-        name: "Recent group heading: keyboard focus only changes the background",
-        failure: "Inconsistent",
-        target: "button[aria-expanded]",
-        keys: "With Recent grouped by date, status or project, Tab to a heading.",
-        sizing: "A full-width heading in the sidebar's scroller.",
-        source: "app/src/shell/titlebar/recent-sessions.tsx",
-        fix: "The heading takes the shared ring inset (-2px).",
-        render: () => (
-          <div class="w-[240px] overflow-y-auto">
-            <button
-              type="button"
-              aria-expanded="true"
-              class="flex h-6 w-full items-center gap-1 rounded-[6px] ps-2 pe-8 text-start text-[13px] leading-4 font-medium text-v2-text-text-muted focus-visible:-outline-offset-2"
-            >
-              Today
-            </button>
-          </div>
-        ),
-      },
-      {
-        name: "Recent view options: the ring loses its top edge",
-        failure: "Clipped",
-        target: '[data-slot="recent-view-trigger"]',
-        keys: "With nothing pinned, Tab to the options button beside the Recent heading.",
-        sizing: "A 20px button centred in a 24px heading at the top of the scroller.",
-        source: "app/src/shell/titlebar/recent-view-menu.tsx",
-        fix: "The trigger draws the shared ring inset (-2px), inside the scroller's edge.",
-        render: () => (
-          <div class="flex h-6 w-[240px] items-center justify-between overflow-y-auto ps-2 pe-1 text-13-medium">
-            Recent
-            <IconButton
-              variant="ghost-muted"
-              size="small"
-              data-slot="recent-view-trigger"
-              class="focus-visible:-outline-offset-2"
-              aria-label="View options"
-              icon={<Icon name="sliders" />}
-            />
-          </div>
-        ),
-      },
-      {
         name: "Find previous and next: a 1px ring on an outline that is always there",
         failure: "Inconsistent",
         target: "button",
@@ -1401,11 +1252,11 @@ const surfaces: Surface[] = [
         name: "Navigation mode: the selected card looks focused",
         failure: "Inconsistent",
         target: "input",
-        keys: "In Settings › General with Consolidated on, look at the Tabs and List cards, then Tab onto one.",
+        keys: "In Settings › General, look at the Tabs and Sessions cards, then Tab onto one.",
         sizing: "The selected card had a focus-blue border and a focus-blue inset shadow.",
         source: "app/src/settings/general/interface-mode.css",
         fix: "As with the layout cards: a 2px neutral border, a check outside the corner and a faded sketch on the other card. Blue is only the keyboard ring.",
-        render: () => <ModeCards group="navigation" />,
+        render: () => <ModeCards />,
       },
       {
         name: "Home sessions: Shift+Tab hides the row under the sticky date header",
@@ -1439,7 +1290,8 @@ const surfaces: Surface[] = [
         failure: "Lost",
         target: '[aria-label="Close Draft"]',
         keys: "Tab to a tab's close button and press Enter. Focus moves to the next tab, or the previous one after the last.",
-        sizing: "Titlebar and sidebar tab strips. The right panel's Kobalte tabs select themselves on focus, so rescue stays out of them.",
+        sizing:
+          "Titlebar and sidebar tab strips. The right panel's Kobalte tabs select themselves on focus, so rescue stays out of them.",
         source: "ui/src/context/focus-rescue.tsx, app/src/shell/titlebar/tab-strip.tsx",
         fix: "Chromium leaves focus on <body> when the focused element goes, with no event. focus-rescue watches what had focus and, inside a [data-focus-scope], moves it to the next item, or the previous one after the last. The tab strips, the sidebar, the titlebar and the right panel are scopes.",
         render: () => <RemovalTabs />,
@@ -2565,20 +2417,20 @@ function RemovalRowMenu() {
   )
 }
 
-// The selected style both card groups in Settings › General share: a 2px neutral border and a check at the corner.
-function ModeCards(props: { group: "interface" | "navigation" }) {
+// The selected navigation card has a 2px neutral border and a check at the corner.
+function ModeCards() {
   const name = createUniqueId()
 
-  const labels = props.group === "interface" ? ["Top tabs", "Side tabs", "Inbox"] : ["Tabs", "List"]
+  const labels = ["Tabs", "Sessions"]
 
   return (
-    <fieldset data-component={props.group === "interface" ? "interface-mode" : "navigation-mode"}>
+    <fieldset data-component="navigation-mode">
       <For each={labels}>
         {(label, index) => (
-          <label data-slot={`${props.group}-mode-option`} data-checked={index() === 0 ? "" : undefined}>
+          <label data-slot="navigation-mode-option" data-checked={index() === 0 ? "" : undefined}>
             <input type="radio" name={name} checked={index() === 0} />
-            <span data-slot={`${props.group}-mode-sketch`} aria-hidden="true" />
-            <span data-slot={`${props.group}-mode-name`}>{label}</span>
+            <span data-slot="navigation-mode-sketch" aria-hidden="true" />
+            <span data-slot="navigation-mode-name">{label}</span>
             <Show when={index() === 0}>
               <span data-slot="mode-option-check" aria-hidden="true">
                 <Icon name="check" size="small" />

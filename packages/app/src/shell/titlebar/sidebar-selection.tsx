@@ -184,10 +184,19 @@ export function sidebarSelectableItem(input: {
 export function createSidebarMultiSelectEnabled() {
   const global = useGlobal()
 
-  const contexts = () =>
-    global.servers.list().flatMap((conn) => global.serverCtx(ServerConnection.key(conn)) ?? [])
+  const contexts = () => global.servers.list().flatMap((conn) => global.serverCtx(ServerConnection.key(conn)) ?? [])
 
-  createEffect(() => contexts().forEach((ctx) => void ctx.data.location.flags.sync().catch(() => undefined)))
+  createEffect(() => {
+    contexts().forEach(({ data }) => {
+      // The server resolves the empty default directory to its own path. Flags are indexed by
+      // that canonical path, so resolve the alias before reading them.
+      const ref = data.location.default()
+      void data.location
+        .syncInfo(ref)
+        .then(() => data.location.flags.sync(ref))
+        .catch(() => undefined)
+    })
+  })
 
   return () => contexts().some((ctx) => ctx.data.location.flag("sidebar_multi_select"))
 }
@@ -717,9 +726,7 @@ function EnabledSidebarSelectionProvider(props: ParentProps<{ mode: string }>) {
     const targets = untrack(() => summary().sessions)
 
     if (targets.length === 0) return
-    void dialog.show(() => (
-      <BulkDeleteSessionsDialog count={targets.length} onConfirm={() => deleteTargets(targets)} />
-    ))
+    void dialog.show(() => <BulkDeleteSessionsDialog count={targets.length} onConfirm={() => deleteTargets(targets)} />)
   }
 
   const value: SidebarSelectionContextValue = {

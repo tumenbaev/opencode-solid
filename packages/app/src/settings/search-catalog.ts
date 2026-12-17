@@ -12,7 +12,16 @@ type Entry<Tab> = {
   description?: Label
   section?: Label
   subtab?: "mcps" | "plugins" | "skills" | "lsps"
-  available?: "desktop" | "linux" | "browser" | "mobile" | "classic-questions" | "model-roles" | "no-model-roles"
+  available?:
+    | "desktop"
+    | "linux"
+    | "browser"
+    | "mobile"
+    | "classic-questions"
+    | "model-roles"
+    | "no-model-roles"
+    | "tabs"
+    | "sessions"
 }
 
 export const clientSettings: Entry<SettingsRootTab>[] = [
@@ -31,10 +40,67 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
   { tab: "general", label: "settings.general.row.language.title", target: "settings-language" },
   {
     tab: "general",
-    label: "settings.general.row.interfaceMode.title",
-    target: "settings-tab-layout",
-    keywords: "top side tabs inbox sidebar mode layout vertical horizontal focus pro",
+    label: "navigation.page.title",
+    target: "settings-navigation-mode",
+    description: "navigation.page.description",
+    section: "navigation.page.title",
+    keywords: "interface mode sidebar sessions tabs inbox customize recent consolidated",
   },
+  {
+    tab: "general",
+    label: "navigation.setting.mode.title",
+    target: "settings-navigation-mode",
+    description: "navigation.setting.mode.description",
+    section: "navigation.page.title",
+    keywords: "tabs sessions list sidebar layout group status",
+  },
+  {
+    tab: "general",
+    label: "navigation.setting.tabPosition.title",
+    target: "settings-navigation-tab-position",
+    description: "navigation.setting.tabPosition.description",
+    section: "navigation.page.title",
+    keywords: "top side tabs vertical horizontal",
+    available: "tabs",
+  },
+  {
+    tab: "general",
+    label: "navigation.setting.groupBy.title",
+    target: "settings-navigation-group-by",
+    description: "navigation.setting.groupBy.description",
+    section: "navigation.page.title",
+    keywords: "group status project server date sessions",
+    available: "sessions",
+  },
+  {
+    tab: "general",
+    label: "navigation.setting.rowDetails.title",
+    target: "settings-navigation-row-details",
+    description: "navigation.setting.rowDetails.description",
+    section: "navigation.page.title",
+    keywords: "compact detailed rows branch server project",
+    available: "sessions",
+  },
+  ...(
+    [
+      ["show", "settings-navigation-show", "time window recent days"],
+      ["rowActions", "settings-navigation-row-actions", "pin archive mark read hide until reply"],
+      ["subagents", "settings-navigation-subagents", "nested children"],
+      ["archived", "settings-navigation-archived", "archive hidden sessions"],
+      ["runningAtBottom", "settings-navigation-runningAtBottom", "working shelf"],
+      ["autoArchive", "settings-navigation-auto-archive", "remove inactive sessions"],
+    ] as const
+  ).map(
+    ([name, target, keywords]): Entry<SettingsRootTab> => ({
+      tab: "general",
+      label: `navigation.setting.${name}.title`,
+      target,
+      description: `navigation.setting.${name}.description`,
+      section: "navigation.page.title",
+      keywords,
+      available: "sessions",
+    }),
+  ),
   {
     tab: "general",
     label: "settings.general.row.sharedSidePanel.title",
@@ -167,61 +233,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     description: "settings.experimental.row.flattenCodeMode.description",
     keywords: "new code mode timeline flatten execute scripts tools",
   },
-  // Matches newNavigationAvailable in settings/model.tsx (local and dev builds, and any dev server); that module is
-  // too heavy to import here.
-  ...(import.meta.env?.VITE_OPENCODE_CHANNEL === "local" ||
-  import.meta.env?.VITE_OPENCODE_CHANNEL === "dev" ||
-  import.meta.env?.DEV
-    ? [
-        {
-          tab: "experimental",
-          label: "navigation.experiment.title",
-          target: "settings-new-navigation",
-          description: "navigation.experiment.description",
-          keywords: "new navigation sidebar sessions list tabs inbox group status",
-        } satisfies Entry<SettingsRootTab>,
-        // New navigation's Sidebar section in General, rendered while the experiment is on.
-        {
-          tab: "general",
-          label: "navigation.page.title",
-          target: "settings-navigation-mode",
-          description: "navigation.page.description",
-          keywords: "new navigation sidebar sessions tabs",
-        } satisfies Entry<SettingsRootTab>,
-        {
-          tab: "general",
-          label: "navigation.setting.mode.title",
-          target: "settings-navigation-mode",
-          description: "navigation.setting.mode.description",
-          section: "navigation.page.title",
-          keywords: "tabs sessions list sidebar layout",
-        } satisfies Entry<SettingsRootTab>,
-        {
-          tab: "general",
-          label: "navigation.setting.tabPosition.title",
-          target: "settings-navigation-tab-position",
-          description: "navigation.setting.tabPosition.description",
-          section: "navigation.page.title",
-          keywords: "top side tabs vertical horizontal",
-        } satisfies Entry<SettingsRootTab>,
-        {
-          tab: "general",
-          label: "navigation.setting.groupBy.title",
-          target: "settings-navigation-group-by",
-          description: "navigation.setting.groupBy.description",
-          section: "navigation.page.title",
-          keywords: "group status project server manual sessions",
-        } satisfies Entry<SettingsRootTab>,
-        {
-          tab: "general",
-          label: "navigation.setting.rowDetails.title",
-          target: "settings-navigation-row-details",
-          description: "navigation.setting.rowDetails.description",
-          section: "navigation.page.title",
-          keywords: "compact detailed rows branch server project",
-        } satisfies Entry<SettingsRootTab>,
-      ]
-    : []),
   {
     tab: "experimental",
     label: "settings.experimental.row.transcriptMedia.title",
@@ -250,20 +261,6 @@ export const clientSettings: Entry<SettingsRootTab>[] = [
     target: "settings-model-roles",
     description: "settings.experimental.row.modelRoles.description",
     keywords: "roles subagents general explore title model overrides",
-  },
-  {
-    tab: "experimental",
-    label: "settings.experimental.row.tabGroups.title",
-    target: "settings-tab-groups",
-    description: "settings.experimental.row.tabGroups.description",
-    keywords: "tab groups server project colors drag organize search sessions",
-  },
-  {
-    tab: "experimental",
-    label: "settings.experimental.row.sidebarOrganize.title",
-    target: "settings-sidebar-organize",
-    description: "settings.experimental.row.sidebarOrganize.description",
-    keywords: "vertical side tabs projects recents organize sidebar",
   },
   {
     tab: "appearance",

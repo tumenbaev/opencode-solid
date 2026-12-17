@@ -8,12 +8,7 @@ import { useQuery } from "@tanstack/solid-query"
 import { useSettings } from "@/settings/model"
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import type { HomeController } from "../model"
-import {
-  groupSessions,
-  homeSessionSearchKey,
-  type HomeSessionRecord,
-  type HomeSessionsController,
-} from "./controller"
+import { groupSessions, homeSessionSearchKey, type HomeSessionRecord, type HomeSessionsController } from "./controller"
 import { homeSessionSearchQuery } from "./queries"
 import {
   INITIAL_HOME_SESSION_SEARCH_STATE,
@@ -97,7 +92,7 @@ export function createHomeSessionSearchController(
     )
   }
 
-  const archived = createMemo(() => settings.general.newNavigation() && settings.navigation.get().archived)
+  const archived = createMemo(() => settings.navigation.get().archived)
 
   const remote = useQuery(() =>
     homeSessionSearchQuery(home.server.focused(), home.server.focusedContext(), {
@@ -215,9 +210,7 @@ export function createHomeSessionSearchController(
     },
     result: {
       loading: () =>
-        sessions.data.loading() ||
-        selectSearchLookingUp(searchState()) ||
-        (results().length === 0 && remotePending()),
+        sessions.data.loading() || selectSearchLookingUp(searchState()) || (results().length === 0 && remotePending()),
       list: results,
       groups,
       active,

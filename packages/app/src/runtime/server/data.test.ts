@@ -2,7 +2,6 @@ import { afterEach, expect, setSystemTime, test } from "bun:test"
 import { createRoot } from "solid-js"
 import { createData, type CreateDataInput } from "@opencode/client/solid"
 import { OpenCode, type OpenCodeEvent, type SessionInfo } from "@opencode/client/promise"
-import { mergeRecentSessions } from "@/shell/titlebar/recent-sessions-model"
 import { createDesktopData, createSessionMutations, createSessionRecency, createSessionRefresh } from "./data"
 import { mergeRootSessionIndex } from "./session-index"
 
@@ -169,15 +168,16 @@ test("passive session events do not promote a session", () => {
   }
 })
 
-test("after a reload, Recent shows the order a restarted window shows for the same server data", () => {
+test("after a reload, the index shows the order a restarted window shows for the same server data", () => {
   const other = { ...session, id: "ses_other", time: { created: 0, updated: 20 } }
   const running = setupDesktop(async () => Response.json({ data: session }))
   const restarted = setupDesktop(async () => Response.json({ data: session }))
 
   const order = (setup: typeof running, snapshot: SessionInfo[]) =>
-    mergeRecentSessions("server", snapshot, setup.data.session.known(), (rows) =>
-      setup.data.session.apply(rows, { reloads: true }),
-    ).map((entry) => entry.session.id)
+    setup.data.session
+      .apply(mergeRootSessionIndex(snapshot, setup.data.session.known()), { reloads: true })
+      .toSorted((a, b) => b.time.updated - a.time.updated)
+      .map((entry) => entry.id)
 
   try {
     // The running window renamed the session, which advanced its server time. It keeps its row until a reload.
@@ -459,9 +459,10 @@ test("projects external session.archived and session.unarchived onto unloaded ca
     ])
 
     expect(
-      mergeRecentSessions("server", [cachedA, cachedB, cachedC], setup.data.session.known(), (rows) =>
-        setup.data.session.apply(rows, { reloads: true }),
-      ).map((entry) => entry.session.id),
+      setup.data.session
+        .apply(mergeRootSessionIndex([cachedA, cachedB, cachedC], setup.data.session.known()), { reloads: true })
+        .filter((entry) => entry.time.archived === undefined)
+        .map((entry) => entry.id),
     ).toEqual(["ses_c"])
 
     // Unarchiving clears the archived marker on a stale archived snapshot without loading the session first.

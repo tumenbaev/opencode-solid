@@ -44,8 +44,6 @@ export function useSidebarHomeLabel() {
   const language = useLanguage()
 
   return () => {
-    if (settings.appearance.navigationPrototype()) return language.t("sidebar.sessions")
-
     if (settings.appearance.homeSearch()) return language.t("navigation.allSessions")
 
     return language.t("home.title")

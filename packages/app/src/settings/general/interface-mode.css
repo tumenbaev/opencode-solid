@@ -1,6 +1,5 @@
-/* The tab layout cards and the navigation prototype's Tabs and List cards: a window that shows only its navigation,
-   fading into the name. */
-:is([data-component="interface-mode"], [data-component="navigation-mode"]) {
+/* Tabs and Sessions: a window showing only its navigation, fading into the name. */
+[data-component="navigation-mode"] {
   display: flex;
   gap: 10px;
   min-width: 0;
@@ -9,7 +8,7 @@
   border: 0;
 }
 
-:is([data-slot="interface-mode-option"], [data-slot="navigation-mode-option"]) {
+[data-slot="navigation-mode-option"] {
   position: relative;
   display: flex;
   /* A fixed size keeps the row from resizing when the chosen layout changes the panel width. */
@@ -27,7 +26,7 @@
     border-color: var(--v2-border-border-strong);
   }
 
-  &:not([data-checked]) :is([data-slot="interface-mode-sketch"], [data-slot="navigation-mode-sketch"]) {
+  &:not([data-checked]) [data-slot="navigation-mode-sketch"] {
     opacity: 0.45;
   }
 
@@ -56,7 +55,7 @@
 
 /* Color gives the structure: the window on a lighter layer, its navigation lighter again, the chosen tab or row
    brightest. Hairlines only finish the edges. */
-:is([data-slot="interface-mode-sketch"], [data-slot="navigation-mode-sketch"]) {
+[data-slot="navigation-mode-sketch"] {
   position: relative;
   display: flex;
   overflow: hidden;
@@ -169,10 +168,6 @@
         margin-top: 1px;
       }
 
-      &[data-status]::before {
-        border-radius: 50%;
-      }
-
       &::after {
         height: 6px;
         background:
@@ -193,21 +188,9 @@
   &[data-mode="list"] [data-slot="sketch-row"]::before {
     background-color: color-mix(in srgb, var(--v2-background-bg-accent) 60%, transparent);
   }
-
-  [data-slot="sketch-row"][data-status="approval"]::before {
-    background-color: var(--v2-background-bg-accent);
-  }
-
-  [data-slot="sketch-row"][data-status="done"]::before {
-    background-color: color-mix(in srgb, var(--v2-background-bg-accent) 60%, transparent);
-  }
-
-  [data-slot="sketch-row"][data-status="working"]::before {
-    background-color: color-mix(in srgb, var(--v2-background-bg-accent) 30%, transparent);
-  }
 }
 
-:is([data-slot="interface-mode-name"], [data-slot="navigation-mode-name"]) {
+[data-slot="navigation-mode-name"] {
   margin-top: -14px;
   padding: 0 10px 8px;
   position: relative;
@@ -221,7 +204,7 @@
   color: var(--v2-text-text-muted);
   transition: color 120ms ease;
 
-  :is([data-slot="interface-mode-option"], [data-slot="navigation-mode-option"]):hover &,
+  [data-slot="navigation-mode-option"]:hover &,
   [data-checked] & {
     color: var(--v2-text-text-base);
   }
@@ -229,7 +212,7 @@
 
 /* Selection is a 2px neutral border and a check outside the corner, so it never reads as the blue keyboard ring. The
    second pixel is an overlay, because an inset shadow would sit under the name's background. */
-:is([data-slot="interface-mode-option"], [data-slot="navigation-mode-option"])[data-checked]::after {
+[data-slot="navigation-mode-option"][data-checked]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -238,7 +221,7 @@
   pointer-events: none;
 }
 
-:is([data-slot="interface-mode-option"], [data-slot="navigation-mode-option"]) > [data-slot="mode-option-check"] {
+[data-slot="navigation-mode-option"] > [data-slot="mode-option-check"] {
   position: absolute;
   z-index: 1;
   top: -7px;
@@ -255,7 +238,7 @@
 }
 
 @media (forced-colors: active) {
-  :is([data-slot="interface-mode-option"], [data-slot="navigation-mode-option"]) > [data-slot="mode-option-check"] {
+  [data-slot="navigation-mode-option"] > [data-slot="mode-option-check"] {
     border: 1px solid CanvasText;
   }
 }

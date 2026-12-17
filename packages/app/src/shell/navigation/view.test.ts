@@ -101,7 +101,7 @@ const replace = (...patches: NavSession[]) => {
 
 describe("navigationView", () => {
   test("Don't group is one headerless list, newest activity first", () => {
-    const result = view({}, { groupBy: "none", show: "all" })
+    const result = view()
 
     const main = section(result.sections, "main")
 
@@ -111,14 +111,6 @@ describe("navigationView", () => {
     expect(main?.more).toBe(0)
     expect(keys(main)?.slice(0, 3)).toEqual([key("app-0"), key("app-1"), key("web-0", REMOTE)])
     expect(result.order).toEqual(keys(main) ?? [])
-  })
-
-  test("Show defaults to the last 7 days", () => {
-    const result = view({}, { groupBy: "none" })
-
-    expect(DEFAULT_NAVIGATION.show).toBe("week")
-    expect(result.order).toHaveLength(28)
-    expect(result.order).not.toContain(key("loose"))
   })
 
   test("Show is a time window: the last 24 hours, 7 or 30 days, a custom number of days, or everything", () => {

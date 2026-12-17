@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
 import {
-  NO_PROVIDER,
   REMOTE_SERVER,
   SERVER,
   T0,
@@ -193,12 +192,12 @@ test("a remote session whose server signed the app out asks to sign in again, th
 // How often the app checks each server's health.
 const SERVER_HEALTH_POLL_MS = 10_000
 
-// The inbox shows what it has once this long passes, even while a server still has not answered.
-const INBOX_SETTLE_TIMEOUT_MS = 10_000
+// The session index reveals available results after this long, even while a server has not answered.
+const SESSION_INDEX_SETTLE_TIMEOUT_MS = 10_000
 
-test("one server that never answers the inbox index does not hide the other server's sessions", async ({ page }) => {
+test("one stalled server does not hide the other server's Sessions rows", async ({ page }) => {
   await setup(page, { tabs: [] })
-  await seed(page, { settings: { appearance: { tabLayout: "inbox" } } })
+  await seed(page, { settings: { navigation: { mode: "sessions", show: "all", groupBy: "none" } } })
 
   const index = await holdRoute(page, new RegExp(`^${REMOTE_SERVER}/api/session\\?(.*&)?order=desc`), {
     method: "GET",
@@ -208,126 +207,13 @@ test("one server that never answers the inbox index does not hide the other serv
   await page.goto("/")
   await index.arrived
 
-  const inbox = page.locator('[data-slot="sidebar-inbox"]')
-  const row = inbox.locator('[data-slot="sidebar-inbox-item"]').filter({ hasText: sessionA.title })
-  await expect(inbox).toHaveAttribute("aria-busy", "true")
-  await expect(row).toHaveCount(0)
+  const list = page.locator('[data-component="navigation-list"]')
+  const row = list.locator('[data-slot="navigation-row"]').filter({ hasText: sessionA.title })
 
-  await page.clock.fastForward(INBOX_SETTLE_TIMEOUT_MS)
-  await expect(inbox).toHaveAttribute("aria-busy", "false")
+  await page.clock.fastForward(SESSION_INDEX_SETTLE_TIMEOUT_MS)
   await expect(row).toBeVisible()
-})
-
-test("adding a new server sets its own inbox cutoff so its older sessions do not flood the inbox", async ({ page }) => {
-  const localOld = session({
-    id: "ses_local_old",
-    directory: directoryA,
-    title: "Local existing session",
-    time: { created: T0, updated: T0, idle: T0, viewed: T0 },
-  })
-
-  const remoteOldSettled = session({
-    id: "ses_remote_old_settled",
-    directory: directoryB,
-    title: "Old remote settled session",
-    time: { created: T0, updated: T0, idle: T0, viewed: T0 },
-  })
-
-  const remoteOldArchived = session({
-    id: "ses_remote_old_archived",
-    directory: directoryB,
-    title: "Old remote archived session",
-    time: { created: T0, updated: T0, idle: T0, viewed: T0, archived: T0 },
-  })
-
-  const remoteWorking = session({
-    id: "ses_remote_working",
-    directory: directoryB,
-    title: "Remote working session",
-    time: { created: T0, updated: T0 + 1, busy: T0 },
-  })
-
-  const remoteWaiting = session({
-    id: "ses_remote_waiting",
-    directory: directoryB,
-    title: "Remote waiting session",
-    time: { created: T0, updated: T0 + 2, busy: T0 },
-  })
-
-  await mockServers(page, {
-    [SERVER]: {
-      directory: directoryA,
-      project: project({ id: "proj_local_cutoff", directory: directoryA }),
-      provider: NO_PROVIDER,
-      sessions: [localOld],
-      pageMessages: () => ({ items: [] }),
-    },
-    [REMOTE_SERVER]: {
-      directory: directoryB,
-      project: project({ id: "proj_remote_cutoff", directory: directoryB }),
-      provider: NO_PROVIDER,
-      sessions: [remoteOldSettled, remoteOldArchived, remoteWorking, remoteWaiting],
-      pageMessages: () => ({ items: [] }),
-      sessionStatus: {
-        [remoteWorking.id]: { type: "running" },
-        [remoteWaiting.id]: { type: "running" },
-      },
-      sessionPermissions: {
-        [remoteWaiting.id]: [pending("perm_remote_cutoff", remoteWaiting.id)],
-      },
-    },
-  })
-
-  // Start with only the local server connected.
-  await seed(page, {
-    settings: { appearance: { tabLayout: "inbox" } },
-    tabs: [],
-    storage: { "opencode.global.dat:sidebar.inbox": { workingExpanded: true } },
-  })
-
-  await page.goto("/")
-
-  const inbox = page.locator('[data-slot="sidebar-inbox"]')
-  const rows = inbox.locator('[data-slot="sidebar-inbox-item"]')
-  await expect(rows).toHaveText([/Local existing session/])
-
-  // Add the remote server through Settings → Server.
-  await page.keyboard.press("Control+,")
-  const settings = page.getByTestId("settings-screen")
-  await settings.getByRole("tab", { name: /^Servers?$/ }).click()
-  await settings.getByRole("button", { name: "Add server" }).click()
-  const editor = page.getByRole("dialog", { name: "Add server" })
-  await editor.getByRole("button", { name: "Use password", exact: true }).click()
-  await editor.getByLabel("Server address", { exact: true }).fill(REMOTE_SERVER)
-  await editor.getByRole("button", { name: "Add server", exact: true }).click()
-  await expect(editor).toHaveCount(0)
-
-  // Close settings and return to Home.
-  await settings.getByRole("button", { name: "Back to app", exact: true }).click()
-  await expect(settings).toHaveCount(0)
-
-  // Working and Needs attention sessions from the new server appear, while its older settled and archived ones do not.
-  const needs = inbox.getByRole("group", { name: "Needs attention", exact: true }).locator('[data-slot="sidebar-inbox-item"]')
-  const recent = inbox.getByRole("group", { name: "Recent", exact: true }).locator('[data-slot="sidebar-inbox-item"]')
-  const shelf = inbox.locator('[data-slot="sidebar-inbox-working"] [data-slot="sidebar-inbox-item"]')
-
-  await expect(needs).toHaveText([/Remote waiting session/])
-  await expect(shelf).toHaveText([/Remote working session/])
-  await expect(recent).toHaveText([/Local existing session/])
-  await expect(rows.filter({ hasText: "Old remote settled session" })).toHaveCount(0)
-  await expect(inbox.getByRole("button", { name: "Archived", exact: true })).toHaveCount(0)
-
-  // Reloading keeps the persisted per-server cutoff.
-  await page.reload()
-  await expect(needs).toHaveText([/Remote waiting session/])
-  await expect(shelf).toHaveText([/Remote working session/])
-  await expect(recent).toHaveText([/Local existing session/])
-  await expect(rows.filter({ hasText: "Old remote settled session" })).toHaveCount(0)
-
-  // Opening an older session from the new server still shows it while selected.
-  await page.goto(sessionHref(remoteOldSettled.id, REMOTE_SERVER))
-  await expectSessionTitle(page, remoteOldSettled.title)
-  await expect(rows.filter({ hasText: "Old remote settled session" })).toHaveCount(1)
+  await row.click()
+  await expectSessionTitle(page, sessionA.title)
 })
 
 test("an open session stays visible while its server stops answering", async ({ page }) => {
@@ -476,10 +362,8 @@ test("a project's auto-accept choice overrides the default in both directions", 
   await expect.poll(() => replies).toEqual(["permission-api", "permission-web"])
 })
 
-test("customized vertical sidebar merges a project across servers and narrows it with the view menu", async ({
-  page,
-}) => {
-  // The same repo on two machines shares its project ID, so both servers' sessions share one group.
+test("migrated Customize keeps the same project's sessions on different servers separate", async ({ page }) => {
+  // A project ID only identifies a project within one server.
   const shared = (directory: string) => project({ id: "proj_shared", directory, name: "shared" })
 
   const local = session({ id: "ses_local_open", directory: directoryA, title: "Local open", projectID: "proj_shared" })
@@ -519,67 +403,17 @@ test("customized vertical sidebar merges a project across servers and narrows it
   await page.goto(sessionHref(local.id))
   await expectSessionTitle(page, local.title)
 
-  const sidebar = page.locator('[data-slot="vertical-tabs"]')
-
-  const groups = sidebar.locator("[data-sidebar-group]")
-
-  const titles = sidebar.locator("[data-titlebar-tab-slot] [data-titlebar-tab-title]")
-
-  await expect(groups).toHaveText([/shared$/])
-  await expect(titles).toHaveText([local.title, remote.title])
-  // Only the tab from the other machine names its server.
-  await expect(sidebar.locator('[data-slot="tab-label"]')).toHaveCount(1)
-  await expect(sidebar.getByRole("button", { name: recent.title })).toBeVisible()
-
-  // Collapsing the group that holds the current session keeps only that session below it.
-  const header = groups.first().locator("button[aria-expanded]:not([aria-haspopup])")
-
-  await header.click()
-  await expect(header).toHaveAttribute("aria-expanded", "false")
-  // Only a collapsed group counts its open tabs.
-  await expect(groups).toHaveText([/shared\s*2$/])
-  await expect(titles).toHaveText([local.title])
-  await expect(sidebar.getByRole("button", { name: recent.title })).toHaveCount(0)
-  await header.click()
-  await expect(titles).toHaveText([local.title, remote.title])
-
-  const menu = page.getByRole("menu")
-
-  await page.getByRole("button", { name: "View options" }).click()
-
-  // Moving between submenu triggers swaps the open submenu instead of stacking them.
-  for (const [name, item] of [
-    [/^Group by/, "Server → Project"],
-    [/^Sort by/, "Attention"],
-  ] as const) {
-    const box = await menu.getByRole("menuitem", { name }).boundingBox()
-
-    if (!box) throw new Error(`no ${name} trigger`)
-    await page.mouse.move(box.x + 40, box.y + box.height / 2, { steps: 12 })
-    await expect(menu.last()).toContainText(item)
-  }
-
-  await expect(menu).toHaveCount(2)
-  await menu.getByRole("menuitem", { name: /^Group by/ }).click()
-  await page.getByRole("menuitemradio", { name: "Server → Project" }).click()
-  await page.keyboard.press("Escape")
-  await expect(groups).toHaveCount(4)
-  await expect(sidebar.locator('[data-slot="tab-label"]')).toHaveCount(0)
-
-  // A server filter hides the other server's rows, but never the active tab.
-  await page.getByRole("button", { name: "View options" }).click()
-  await page.getByRole("menuitem", { name: /^Server/ }).click()
-  await page.getByRole("menuitemcheckbox").last().click()
-  await page.keyboard.press("Escape")
-  await page.keyboard.press("Escape")
-  await expect(titles).toHaveText([local.title, remote.title])
-  await expect(sidebar.getByRole("button", { name: recent.title })).toHaveCount(0)
-  await page.getByRole("button", { name: "View options" }).click()
-  await menu.getByRole("menuitem", { name: "Reset filters" }).click()
-  await expect(sidebar.getByRole("button", { name: recent.title })).toBeVisible()
+  const groups = page.locator('[data-component="navigation-list"] [data-section^="project:"]')
+  await expect(groups).toHaveCount(2)
+  const localGroup = groups.filter({ hasText: local.title })
+  await expect(localGroup.getByText(recent.title, { exact: true })).toBeVisible()
+  await expect(localGroup.getByText(remote.title, { exact: true })).toHaveCount(0)
+  await groups.getByText(remote.title, { exact: true }).click()
+  await expectPath(page, sessionHref(remote.id, REMOTE_SERVER))
+  await expectSessionTitle(page, remote.title)
 })
 
-test("deleting a session's tab in the customized sidebar removes it from the list too", async ({ page }) => {
+test("deleting a session with an open tab removes it from the Sessions list too", async ({ page }) => {
   const first = session({ id: "ses_delete_first", directory: directoryA, title: "Delete me" })
 
   const second = session({ id: "ses_delete_second", directory: directoryA, title: "Keep me" })
@@ -600,9 +434,9 @@ test("deleting a session's tab in the customized sidebar removes it from the lis
   await page.goto(sessionHref(first.id))
   await expectSessionTitle(page, first.title)
 
-  const sidebar = page.locator('[data-slot="vertical-tabs"]')
+  const sidebar = page.locator('[data-component="navigation-list"]')
 
-  await sidebar.locator("[data-titlebar-tab-title]", { hasText: first.title }).click({ button: "right" })
+  await sidebar.getByText(first.title, { exact: true }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Delete…", exact: true }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Delete session", exact: true }).click()
   await expectSessionTitle(page, second.title)

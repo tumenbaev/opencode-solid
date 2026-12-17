@@ -1,6 +1,6 @@
 import type { ProjectListOutput, SessionInfo } from "@opencode/client/promise"
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router"
-import { createEffect, on, Show } from "solid-js"
+import { createEffect, on } from "solid-js"
 import {
   createMemoryStorage,
   createLabFetch,
@@ -15,9 +15,6 @@ import { ServerConnection } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { tabHref, tabKey, useTabs, type Tab } from "@/shell/tabs/tabs"
 import { createRouteTabSync } from "./route-sync"
-import { SidebarCustomized, type SidebarStripGrouping } from "./sidebar-customized"
-import { SidebarSelectionBar, SidebarSelectionProvider } from "./sidebar-selection"
-import type { SidebarViewState } from "./sidebar-view"
 import { TitlebarTabStrip } from "./tab-strip"
 import "./titlebar.css"
 
@@ -101,7 +98,7 @@ function navigationFetch(): typeof fetch {
   return Object.assign(handler, { preconnect: fallback.preconnect })
 }
 
-type Preset = "sessions" | "draft" | "crowded" | "projects" | "collapsed" | "multi-select"
+type Preset = "sessions" | "draft" | "crowded"
 
 export function NavigationLab(props: { preset: Preset; width: number }) {
   const draft: Tab = { type: "draft", server, directory: LAB_DIRECTORY, draftID: "navigation-draft" }
@@ -110,16 +107,8 @@ export function NavigationLab(props: { preset: Preset; width: number }) {
 
   const tabs: Tab[] = [...open.map((item): Tab => ({ type: "session", server, sessionId: item.id })), draft]
 
-  const view: Omit<SidebarViewState, "filters"> = {
-    grouping: "project",
-    ordering: "manual",
-    show: { recent: true, subagents: false, serverLabels: true },
-    collapsed: props.preset === "collapsed" ? { [`project:${projects[0].id}`]: true } : {},
-  }
-
   const storage = createMemoryStorage()
   storage("opencode.window.navigation.dat").setItem("tabs", JSON.stringify(tabs))
-  storage("opencode.global.dat").setItem("sidebar.view", JSON.stringify(view))
 
   const platform: Platform = {
     platform: "desktop",
@@ -142,11 +131,7 @@ export function NavigationLab(props: { preset: Preset; width: number }) {
         component={() => (
           <DialogLabRuntime platform={platform}>
             <SettingsSurfaceProvider>
-              <NavigationSurface
-                sidebar={props.preset === "projects" || props.preset === "collapsed" || props.preset === "multi-select"}
-                multiSelect={props.preset === "multi-select"}
-                width={props.width}
-              />
+              <NavigationSurface width={props.width} />
             </SettingsSurfaceProvider>
           </DialogLabRuntime>
         )}
@@ -155,7 +140,7 @@ export function NavigationLab(props: { preset: Preset; width: number }) {
   )
 }
 
-function NavigationSurface(props: { sidebar: boolean; multiSelect: boolean; width: number }) {
+function NavigationSurface(props: { width: number }) {
   const tabs = useTabs()
 
   const route = createRouteTabSync()
@@ -168,48 +153,20 @@ function NavigationSurface(props: { sidebar: boolean; multiSelect: boolean; widt
     }),
   )
 
-  const strip = (group?: SidebarStripGrouping) => (
-    <TitlebarTabStrip
-      orientation={props.sidebar ? "vertical" : "horizontal"}
-      sections={group?.sections}
-      tabFooter={group?.tabFooter}
-      tabLabel={group?.tabLabel}
-      tabs={tabs.store}
-      currentTab={route.currentTab()}
-      onNavigate={(tab, element) => {
-        tabs.select(tab)
-        element?.scrollIntoView({ block: "nearest", inline: "nearest" })
-      }}
-      onClose={(tab) => tabs.closeTab(tabs.store.indexOf(tab))}
-      onCloseTabs={(items, keep) => tabs.closeTabs(items.map(tabKey), keep)}
-      onReorder={tabs.reorder}
-    />
-  )
-
   return (
-    <Show
-      when={props.sidebar}
-      fallback={
-        <div class="max-w-full rounded-md bg-v2-background-bg-deep p-1" style={{ width: `${props.width}px` }}>
-          {strip()}
-        </div>
-      }
-    >
-      <div
-        data-slot="vertical-tabs-sidebar"
-        class="flex h-[440px] max-w-full flex-col rounded-md bg-v2-background-bg-deep p-2"
-        style={{ width: `${props.width}px` }}
-      >
-        <SidebarSelectionProvider enabled={props.multiSelect} mode="lab">
-          <SidebarCustomized
-            currentTab={route.currentTab()}
-            onNewSession={() => void tabs.newDraft({ server, directory: LAB_DIRECTORY })}
-          >
-            {strip}
-          </SidebarCustomized>
-          <SidebarSelectionBar />
-        </SidebarSelectionProvider>
-      </div>
-    </Show>
+    <div class="max-w-full rounded-md bg-v2-background-bg-deep p-1" style={{ width: `${props.width}px` }}>
+      <TitlebarTabStrip
+        orientation="horizontal"
+        tabs={tabs.store}
+        currentTab={route.currentTab()}
+        onNavigate={(tab, element) => {
+          tabs.select(tab)
+          element?.scrollIntoView({ block: "nearest", inline: "nearest" })
+        }}
+        onClose={(tab) => tabs.closeTab(tabs.store.indexOf(tab))}
+        onCloseTabs={(items, keep) => tabs.closeTabs(items.map(tabKey), keep)}
+        onReorder={tabs.reorder}
+      />
+    </div>
   )
 }

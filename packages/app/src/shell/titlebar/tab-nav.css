@@ -82,7 +82,8 @@
 
 @media (hover: hover) {
   [data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(:hover, :has(:focus-visible))
-    [data-slot="tab-close"]:has(> button) [data-slot="tab-status"] {
+    [data-slot="tab-close"]:has(> button)
+    [data-slot="tab-status"] {
     opacity: 0;
   }
 }
@@ -160,7 +161,6 @@
   --tab-overlay: var(--v2-overlay-simple-overlay-pressed);
 }
 
-[data-slot="sidebar-inbox-item"][data-selected="true"],
 [data-slot="navigation-row-link"][data-selected="true"] {
   background-color: var(--v2-overlay-simple-overlay-pressed);
 }
@@ -525,7 +525,9 @@
   filter: none;
 }
 
-[data-shortcut-hints] [data-titlebar-tab] [data-slot="project-avatar-initial"]:has(~ [data-slot="project-avatar-label"]),
+[data-shortcut-hints]
+  [data-titlebar-tab]
+  [data-slot="project-avatar-initial"]:has(~ [data-slot="project-avatar-label"]),
 [data-shortcut-hints] [data-titlebar-tab] [data-slot="tab-icon-face"]:has(~ [data-slot="tab-shortcut-face"]) {
   opacity: 0;
   transform: translateY(-6px);
@@ -580,8 +582,4 @@
     ) {
     transition: none;
   }
-}
-[data-slot="sidebar-project-row"]:has(> button:first-child:focus-visible) {
-  outline: 2px solid var(--v2-border-border-focus);
-  outline-offset: -2px;
 }

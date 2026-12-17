@@ -1,34 +1,34 @@
 import { ServerKey } from "@/runtime/server/persistence"
+import { splitRecentSessionKey } from "@/shell/state/session-preference-keys"
 import { pinKey, pinnedRefs, type PinItem, type PinsState } from "@/shell/tabs/pins"
 import { tabKey, type Tab } from "@/shell/tabs/tabs"
-import { splitRecentSessionKey } from "@/shell/titlebar/recent-sessions-model"
-import type { TabGroupsState } from "@/shell/titlebar/tab-groups"
 import { navigationKey, type NavigationGroup, type NavigationGroups, type NavigationKey } from "./model"
 
 type Member = { key: NavigationKey; group: string }
 
+export type LegacyTabGroups = {
+  manualGroups?: NavigationGroup[]
+  manualAssignments?: Record<string, string>
+}
+
 /** The window's manual tab groups into `navigation.groups`. Groups and memberships already there win. */
-export function migrateTabGroups(old: TabGroupsState, tabs: Tab[], current: NavigationGroups) {
-  const ids = new Set(old.manualGroups.map((group) => group.id))
+export function migrateTabGroups(old: LegacyTabGroups, tabs: Tab[], current: NavigationGroups) {
+  const groups = old.manualGroups ?? []
+  const ids = new Set(groups.map((group) => group.id))
 
   const members = tabs.flatMap((tab): Member[] => {
     if (tab.type !== "session") return []
 
-    const group = old.manualAssignments[tabKey(tab)]
+    const group = old.manualAssignments?.[tabKey(tab)]
 
     return group !== undefined && ids.has(group) ? [{ key: navigationKey(tab.server, tab.sessionId), group }] : []
   })
 
-  return addMembers(
-    current,
-    old.manualGroups.map((group) => ({ id: group.id, name: group.name, color: group.color })),
-    members,
-  )
+  return addMembers(current, groups, members)
 }
 
 /**
- * The Consolidated prototype still reads `navigation.pins` folders, so they stay as they are. Each folder is copied
- * into a manual group with its sessions, and Recent's pins are appended as plain pins.
+ * Old folders remain readable as flat pins. Copy their membership into manual groups and append Recent's pins.
  */
 export function migratePins(oldRecent: readonly string[], pins: PinsState, groups: NavigationGroups) {
   const folders = pins.items.filter((item) => item.type === "group")
@@ -54,11 +54,7 @@ export function migratePins(oldRecent: readonly string[], pins: PinsState, group
 
   return {
     pins: recent.length === 0 ? pins : { ...pins, items: [...pins.items, ...recent] },
-    groups: addMembers(
-      groups,
-      folders.map((folder) => ({ id: folder.id, name: folder.name, color: folder.color })),
-      members,
-    ),
+    groups: addMembers(groups, folders, members),
   }
 }
 
@@ -67,26 +63,25 @@ export function migratePins(oldRecent: readonly string[], pins: PinsState, group
  * their keys at the end of `order`. Existing groups and memberships win; groups nobody joins are not added.
  */
 function addMembers(current: NavigationGroups, source: NavigationGroup[], members: Member[]): NavigationGroups {
-  // The first group a session appears in wins.
-  const added = new Map(
-    members
-      .toReversed()
-      .flatMap((member) => (current.membership[member.key] === undefined ? [[member.key, member.group] as const] : [])),
-  )
+  // Keep the first group and position for each session.
+  const added = new Map<NavigationKey, string>()
+  for (const { key, group } of members) {
+    if (current.membership[key] === undefined && !added.has(key)) added.set(key, group)
+  }
 
   if (added.size === 0) return current
 
-  const keys = [...new Set(members.flatMap((member) => (added.has(member.key) ? [member.key] : [])))]
-
   const used = new Set(added.values())
-
   const known = new Set(current.groups.map((group) => group.id))
-
   const ordered = new Set(current.order)
+  const keys = [...added.keys()].filter((key) => !ordered.has(key))
+  const groups = source
+    .filter(({ id }) => used.has(id) && !known.has(id))
+    .map(({ id, name, color }) => ({ id, name, color }))
 
   return {
-    groups: [...current.groups, ...source.filter((group) => used.has(group.id) && !known.has(group.id))],
+    groups: [...current.groups, ...groups],
     membership: { ...current.membership, ...Object.fromEntries(added) },
-    order: [...current.order, ...keys.filter((key) => !ordered.has(key))],
+    order: [...current.order, ...keys],
   }
 }

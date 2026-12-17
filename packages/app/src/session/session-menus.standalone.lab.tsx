@@ -1,5 +1,4 @@
 import type { SessionInfo } from "@opencode/client/promise"
-import { DragDropProvider } from "@dnd-kit/solid"
 import { createMemo, createSignal, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js"
 import { DialogLabRuntime, LAB_DIRECTORY, LAB_PROJECTS, LAB_SERVER } from "@/lab/dialog-runtime"
 import { HomeSessionsView } from "@/home/sessions/view"
@@ -10,29 +9,10 @@ import { ServerConnection } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { normalizeProjectInfo } from "@/runtime/server/global-sync/utils"
 import { SessionReferenceMenu } from "@/session/session-reference-menu"
-import { InboxSessionCard, InboxSessionMenuItems } from "@/shell/titlebar/inbox"
 import { PinMenuItems, PinnedSession, PinsProvider, usePins } from "@/shell/titlebar/pinned-area"
-import { ProjectSessionRow } from "@/shell/titlebar/project-session-row"
-import { RecentSessionTab } from "@/shell/titlebar/recent-sessions"
-import { recentSessionKey } from "@/shell/titlebar/recent-sessions-model"
-import { createSessionPins, PinnedSessionRow } from "@/shell/titlebar/sidebar-pins"
 import { DraftTabItem, TabNavItem } from "@/shell/titlebar/tab-nav"
 
-const surfaces = [
-  "tab",
-  "tab-pin-items",
-  "tab-vertical",
-  "draft-tab",
-  "pinned-tab",
-  "recent-row",
-  "recent-row-pinned",
-  "sidebar-pinned-row",
-  "project-row",
-  "inbox-card",
-  "inbox-card-archived",
-  "home-row",
-  "mention",
-] as const
+const surfaces = ["tab", "tab-pin-items", "tab-vertical", "draft-tab", "pinned-tab", "home-row", "mention"] as const
 
 type Args = { surface: (typeof surfaces)[number]; title: "real" | "fallback"; state: "idle" | "unread" | "never-run" }
 
@@ -74,7 +54,6 @@ function MenuLab(props: Args) {
         "[data-component=home-session-row-container]",
         "[data-titlebar-tab-link]",
         "[data-titlebar-tab-item]",
-        "[data-slot=sidebar-inbox-item]",
         "button, a",
       ]
         .map((selector) => root.querySelector<HTMLElement>(selector))
@@ -154,59 +133,6 @@ function Surface(props: Args & { session: SessionInfo }) {
       <Match when={props.surface === "pinned-tab"}>
         <PinnedTabLab session={props.session} />
       </Match>
-      <Match when={props.surface === "recent-row" || props.surface === "recent-row-pinned"}>
-        <RecentSessionTab
-          item={() => ({ key: recentSessionKey(server, props.session.id), server, session: props.session })}
-          selected={() => false}
-          shortcut={() => undefined}
-          ref={noop}
-          onUnreadChange={noop}
-          meta={() => undefined}
-          hideAvatar={() => false}
-          pinned={props.surface === "recent-row-pinned"}
-          canMoveUp={() => false}
-          canMoveDown={() => true}
-          onOpen={noop}
-          onPin={noop}
-          onUnpin={noop}
-          onMoveUp={noop}
-          onMoveDown={noop}
-          onArchive={noop}
-          onDelete={noop}
-        />
-      </Match>
-      <Match when={props.surface === "sidebar-pinned-row"}>
-        <SidebarPinnedRowLab session={props.session} />
-      </Match>
-      <Match when={props.surface === "project-row"}>
-        <ProjectSessionRow server={server} session={props.session} openTab={false} active={false} onOpen={noop} />
-      </Match>
-      <Match when={props.surface === "inbox-card" || props.surface === "inbox-card-archived"}>
-        <InboxSessionCard
-          directory={props.session.location.directory}
-          title={props.session.title}
-          status={props.state === "unread" ? "done" : "ready"}
-          since={props.session.time.idle}
-          selected={false}
-          now={Date.now()}
-          branch="main"
-          worktree={false}
-          archived={props.surface === "inbox-card-archived"}
-          onOpen={noop}
-          onArchive={noop}
-          onUnarchive={noop}
-          onDelete={noop}
-          actions={
-            <InboxSessionMenuItems
-              server={server}
-              session={props.session}
-              pinned={false}
-              onRename={noop}
-              onTogglePin={noop}
-            />
-          }
-        />
-      </Match>
       <Match when={props.surface === "home-row"}>
         <HomeRowLab session={props.session} />
       </Match>
@@ -227,27 +153,6 @@ function PinnedTabLab(props: { session: SessionInfo }) {
   onCleanup(() => pins.unpin(pin))
 
   return <PinnedSession pin={pin} orientation="vertical" />
-}
-
-function SidebarPinnedRowLab(props: { session: SessionInfo }) {
-  const pins = createSessionPins()
-
-  return (
-    <DragDropProvider>
-      <PinnedSessionRow
-        item={{ key: recentSessionKey(server, props.session.id), server, session: props.session }}
-        index={0}
-        pins={pins}
-        open
-        active={false}
-        shortcut={undefined}
-        ref={noop}
-        onUnreadChange={noop}
-        onOpen={noop}
-        onClose={noop}
-      />
-    </DragDropProvider>
-  )
 }
 
 function HomeRowLab(props: { session: SessionInfo }) {
@@ -361,18 +266,6 @@ export const VerticalTab = { args: { surface: "tab-vertical" } }
 export const DraftTab = { args: { surface: "draft-tab" } }
 
 export const PinnedTab = { args: { surface: "pinned-tab" } }
-
-export const RecentRow = { args: { surface: "recent-row" } }
-
-export const RecentRowPinned = { args: { surface: "recent-row-pinned" } }
-
-export const SidebarPinnedRow = { args: { surface: "sidebar-pinned-row" } }
-
-export const ProjectRow = { args: { surface: "project-row" } }
-
-export const InboxCard = { args: { surface: "inbox-card" } }
-
-export const InboxCardArchived = { args: { surface: "inbox-card-archived" } }
 
 export const HomeRow = { args: { surface: "home-row" } }
 
