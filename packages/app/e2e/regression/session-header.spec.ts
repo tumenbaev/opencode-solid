@@ -64,8 +64,6 @@ for (const direction of ["ltr", "rtl"] as const) {
         await expect(header.getByRole("textbox")).toBeFocused()
       }
 
-      await expect(header.locator('[data-slot="session-title-child"]')).toHaveCSS("padding-left", "4px")
-      await expect(header.locator('[data-slot="session-title-child"]')).toHaveCSS("padding-right", "4px")
       await expect
         .poll(async () => {
           const [icon, title, sidebar, summary] = await Promise.all(

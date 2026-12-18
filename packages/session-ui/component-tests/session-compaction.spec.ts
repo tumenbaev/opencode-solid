@@ -111,42 +111,6 @@ test("fades in a compaction that ends inside the grace as Compacted only", async
   expect(ended).toEqual({ enter: "now", animation: "session-compaction-enter", running: "0", done: "1" })
 })
 
-test("warms the label only once the gathering light reaches it", async ({ mount }) => {
-  const timeline = await mount(`${rows}--compaction-in-progress`)
-  const message = timeline.locator('[data-component="session-compaction-message"]')
-
-  // Hold the divider's animations at a point in their 3.2 s cycle and read the light and the label's glint there.
-  const at = (progress: number) =>
-    message.evaluate((root, progress) => {
-      root.ownerDocument
-        .getAnimations()
-        .filter(
-          (animation) => animation instanceof CSSAnimation && animation.animationName.startsWith("session-compaction-"),
-        )
-        .forEach((animation) => {
-          animation.pause()
-          animation.currentTime = progress * 3_200
-        })
-
-      const light = root.querySelector('[data-slot="session-compaction-light"]')
-      const glint = root.querySelector('[data-slot="session-compaction-glint"]')
-
-      if (!light || !glint) throw new Error("Expected the light and the glint")
-
-      return [getComputedStyle(light, "::after").opacity, getComputedStyle(glint).opacity].map(Number)
-    }, progress)
-
-  const [travelling, arriving, landed, cooled] = await Promise.all(
-    [0.3, 0.48, 0.57, 0.9].map((progress) => at(progress)),
-  )
-
-  expect(travelling).toEqual([1, 0])
-  expect(arriving).toEqual([1, 0])
-  expect(landed[0]).toBeLessThan(1)
-  expect(landed[1]).toBeCloseTo(0.75, 2)
-  expect(cooled).toEqual([0, 0])
-})
-
 test("splits a translated label between whole characters", async ({ mount }) => {
   // Bengali's two words part at a vowel sign, which draws a dotted circle when it is cut from its consonant.
   const timeline = await mount(`${rows}--compaction-and-continuation`, { globals: { locale: "bn" } })

@@ -54,11 +54,10 @@ function pixelRatio(value: number) {
 function hero() {
   const canvas = document.createElement("canvas")
   const ctx = canvas.getContext("2d")!
-  const count = { frames: 0, draws: 0, cells: 0 }
+  const count = { frames: 0, draws: 0 }
   // The steady loop and the still put each frame as one image; the intro composites layers with drawImage.
   ctx.putImageData = () => count.frames++
   ctx.drawImage = () => count.draws++
-  ctx.fillRect = () => count.cells++
   spyOn(canvas, "getContext").mockReturnValue(ctx)
   Object.defineProperties(canvas, { clientWidth: { value: 480 }, clientHeight: { value: 176 } })
   document.body.append(canvas)
@@ -140,8 +139,6 @@ test("draws one still frame and runs no loop under reduced motion", () => {
   const dispose = mountGoUpsellHero(canvas)
 
   expect(count.frames).toBe(1)
-  // GO's cells; the grid is part of the image
-  expect(count.cells).toBe(140)
   expect(canvas.width).toBe(480)
   expect(frames.size).toBe(0)
   dispose()

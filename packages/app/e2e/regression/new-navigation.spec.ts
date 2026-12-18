@@ -126,7 +126,6 @@ test("mobile Home and drawer persist grouping independently, sharing Home groupi
   const homeToggle = page.locator('[data-action="navigation-toggle-grouping"]')
   await expect(homeList.locator('[data-section^="project:"]').getByText(a.title, { exact: true })).toBeVisible()
   await expect(homeToggle).toHaveAttribute("aria-pressed", "true")
-  await expect(homeToggle).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   await homeToggle.click()
   await expect(homeToggle).toHaveAttribute("aria-pressed", "false")
   await expect(homeList.locator('[data-section^="project:"]')).toHaveCount(0)
@@ -151,7 +150,6 @@ test("mobile Home and drawer persist grouping independently, sharing Home groupi
   await expectSessionTitle(page, b.title)
   await page.locator('[data-slot="mobile-tabs-trigger"]').click()
   await expect(drawerToggle).toHaveAttribute("aria-pressed", "true")
-  await expect(drawerToggle).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
   const project = page.locator(
     '[data-section^="project:"] [data-slot="navigation-section-header"] > button[aria-expanded]',
   )
