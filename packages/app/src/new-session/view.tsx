@@ -115,7 +115,7 @@ export function NewSessionView(props: {
             <div data-slot="new-session-composer" class="relative z-10 shrink-0 max-md:order-last md:mt-8">
               <Composer model={props.composer} />
             </div>
-            <div class="max-md:order-first md:mt-1">
+            <div class="max-md:order-1 md:mt-1">
               <Show when={props.project.selected()}>
                 {(project) => (
                   <NewSessionLocation
