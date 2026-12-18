@@ -23,8 +23,5 @@ export default {
   serverOutdated: "Αυτός ο διακομιστής είναι πολύ παλιός για τερματικά· ενημερώστε το OpenCode σε αυτόν",
   "quote.actions": "Παράθεση επιλογής",
   "quote.add": "Παράθεση",
-  "quote.addWithComment": "Παράθεση και σχόλιο",
-  "quote.addWithoutComment": "Παράθεση χωρίς σχόλιο",
   "quote.tooLong": "Η επιλογή είναι πολύ μεγάλη",
-  "quote.label": "Τερματικό",
 }

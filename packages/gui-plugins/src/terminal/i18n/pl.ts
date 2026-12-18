@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Ten serwer jest zbyt stary, aby obsługiwać terminale; zaktualizuj na nim OpenCode",
   "quote.actions": "Cytuj zaznaczenie",
   "quote.add": "Cytuj",
-  "quote.addWithComment": "Cytuj i skomentuj",
-  "quote.addWithoutComment": "Cytuj bez komentarza",
   "quote.tooLong": "Zaznaczenie jest za długie",
-  "quote.label": "Terminal",
 }

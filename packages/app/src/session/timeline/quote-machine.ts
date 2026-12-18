@@ -21,10 +21,10 @@ export type QuoteHorizontal = {
   readonly origin: number
 }
 
-/** Where the toolbar can sit. `extent` is unset while the selection is scrolled out of `bounds`. */
+/** Where the toolbar can sit while the selection is in view. */
 export type QuotePlacement = {
   readonly bounds: QuoteRect
-  readonly extent: QuoteExtent | undefined
+  readonly extent: QuoteExtent
 }
 
 export type ActiveQuote = {
@@ -294,13 +294,12 @@ export function activeQuote(state: QuoteState) {
 
 /** The toolbar's content and placement, while the selection is in view. */
 export function quoteToolbarView(state: QuoteState) {
-  if (state.status !== "shown" || !state.quote.placement?.extent) return undefined
+  if (state.status !== "shown" || !state.quote.placement) return undefined
 
   return {
     text: state.quote.text,
     truncated: state.quote.truncated,
-    bounds: state.quote.placement.bounds,
-    extent: state.quote.placement.extent,
+    ...state.quote.placement,
   }
 }
 

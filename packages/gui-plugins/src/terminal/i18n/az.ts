@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Bu server terminallar üçün çox köhnədir; orada OpenCode-u yeniləyin",
   "quote.actions": "Seçimi sitat gətir",
   "quote.add": "Sitat gətir",
-  "quote.addWithComment": "Sitat gətir və şərh yaz",
-  "quote.addWithoutComment": "Şərhsiz sitat gətir",
   "quote.tooLong": "Seçim çox uzundur",
-  "quote.label": "Terminal",
 }

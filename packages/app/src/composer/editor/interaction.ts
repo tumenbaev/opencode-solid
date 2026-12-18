@@ -35,7 +35,6 @@ import { getCursorPosition, setCursorPosition, setSelectionRange } from "./dom"
 import { clonePrompt, insertAttachmentMention, isAttachment, promptLength } from "../prompt-parts"
 import type { ComposerDelivery, ComposerQueue } from "../adapter"
 import { isCommentItem } from "../state"
-import { createQuoteCommentController, type QuoteCommentController } from "../quote-comment-machine"
 import {
   INITIAL_MENTION_SEARCH_STATE,
   isMentionFileStale,
@@ -72,12 +71,10 @@ export type ComposerEditorView = {
     held?: Accessor<boolean>
     /** A send is held, or is preparing and handing off its draft; the submit button shows progress. */
     busy?: Accessor<boolean>
-    /** False while a send, client command or quote is underway, so the composer cannot submit it twice. */
+    /** False while a send or client command is underway, so the composer cannot submit it twice. */
     canSubmit?: Accessor<boolean>
     working?: Accessor<boolean>
     queue?: ComposerQueue
-    /** The quote comment editor's Mod+Enter send, which takes the composer's Mod+Enter delivery. */
-    quote?: ComposerCommentSend
     /** A plugin comment editor's send, which takes the follow-up behavior the composer's Enter uses. */
     comment?: ComposerCommentSend
     onSubmit: (options?: { alternate?: boolean; first?: boolean }) => void
@@ -115,10 +112,8 @@ export function createComposerEditor(input: {
   openAttachment?: (attachment: ComposerAttachment, origin?: HTMLElement) => void
   /** An object URL for the image file at this path, which a path attachment references without its bytes. */
   readImage?: (path: string) => Promise<string | undefined>
-  openContext?: (key: string) => void
+  openContext?: (item: Exclude<ComposerComment, { type: "quote" }>) => void
   onContextRemove?: (item: ComposerComment) => void
-  onQuoteComment?: (item: Extract<ComposerComment, { type: "quote" }>, comment: string) => void
-  quoteComment?: QuoteCommentController
   onEditor?: (element: HTMLElement) => void
   onSuggestionSelect?: (item: ComposerSuggestion) => (() => void) | void
   view: ComposerEditorView
@@ -172,10 +167,7 @@ export function createComposerEditor(input: {
     onCleanup(() => write("interrupt"))
   })
 
-  const flushFocus = () => {
-    const request = focusRequest
-
-    if (!request) return
+  const focusNow = (request: NonNullable<typeof focusRequest>) => {
     cancelFocus()
 
     if (!editor) return
@@ -190,6 +182,10 @@ export function createComposerEditor(input: {
     }
 
     setCursorPosition(editor, request.cursor)
+  }
+
+  const flushFocus = () => {
+    if (focusRequest) focusNow(focusRequest)
   }
 
   onCleanup(cancelFocus)
@@ -213,7 +209,6 @@ export function createComposerEditor(input: {
     editor.blur()
   }
 
-  const quoteComment = input.quoteComment ?? createQuoteCommentController()
   // A signal, not a store: the machine shares frozen states, which a store write would merge into and mutate. Memos
   // keep readers of one field from rerunning when another changes.
   const [readState, writeState] = createSignal(createComposerInteractionState())
@@ -672,7 +667,7 @@ export function createComposerEditor(input: {
   const focusDraft = (cursor = draft.state.cursor ?? promptLength(draft.state.prompt), selectionEnd?: number) =>
     requestFocus({ cursor, selectionEnd, composing: false })
 
-  const requestFocus = (request: { cursor: number; selectionEnd?: number; composing: boolean }) => {
+  const requestFocus = (request: NonNullable<typeof focusRequest>) => {
     cancelFocus()
     focusRequest = request
     focusFrame = requestAnimationFrame(flushFocus)
@@ -720,6 +715,17 @@ export function createComposerEditor(input: {
     })
   }
 
+  const quote = (text: string, legacy?: Extract<ComposerComment, { type: "quote" }>) => {
+    if (mode() === "shell" || !text.trim()) return
+    dispatch({ type: "popover.close" })
+    const cursor = draft.appendQuote(text, legacy)
+    // Focus during the click itself: waiting for a frame loses the keyboard gesture on WebKit.
+    focusNow({ cursor, composing: true })
+    // Only reveal the last line inside the composer, never scroll the quoted passage away.
+    const viewport = editor?.closest<HTMLElement>('[data-component="composer-scroll"]')
+    if (viewport) viewport.scrollTop = viewport.scrollHeight
+  }
+
   return {
     state,
     mode,
@@ -739,9 +745,6 @@ export function createComposerEditor(input: {
     parts() {
       return draft.state.prompt
     },
-    contextItem(id: string) {
-      return draft.state.context.items.find((item) => item.key === id)
-    },
     comments() {
       return draft.state.context.items.filter(isCommentItem)
     },
@@ -757,26 +760,19 @@ export function createComposerEditor(input: {
     cancelUpload(id: string) {
       attachments?.cancel(id)
     },
-    toggleContext(id: string) {
-      dispatch({ type: "context.active", id })
-      input.openContext?.(id)
-    },
-    quoteComment,
-    focusQuotePrompt: () => restoreFocus(),
-    commentQuote(id: string, comment: string) {
-      const item = draft.state.context.items.find((entry) => entry.key === id)
+    toggleContext(item: ComposerComment) {
+      // A quote restored from an older draft or message becomes editable in the prompt.
+      if (item.type === "quote") return quote(item.text, item)
 
-      if (item?.type === "quote") input.onQuoteComment?.(item, comment)
+      dispatch({ type: "context.active", id: item.key })
+      input.openContext?.(item)
     },
-    async searchPaths(query: string) {
-      return (await input.searchContextFiles(query)).flatMap((item) => (item.path ? [item.path] : []))
-    },
+    quote,
     removeContext(id: string) {
       const item = draft.state.context.items.find((entry) => entry.key === id)
 
       if (item) input.onContextRemove?.(item)
       draft.removeContext(id)
-      quoteComment.retain(draft.state.context.items.map((entry) => entry.key))
       dispatch(DRAFT_EDITED)
 
       if (state.activeContextID === id) dispatch({ type: "context.active", id })

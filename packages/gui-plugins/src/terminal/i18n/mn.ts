@@ -23,8 +23,5 @@ export default {
   serverOutdated: "Энэ сервер терминал ажиллуулахад хэт хуучин байна; түүн дээрх OpenCode-ийг шинэчилнэ үү",
   "quote.actions": "Сонголтыг иш татах",
   "quote.add": "Иш татах",
-  "quote.addWithComment": "Иш татаж сэтгэгдэл бичих",
-  "quote.addWithoutComment": "Сэтгэгдэлгүй иш татах",
   "quote.tooLong": "Сонголт хэт урт байна",
-  "quote.label": "Терминал",
 }

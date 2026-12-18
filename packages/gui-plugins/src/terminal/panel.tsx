@@ -5,7 +5,6 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { Icon } from "@opencode/ui/icon"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { Keybind } from "@opencode/ui/keybind"
-import { uuid } from "@opencode/util/uuid"
 import { createKeyed, usePlugin, usePanel, type MountedSession, type SessionScreen } from "@opencode/plugin/gui"
 import type { TerminalModel } from "./model"
 import { TerminalTab } from "./tab"
@@ -49,17 +48,8 @@ export default function TerminalPanel(props: {
   // Selected output quotes into the composer of the screen showing this panel.
   const quote: TerminalQuoteTarget = {
     available: () => opened() && props.screen.composer.quotable(),
-    add(text, anchor) {
-      const composer = props.screen.composer
-      const commentID = uuid()
-
-      composer.attach({
-        type: "quote",
-        commentID,
-        text,
-        source: { label: plugin.t("quote.label"), icon: "terminal", subject: "the terminal" },
-      })
-      composer.focus(anchor ? commentID : undefined, { anchor })
+    add(text) {
+      props.screen.composer.quote(text)
     },
   }
 

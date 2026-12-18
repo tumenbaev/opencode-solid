@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Այս սերվերը չափազանց հին է տերմինալների համար. թարմացրեք OpenCode-ն դրա վրա",
   "quote.actions": "Մեջբերել ընտրվածը",
   "quote.add": "Մեջբերել",
-  "quote.addWithComment": "Մեջբերել և մեկնաբանել",
-  "quote.addWithoutComment": "Մեջբերել առանց մեկնաբանության",
   "quote.tooLong": "Ընտրվածը չափազանց երկար է",
-  "quote.label": "Տերմինալ",
 }

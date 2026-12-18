@@ -27,6 +27,30 @@ function createPromptStore() {
 }
 
 describe("Composer store", () => {
+  test("appends quotes after mentions regardless of cursor, normalizing only the boundary", () => {
+    const draft = createPromptStore()
+    const image = draft.state.prompt[1]!
+    const file = { type: "file" as const, path: "one", content: "@one", start: 0, end: 4 }
+    draft.setPrompt([file, { type: "text", content: "\n\n", start: 4, end: 6 }, image], 0)
+    draft.appendQuote("\r\n  first\r\n\r\nsecond\r\n")
+    draft.appendQuote("third")
+    const content = "\n>   first\n>\n> second\n> third\n"
+    const end = 4 + content.length
+    expect(draft.state.prompt).toEqual([file, { type: "text", content, start: 4, end }, image])
+    expect(draft.state.cursor).toBe(end)
+    expect(draft.state.context.items).toEqual([context])
+  })
+
+  test("editing a restored quote moves its text and comment out of context without losing other items", () => {
+    const legacy = { type: "quote" as const, key: "quote:c=1", commentID: "1", text: "passage", comment: "Why?" }
+    const draft = createComposerEditorActions(
+      createStore<ComposerPersistedState>({ prompt: [], context: { items: [context, legacy] } }),
+    )
+    draft.appendQuote(legacy.text, legacy)
+    expect(draft.state.prompt).toEqual([{ type: "text", content: "> passage\nWhy?", start: 0, end: 14 }])
+    expect(draft.state.context.items).toEqual([context])
+  })
+
   test("updates prompt text and cursor together while preserving attachments", () => {
     const prompt = createPromptStore()
 

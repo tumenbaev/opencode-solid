@@ -21,8 +21,5 @@ export default {
   serverOutdated: "이 서버는 터미널을 지원하기에 너무 오래된 버전입니다. 서버의 OpenCode를 업데이트하세요",
   "quote.actions": "선택 영역 인용",
   "quote.add": "인용",
-  "quote.addWithComment": "인용 및 댓글",
-  "quote.addWithoutComment": "댓글 없이 인용",
   "quote.tooLong": "선택 영역이 너무 깁니다",
-  "quote.label": "터미널",
 }

@@ -21,8 +21,5 @@ export default {
   serverOutdated: "ይህ አገልጋይ ለተርሚናሎች በጣም የቆየ ነው፤ በእሱ ላይ OpenCodeን ያዘምኑ",
   "quote.actions": "ምርጫን ጥቀስ",
   "quote.add": "ጥቀስ",
-  "quote.addWithComment": "ጥቀስ እና አስተያየት ስጥ",
-  "quote.addWithoutComment": "ያለ አስተያየት ጥቀስ",
   "quote.tooLong": "ምርጫው በጣም ረጅም ነው",
-  "quote.label": "ተርሚናል",
 }

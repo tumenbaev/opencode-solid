@@ -2169,6 +2169,10 @@
     margin-top: 8px;
   }
 
+  [data-slot="user-message-quotes"] + [data-slot="user-message-text-block"] {
+    margin-top: 8px;
+  }
+
   [data-slot="user-message-quote-group"] {
     display: flex;
     flex-direction: column;

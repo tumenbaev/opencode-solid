@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Bu sunucu terminaller için çok eski; üzerindeki OpenCode'u güncelleyin",
   "quote.actions": "Seçimi alıntıla",
   "quote.add": "Alıntıla",
-  "quote.addWithComment": "Alıntıla ve yorum ekle",
-  "quote.addWithoutComment": "Yorumsuz alıntıla",
   "quote.tooLong": "Seçim çok uzun",
-  "quote.label": "Terminal",
 }

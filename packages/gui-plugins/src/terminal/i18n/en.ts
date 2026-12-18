@@ -33,10 +33,7 @@ export default {
   "paste.placeholder": "Touch and hold here, then choose Paste",
   "quote.actions": "Quote selection",
   "quote.add": "Quote",
-  "quote.addWithComment": "Quote and comment",
-  "quote.addWithoutComment": "Quote without comment",
   "quote.tooLong": "Selection too long",
-  "quote.label": "Terminal",
   "link.confirm": "Open this terminal link?",
   "link.open": "Open link",
 }

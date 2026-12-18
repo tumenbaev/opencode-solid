@@ -22,8 +22,5 @@ export default {
   serverOutdated: "このサーバーはターミナルに対応していない古いバージョンです。OpenCodeを更新してください",
   "quote.actions": "選択範囲を引用",
   "quote.add": "引用",
-  "quote.addWithComment": "引用してコメント",
-  "quote.addWithoutComment": "コメントなしで引用",
   "quote.tooLong": "選択範囲が長すぎます",
-  "quote.label": "ターミナル",
 }

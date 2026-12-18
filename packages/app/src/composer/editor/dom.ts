@@ -18,6 +18,8 @@ export function editorMatchesPrompt(editor: HTMLElement, prompt: ComposerPrompt)
   matchOffset = 0
 
   for (let node = editor.firstChild; node; node = node.nextSibling) {
+    // A trailing <br> holds the caret on the final line; it isn't another newline.
+    if (!node.nextSibling && node instanceof HTMLBRElement) break
     if (!matchNode(node, prompt)) return false
 
     // The parser joins block children with a line break.
@@ -157,7 +159,7 @@ function nextPart(prompt: ComposerPrompt) {
 }
 
 function getNodeLength(node: Node): number {
-  if (node instanceof Element && node.tagName === "BR") return 1
+  if (node instanceof Element && node.tagName === "BR") return node.nextSibling ? 1 : 0
 
   return textLength(node)
 }

@@ -21,8 +21,5 @@ export default {
   serverOutdated: "See server on terminalide jaoks liiga vana; uuenda selles OpenCode",
   "quote.actions": "Tsiteeri valikut",
   "quote.add": "Tsiteeri",
-  "quote.addWithComment": "Tsiteeri ja kommenteeri",
-  "quote.addWithoutComment": "Tsiteeri ilma kommentaarita",
   "quote.tooLong": "Valik on liiga pikk",
-  "quote.label": "Terminal",
 }

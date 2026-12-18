@@ -22,8 +22,5 @@ export default {
   serverOutdated: "ეს სერვერი ტერმინალებისთვის ძალიან ძველია; განაახლეთ მასზე OpenCode",
   "quote.actions": "მონიშნულის ციტირება",
   "quote.add": "ციტირება",
-  "quote.addWithComment": "ციტირება კომენტარით",
-  "quote.addWithoutComment": "ციტირება კომენტარის გარეშე",
   "quote.tooLong": "მონიშნული ძალიან გრძელია",
-  "quote.label": "ტერმინალი",
 }

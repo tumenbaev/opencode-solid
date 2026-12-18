@@ -21,8 +21,5 @@ export default {
   serverOutdated: "เซิร์ฟเวอร์นี้เก่าเกินไปสำหรับเทอร์มินัล โปรดอัปเดต OpenCode บนเซิร์ฟเวอร์",
   "quote.actions": "อ้างอิงส่วนที่เลือก",
   "quote.add": "อ้างอิง",
-  "quote.addWithComment": "อ้างอิงและแสดงความคิดเห็น",
-  "quote.addWithoutComment": "อ้างอิงโดยไม่แสดงความคิดเห็น",
   "quote.tooLong": "ส่วนที่เลือกยาวเกินไป",
-  "quote.label": "เทอร์มินัล",
 }

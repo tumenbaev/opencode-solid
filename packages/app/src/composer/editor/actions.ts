@@ -9,7 +9,7 @@ import type {
   ComposerPersistedState,
   ComposerPrompt,
 } from "../types"
-import { isAttachment, mergeAdjacentText, promptLength, withOffsets } from "../prompt-parts"
+import { isAttachment, mergeAdjacentText, promptLength, quoteLines, withOffsets } from "../prompt-parts"
 
 type ComposerStateStore = [
   Store<ComposerPersistedState> | Accessor<Store<ComposerPersistedState>>,
@@ -63,6 +63,28 @@ export function createComposerEditorActions(input: ComposerStateStoreInput) {
           cursor: cursor + content.length,
         })),
       )
+    },
+    appendQuote(text: string, legacy?: { key: string; comment?: string }) {
+      const selection = text.replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "")
+      const parts = store().prompt
+      // Normalize only the join. Keep mentions, attachments and the rest of the draft intact.
+      const inline = mergeAdjacentText(parts.filter((part) => !isAttachment(part)))
+      const last = inline.at(-1)
+      const tail = last?.type === "text" ? last.content.replace(/\n+$/, "") : ""
+      if (last?.type === "text") inline.pop()
+
+      const content = `${tail}${inline.length || tail ? "\n" : ""}${quoteLines(selection)}\n${legacy?.comment ?? ""}`
+      inline.push({ type: "text", content, start: 0, end: 0 })
+      const prompt = withOffsets([...inline, ...parts.filter(isAttachment)])
+      const cursor = promptLength(prompt)
+      if (legacy) {
+        const items = store().context.items.filter((item) => item.key !== legacy.key)
+        setStore()({ prompt, cursor, context: { items } })
+      } else {
+        setStore()({ prompt, cursor })
+      }
+
+      return cursor
     },
     // Removes `content` from just before the cursor, when it is there, leaving every other part as it was.
     removeTextBefore(content: string) {

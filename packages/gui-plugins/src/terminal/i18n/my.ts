@@ -22,8 +22,5 @@ export default {
   serverOutdated: "ဤဆာဗာသည် Terminal များအတွက် ဗားရှင်းဟောင်းလွန်းသည်၊ ၎င်းတွင် OpenCode ကို အပ်ဒိတ်လုပ်ပါ",
   "quote.actions": "ရွေးထားသည်ကို ကိုးကားရန်",
   "quote.add": "ကိုးကားရန်",
-  "quote.addWithComment": "ကိုးကားပြီး မှတ်ချက်ပေးရန်",
-  "quote.addWithoutComment": "မှတ်ချက်မပါဘဲ ကိုးကားရန်",
   "quote.tooLong": "ရွေးထားသည်မှာ ရှည်လွန်းသည်",
-  "quote.label": "Terminal",
 }

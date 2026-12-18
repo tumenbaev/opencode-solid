@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Šis serveris per senas terminalams; atnaujinkite jame OpenCode",
   "quote.actions": "Cituoti pažymėtą tekstą",
   "quote.add": "Cituoti",
-  "quote.addWithComment": "Cituoti ir komentuoti",
-  "quote.addWithoutComment": "Cituoti be komentaro",
   "quote.tooLong": "Pažymėtas tekstas per ilgas",
-  "quote.label": "Terminalas",
 }

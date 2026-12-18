@@ -12,9 +12,7 @@
    rules; :host-context() is Blink-only, which is how these blocks tell the engines apart. */
 @supports selector(:host-context(*)) {
   [data-slot="session-timeline-scroll"]::selection,
-  :host::selection,
-  :root::highlight(timeline-quote-source),
-  :host::highlight(timeline-quote-source) {
+  :host::selection {
     background-color: var(--timeline-quote-background);
     color: currentColor;
   }
@@ -22,38 +20,8 @@
 
 @supports not selector(:host-context(*)) {
   [data-slot="session-timeline-scroll"] ::selection,
-  :host ::selection,
-  ::highlight(timeline-quote-source) {
+  :host ::selection {
     background-color: var(--timeline-quote-background);
     color: currentColor;
-  }
-}
-
-.timeline-quote-highlight-host {
-  isolation: isolate;
-
-  &::highlight(timeline-quote-source) {
-    background-color: transparent;
-  }
-}
-
-.timeline-quote-highlight-relative {
-  position: relative;
-}
-
-[data-component="timeline-quote-background"] {
-  position: absolute;
-  /* These offsets share the physical coordinate system of DOMRects, including in RTL. */
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  z-index: -1;
-  pointer-events: none;
-  user-select: none;
-
-  > span {
-    position: absolute;
-    background-color: var(--timeline-quote-background);
   }
 }

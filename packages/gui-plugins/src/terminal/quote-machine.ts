@@ -39,23 +39,9 @@ export type QuoteAnchor = {
 
 export type QuotePlacement = { readonly bounds: QuoteRect; readonly anchor: QuoteAnchor }
 
-/**
- * Where the quoted text lived when it was read. A later PTY write (`written`) or grid resize (`resized`) can move or
- * evict those rows, so either one invalidates the cells and the composer falls back to its quote tile.
- */
-export type QuoteSource = {
-  readonly cells: QuoteCells | undefined
-  /** Rows between the viewport and the end of the scrollback. */
-  readonly offset: number
-  readonly written: number
-  readonly resized: number
-}
-
 /** The terminal's geometry, read in one frame while it has a selection. */
 export type QuoteSample = {
   readonly cells: QuoteCells | undefined
-  readonly offset: number
-  readonly written: number
   readonly bounds: QuoteRect
   /** The canvas's top-left corner; undefined before the renderer has a canvas. */
   readonly origin: { readonly top: number; readonly left: number } | undefined
@@ -66,10 +52,6 @@ export type QuoteSample = {
 type Shared = {
   /** Last attempt id handed to a settle timer or placement frame. */
   readonly issued: number
-  /** Ticks on every scroll and resize, so a quote's retained anchor follows the terminal. */
-  readonly revision: number
-  /** Ticks on every grid resize, which invalidates captured cells. */
-  readonly resized: number
 }
 
 /**
@@ -85,7 +67,6 @@ export type QuoteState =
       readonly status: "shown"
       readonly text: string
       readonly truncated: boolean
-      readonly source: QuoteSource
       readonly placement: QuotePlacement | undefined
       /** Zero until the toolbar is measured for this selection. */
       readonly toolbarSize: QuoteSize
@@ -108,13 +89,13 @@ export type QuoteEvent =
       readonly sample: QuoteSample | undefined
     }
   | { readonly type: "key.pressed"; readonly key: string; readonly modified: boolean }
-  /** A scroll or resize; `resized` is true only for a grid resize. */
-  | { readonly type: "layout.changed"; readonly resized: boolean }
+  /** A scroll or resize. */
+  | { readonly type: "layout.changed" }
   /** The placement frame ran; `sample` is undefined when the terminal has no selection. */
   | { readonly type: "place.sampled"; readonly attempt: number; readonly sample: QuoteSample | undefined }
   | { readonly type: "toolbar.measured"; readonly size: QuoteSize }
-  /** The user clicked Quote; with Alt, without a comment anchor. */
-  | { readonly type: "quote.added"; readonly skipComment: boolean }
+  /** The user clicked Quote. */
+  | { readonly type: "quote.added" }
   | { readonly type: "disposed" }
 
 export type QuoteEffect =
@@ -123,8 +104,8 @@ export type QuoteEffect =
   | { readonly type: "schedule-place"; readonly attempt: number }
   | { readonly type: "cancel-place" }
   | { readonly type: "clear-selection" }
-  /** Adds the quote to the composer; `source` is undefined when it carries no comment anchor. */
-  | { readonly type: "commit-quote"; readonly text: string; readonly source: QuoteSource | undefined }
+  /** Adds the quote to the composer. */
+  | { readonly type: "commit-quote"; readonly text: string }
 
 export type QuoteTransition = { readonly state: QuoteState; readonly effects: readonly QuoteEffect[] }
 
@@ -138,7 +119,7 @@ const UNMEASURED: QuoteSize = { width: 0, height: 0 }
 
 /** A fresh state per toolbar. */
 export function createQuoteState(): QuoteState {
-  return { status: "idle", issued: 0, revision: 0, resized: 0 }
+  return { status: "idle", issued: 0 }
 }
 
 /**
@@ -150,7 +131,7 @@ export function transitionQuote(state: QuoteState, event: QuoteEvent): QuoteTran
 
   if (event.type === "disposed") return { state: { status: "disposed" }, effects: cancel(state) }
 
-  if (event.type === "layout.changed") return layout(state, event.resized)
+  if (event.type === "layout.changed") return layout(state)
 
   if (event.type === "pointer.down") {
     // A secondary press (a context menu) neither selects nor clears the selection.
@@ -184,16 +165,8 @@ export function transitionQuote(state: QuoteState, event: QuoteEvent): QuoteTran
       state: {
         status: "shown",
         issued: state.issued,
-        revision: state.revision,
-        resized: state.resized,
         text,
         truncated: text.length > TERMINAL_QUOTE_MAX_LENGTH,
-        source: {
-          cells: event.sample.cells,
-          offset: event.sample.offset,
-          written: event.sample.written,
-          resized: state.resized,
-        },
         placement: quotePlacement(event.sample),
         toolbarSize: UNMEASURED,
         placeAttempt: undefined,
@@ -217,7 +190,7 @@ export function transitionQuote(state: QuoteState, event: QuoteEvent): QuoteTran
 
     if (!event.sample) return { state: shared(state, "idle"), effects: NONE }
 
-    return { state: { ...state, placeAttempt: undefined, ...placed(state, event.sample) }, effects: NONE }
+    return { state: { ...state, placeAttempt: undefined, placement: quotePlacement(event.sample) }, effects: NONE }
   }
 
   if (event.type === "toolbar.measured") {
@@ -231,11 +204,7 @@ export function transitionQuote(state: QuoteState, event: QuoteEvent): QuoteTran
 
   return {
     state: shared(state, "idle"),
-    effects: [
-      ...cancel(state),
-      { type: "clear-selection" },
-      { type: "commit-quote", text: state.text, source: event.skipComment ? undefined : state.source },
-    ],
+    effects: [...cancel(state), { type: "clear-selection" }, { type: "commit-quote", text: state.text }],
   }
 }
 
@@ -248,35 +217,6 @@ export function selectQuoteToolbar(state: QuoteState, available: boolean) {
     measured: state.toolbarSize.height !== 0,
     truncated: state.truncated,
   }
-}
-
-/**
- * Where a quote's comment editor goes, next to the rows the quote came from, followed through scrolling. Undefined
- * once the toolbar is disposed, when the rows moved (a write or grid resize since the read), or while the terminal is
- * hidden; the composer then falls back to the quote tile.
- */
-export function selectQuoteSourcePlace(
-  state: QuoteState,
-  source: QuoteSource,
-  size: QuoteSize,
-  /** Reads the terminal's geometry; called only while the source still holds. */
-  measure: () => Omit<QuoteSample, "cells">,
-) {
-  if (state.status === "disposed" || !source.cells || source.resized !== state.resized) return
-  const input = measure()
-
-  // Ghostty has no stable line identity: a write can evict history even while its retained length grows.
-  if (source.written !== input.written) return
-
-  if (!input.bounds.width || !input.bounds.height || !input.origin || !input.metrics) return
-  const rows = source.offset - input.offset
-
-  const cells = {
-    start: { x: source.cells.start.x, y: source.cells.start.y + rows },
-    end: { x: source.cells.end.x, y: source.cells.end.y + rows },
-  }
-
-  return quotePosition(size, input.bounds, anchorOf(cells, input.origin, input.metrics))
 }
 
 /** A one-line selection gets the toolbar above; a taller one below its end, where the drag usually stops. */
@@ -312,14 +252,14 @@ export function createQuoteDispatch(driver: {
 type Active = Exclude<QuoteState, { status: "disposed" }>
 
 function shared(state: Active, status: "idle" | "pressing"): QuoteState {
-  return { status, issued: state.issued, revision: state.revision, resized: state.resized }
+  return { status, issued: state.issued }
 }
 
 function settle(state: Active, effects: readonly QuoteEffect[]): QuoteTransition {
   const attempt = state.issued + 1
 
   return {
-    state: { status: "settling", attempt, issued: attempt, revision: state.revision, resized: state.resized },
+    state: { status: "settling", attempt, issued: attempt },
     effects: [...effects, { type: "schedule-settle", attempt, delayMs: TERMINAL_QUOTE_SETTLE_MS }],
   }
 }
@@ -332,30 +272,17 @@ function cancel(state: Active): readonly QuoteEffect[] {
   return NONE
 }
 
-function layout(state: Active, resized: boolean): QuoteTransition {
-  const ticked = { revision: state.revision + 1, resized: state.resized + (resized ? 1 : 0) }
-
-  if (state.status !== "shown") return { state: { ...state, ...ticked }, effects: NONE }
+function layout(state: Active): QuoteTransition {
+  if (state.status !== "shown") return { state, effects: NONE }
 
   // One frame places the toolbar for every scroll and resize before it.
-  if (state.placeAttempt !== undefined) return { state: { ...state, ...ticked }, effects: NONE }
+  if (state.placeAttempt !== undefined) return { state, effects: NONE }
   const attempt = state.issued + 1
 
   return {
-    state: { ...state, ...ticked, issued: attempt, placeAttempt: attempt },
+    state: { ...state, issued: attempt, placeAttempt: attempt },
     effects: [{ type: "schedule-place", attempt }],
   }
-}
-
-// A selection read while out of view gets its cells from the first frame that sees it, while they still hold.
-function placed(state: Extract<QuoteState, { status: "shown" }>, sample: QuoteSample) {
-  const placement = quotePlacement(sample)
-  const source = state.source
-
-  if (source.cells || !sample.cells || sample.written !== source.written || state.resized !== source.resized)
-    return { placement }
-
-  return { placement, source: { ...source, cells: sample.cells, offset: sample.offset } }
 }
 
 function quotePlacement(sample: QuoteSample): QuotePlacement | undefined {

@@ -3,7 +3,6 @@ import type { ComposerDelivery, ComposerSelection, ComposerSession } from "./ada
 import { parseSlashCommand } from "./client-slash-command"
 import type { PromptHistoryComment } from "./history/entry"
 import { isAttachment } from "./prompt-parts"
-import type { QuoteSource } from "./quote-source"
 import { claimRetry, type ComposerRetry } from "./retry"
 import { isCommentItem, type ComposerStore, type ImageAttachmentPart, type Prompt } from "./state"
 import type { ComposerStateTarget } from "./submission-state"
@@ -37,7 +36,6 @@ export type CapturedDraft = {
   preserveDraft: boolean
   prompt: Prompt
   context: ComposerSubmission["context"]
-  sources: { key: string; source: QuoteSource }[]
 }
 
 /**
@@ -186,7 +184,6 @@ export type ComposerSubmitEffect =
       type: "draft.retarget"
       target: ComposerStateTarget
       context: ComposerSubmission["context"]
-      sources: CapturedDraft["sources"]
     }
   | { type: "history.record"; prompt: Prompt; mode: "normal" | "shell" }
   | {
@@ -327,7 +324,7 @@ export function transitionComposerSubmit(
     return {
       state: { ...state, draft: { ...state.draft, target: event.target, preserveDraft: event.preserveDraft } },
       effects: [
-        { type: "draft.retarget", target: event.target, context: state.draft.context, sources: state.draft.sources },
+        { type: "draft.retarget", target: event.target, context: state.draft.context },
       ],
     }
   }

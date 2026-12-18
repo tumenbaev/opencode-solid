@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Šis serveris ir pārāk vecs termināļiem; atjauniniet tajā OpenCode",
   "quote.actions": "Citēt atlasi",
   "quote.add": "Citēt",
-  "quote.addWithComment": "Citēt un komentēt",
-  "quote.addWithoutComment": "Citēt bez komentāra",
   "quote.tooLong": "Atlase ir pārāk gara",
-  "quote.label": "Terminālis",
 }

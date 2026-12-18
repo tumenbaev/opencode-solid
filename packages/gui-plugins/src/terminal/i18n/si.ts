@@ -21,8 +21,5 @@ export default {
   serverOutdated: "මෙම සේවාදායකය පර්යන්ත සඳහා පැරණි වැඩියි; එහි OpenCode යාවත්කාලීන කරන්න",
   "quote.actions": "තේරීම උපුටා දක්වන්න",
   "quote.add": "උපුටා දක්වන්න",
-  "quote.addWithComment": "උපුටා දක්වා අදහස් දක්වන්න",
-  "quote.addWithoutComment": "අදහස් නොමැතිව උපුටා දක්වන්න",
   "quote.tooLong": "තේරීම දිග වැඩියි",
-  "quote.label": "පර්යන්තය",
 }

@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Tento server je na terminály príliš starý; aktualizujte na ňom OpenCode",
   "quote.actions": "Citovať výber",
   "quote.add": "Citovať",
-  "quote.addWithComment": "Citovať a komentovať",
-  "quote.addWithoutComment": "Citovať bez komentára",
   "quote.tooLong": "Výber je príliš dlhý",
-  "quote.label": "Terminál",
 }

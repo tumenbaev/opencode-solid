@@ -81,13 +81,6 @@ const unsafeCSS = `
     background-color: rgb(from var(--surface-warning-base) r g b / 0.35);
   }
 
-  [data-diff]::highlight(timeline-quote-source),
-  [data-file]::highlight(timeline-quote-source),
-  [data-diff]::highlight(timeline-quote-source-active),
-  [data-file]::highlight(timeline-quote-source-active) {
-    background-color: var(--timeline-quote-background);
-  }
-
   :host::highlight(opencode-find-current) {
     background-color: rgb(from var(--surface-warning-strong) r g b / 0.55);
   }
@@ -101,13 +94,6 @@ const unsafeCSS = `
 
   ::highlight(opencode-find) {
     background-color: rgb(from var(--surface-warning-base) r g b / 0.35);
-  }
-
-  [data-diff] ::highlight(timeline-quote-source),
-  [data-file] ::highlight(timeline-quote-source),
-  [data-diff] ::highlight(timeline-quote-source-active),
-  [data-file] ::highlight(timeline-quote-source-active) {
-    background-color: var(--timeline-quote-background);
   }
 
   ::highlight(opencode-find-current) {

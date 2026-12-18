@@ -3,7 +3,7 @@ import { createStore } from "solid-js/store"
 import { TimelineQuote } from "./quote"
 
 const docs = `### Overview
-The toolbar over text selected in the session timeline. **Quote** attaches the selection to the composer and opens its comment editor (see App/Quotes/Quote comment); Alt+click attaches it without opening the editor.
+The toolbar over text selected in the session timeline. **Quote** appends the selection as editable quoted lines and focuses the prompt on the next line.
 
 A selection longer than a quote can carry shows **Selection too long** and disables Quote.
 `
@@ -76,7 +76,7 @@ export const Toolbar = {
               return current && { ...current, truncated: args.truncated }
             },
             setElement() {},
-            add: (skip: boolean) => setResult(skip ? "Quoted without comment" : "Quoted"),
+            add: () => setResult("Quoted"),
           }}
         />
       </div>

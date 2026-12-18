@@ -1,5 +1,21 @@
 import { expect, test } from "../../lab/playwright/test"
 
+test("renders inline quote blocks in order while preserving later links and mentions", async ({ mount, page }) => {
+  const bubble = (await mount("current-prompt-quotes--inline-quotes")).locator('[data-slot="user-message-text"]')
+  const quotes = bubble.locator('[data-slot="user-message-quote-text"]')
+  await expect(quotes).toHaveCount(3)
+  await expect(quotes.nth(0)).toHaveText("first\n\nthird")
+  await expect(bubble.locator('[data-highlight="agent"]')).toHaveText("@review")
+  await expect(bubble.locator('[data-highlight="file"]')).toHaveText("@projects.tsx")
+  await expect(bubble.locator('[data-slot="user-message-link"]')).toHaveAttribute("href", "https://example.com")
+  await expect(bubble).toHaveText(/Before.*first.*Use.*The scrollbar.*After.*legacy quote/s)
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await expect(quotes.nth(1)).toHaveAttribute("aria-expanded", "false")
+  await quotes.nth(1).click()
+  await expect(quotes.nth(1)).toHaveAttribute("aria-expanded", "true")
+  await expect(bubble.locator('[data-slot="user-message-quote-comment"]')).toHaveText("legacy comment")
+})
+
 test("shows a quote-only prompt as a bubble", async ({ mount }) => {
   const message = (await mount("current-prompt-quotes--one-commented")).locator('[data-component="user-message"]')
 

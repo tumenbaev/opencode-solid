@@ -47,6 +47,13 @@ const longQuote =
   "The scrollbar thumb has a 32px minimum height, capped at the track height, so very long sessions still show a grabbable handle. The remaining space is reserved for the timeline content, and the thumb fades out after 800ms without scrolling. On touch devices the thumb is hidden entirely and the native overscroll takes over, which is why the gutter collapses to zero there."
 
 const mentionsText = "Use @review to check @projects.tsx before changing the sidebar spacing"
+const inlineQuotesText = `Before
+> first
+>
+> third
+Use @review and @projects.tsx at https://example.com
+> ${longQuote}
+After`
 
 const quote = (text: string, comment?: string, source?: Quote["source"]): Quote => ({
   type: "quote",
@@ -76,6 +83,22 @@ const notes: PromptAttachment = {
 }
 
 const cases = {
+  inlineQuotes: {
+    name: "Quotes in plain text",
+    description: "Quote lines alternate with ordinary text and mentions retain their original offsets.",
+    text: inlineQuotesText,
+    files: [
+      {
+        data: "e30=",
+        mime: "text/plain",
+        name: "projects.tsx",
+        source: { type: "inline" },
+        mention: mention(inlineQuotesText, "@projects.tsx"),
+      },
+    ],
+    agents: [{ name: "review", mention: mention(inlineQuotesText, "@review") }],
+    comments: [quote("legacy quote", "legacy comment")],
+  },
   oneCommented: {
     name: "One quote with a comment",
     description: "The simplest case: a short quote and what to do about it.",
@@ -581,6 +604,8 @@ const single = (item: Case) => ({
 })
 
 export const OneCommented = single(cases.oneCommented)
+
+export const InlineQuotes = single(cases.inlineQuotes)
 
 export const SeveralCommented = single(cases.severalCommented)
 

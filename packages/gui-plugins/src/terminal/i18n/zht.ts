@@ -21,8 +21,5 @@ export default {
   serverOutdated: "此伺服器版本過舊，無法使用終端機；請更新其上的 OpenCode",
   "quote.actions": "引用選取內容",
   "quote.add": "引用",
-  "quote.addWithComment": "引用並留言",
-  "quote.addWithoutComment": "引用但不留言",
   "quote.tooLong": "選取內容過長",
-  "quote.label": "終端機",
 }

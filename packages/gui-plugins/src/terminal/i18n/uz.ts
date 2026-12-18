@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Bu server terminallar uchun juda eski; unda OpenCode’ni yangilang",
   "quote.actions": "Tanlovni iqtibos qilish",
   "quote.add": "Iqtibos",
-  "quote.addWithComment": "Iqtibos va izoh",
-  "quote.addWithoutComment": "Izohsiz iqtibos",
   "quote.tooLong": "Tanlov juda uzun",
-  "quote.label": "Terminal",
 }

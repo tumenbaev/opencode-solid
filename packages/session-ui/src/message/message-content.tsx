@@ -34,7 +34,8 @@ import type { TurnSources } from "../sources/sources"
 import { ImagePreview } from "@opencode/ui/image-preview"
 import { getFilename } from "@opencode/util/path"
 import { AttachmentCard } from "./attachment-card"
-import { UserMessageQuotes } from "./user-message-quotes"
+import { UserMessageQuote, UserMessageQuotes } from "./user-message-quotes"
+import { userMessageBlocks } from "./user-message-blocks"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
@@ -47,7 +48,6 @@ import { reasoningHeading } from "../timeline/reasoning-heading"
 import { springStyle } from "@opencode/ui/motion/solid"
 import { userRunSpring, type UserRun } from "../timeline/user-runs"
 import type {
-  PromptAgentAttachment,
   PromptAttachment,
   SessionMessageAssistant,
   SessionMessageAssistantReasoning,
@@ -309,9 +309,20 @@ export function CurrentUserMessageDisplay(props: {
   const files = createMemo(() => (props.message.files ?? []) as PromptAttachment[])
   const attachments = createMemo(() => deduplicateAttached(files().filter(attached)))
   const references = createMemo(() => props.references ?? [])
-  const inlineFiles = createMemo(() => files().filter((file) => !!file.mention))
-  const agents = createMemo(() => props.message.agents ?? [])
+  // All text blocks share the prompt's mention offsets, including the quote markers.
+  const mentions = createMemo(() =>
+    [
+      ...files().flatMap((file) => (file.mention ? [{ ...file.mention, type: "file" as const }] : [])),
+      ...references().flatMap((file) =>
+        (file.mentions ?? []).map((mention) => ({ ...mention, type: "file" as const })),
+      ),
+      ...(props.message.agents ?? []).flatMap((agent) =>
+        agent.mention ? [{ ...agent.mention, type: "agent" as const }] : [],
+      ),
+    ].sort((a, b) => a.start - b.start),
+  )
   const comments = createMemo(() => props.comments ?? [])
+  const blocks = createMemo(() => userMessageBlocks(props.text))
   // Quotes give a message without text a bubble of its own.
   const bubble = createMemo(() => !!props.text || comments().length > 0)
   const copyText = () => (props.voice ? props.text : props.message.text)
@@ -625,12 +636,29 @@ export function CurrentUserMessageDisplay(props: {
     </Show>
   )
 
-  // Inline quotes follow the text inside the fold, so Collapse long messages folds the whole bubble.
+  // Both inline and legacy quotes stay inside the fold, so Collapse long messages folds the whole bubble.
   const renderBody = () => (
     <>
-      <Show when={props.text}>
-        <CurrentHighlightedText text={props.text} files={inlineFiles()} agents={agents()} references={references()} />
-      </Show>
+      <For
+        each={blocks()}
+        fallback={
+          <Show when={props.text}>
+            <CurrentHighlightedText text={props.text} mentions={mentions()} />
+          </Show>
+        }
+      >
+        {(block) =>
+          block.type === "quote" ? (
+            <div data-slot="user-message-quotes">
+              <UserMessageQuote quote={block} />
+            </div>
+          ) : (
+            <div data-slot="user-message-text-block">
+              <CurrentHighlightedText text={block.text} offset={block.start} mentions={mentions()} />
+            </div>
+          )
+        }
+      </For>
       <Show when={comments().length > 0}>
         <UserMessageQuotes comments={comments()} />
       </Show>
@@ -800,23 +828,10 @@ function scrollParent(element: HTMLElement) {
 
 function CurrentHighlightedText(props: {
   text: string
-  files: PromptAttachment[]
-  agents: PromptAgentAttachment[]
-  references?: SessionUserAttachmentReference[]
+  offset?: number
+  mentions: { start: number; end: number; type: "file" | "agent" }[]
 }) {
   const segments = createMemo(() => {
-    const references = [
-      ...props.files.flatMap((file) =>
-        file.mention ? [{ start: file.mention.start, end: file.mention.end, type: "file" as const }] : [],
-      ),
-      ...(props.references ?? []).flatMap((file) =>
-        (file.mentions ?? []).map((mention) => ({ start: mention.start, end: mention.end, type: "file" as const })),
-      ),
-      ...props.agents.flatMap((agent) =>
-        agent.mention ? [{ start: agent.mention.start, end: agent.mention.end, type: "agent" as const }] : [],
-      ),
-    ].sort((a, b) => a.start - b.start)
-
     const result: HighlightSegment[] = []
 
     // Plain text between references may contain URLs, which become links.
@@ -830,14 +845,18 @@ function CurrentHighlightedText(props: {
         ),
       )
 
+    const offset = props.offset ?? 0
     let last = 0
-    references.forEach((reference) => {
-      if (reference.start < last) return
+    for (const mention of props.mentions) {
+      const start = mention.start - offset
+      if (start >= props.text.length) break
+      const end = mention.end - offset
+      if (start < last || end > props.text.length) continue
 
-      if (reference.start > last) pushText(props.text.slice(last, reference.start))
-      result.push({ text: props.text.slice(reference.start, reference.end), type: reference.type })
-      last = reference.end
-    })
+      if (start > last) pushText(props.text.slice(last, start))
+      result.push({ text: props.text.slice(start, end), type: mention.type })
+      last = end
+    }
 
     if (last < props.text.length) pushText(props.text.slice(last))
 

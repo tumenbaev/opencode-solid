@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Цей сервер застарий для терміналів; оновіть на ньому OpenCode",
   "quote.actions": "Цитувати виділене",
   "quote.add": "Цитувати",
-  "quote.addWithComment": "Цитувати з коментарем",
-  "quote.addWithoutComment": "Цитувати без коментаря",
   "quote.tooLong": "Виділення задовге",
-  "quote.label": "Термінал",
 }

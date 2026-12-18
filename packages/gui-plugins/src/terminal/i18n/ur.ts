@@ -21,8 +21,5 @@ export default {
   serverOutdated: "یہ سرور ٹرمینلز کے لیے بہت پرانا ہے؛ اس پر OpenCode اپ ڈیٹ کریں",
   "quote.actions": "انتخاب کا اقتباس لیں",
   "quote.add": "اقتباس",
-  "quote.addWithComment": "اقتباس اور تبصرہ",
-  "quote.addWithoutComment": "تبصرے کے بغیر اقتباس",
   "quote.tooLong": "انتخاب بہت طویل ہے",
-  "quote.label": "ٹرمینل",
 }

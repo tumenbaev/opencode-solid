@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Dieser Server ist für Terminals zu alt; aktualisieren Sie OpenCode darauf",
   "quote.actions": "Auswahl zitieren",
   "quote.add": "Zitieren",
-  "quote.addWithComment": "Zitieren und kommentieren",
-  "quote.addWithoutComment": "Ohne Kommentar zitieren",
   "quote.tooLong": "Auswahl zu lang",
-  "quote.label": "Terminal",
 }

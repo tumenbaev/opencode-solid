@@ -21,8 +21,5 @@ export default {
   serverOutdated: "ایہہ سرور ٹرمینلاں لئی بہت پرانا اے؛ ایس تے OpenCode اپ ڈیٹ کرو",
   "quote.actions": "انتخاب دا حوالہ دیو",
   "quote.add": "حوالہ دیو",
-  "quote.addWithComment": "حوالہ تے تبصرہ",
-  "quote.addWithoutComment": "بناں تبصرے حوالہ دیو",
   "quote.tooLong": "انتخاب بہت لمبا اے",
-  "quote.label": "ٹرمینل",
 }

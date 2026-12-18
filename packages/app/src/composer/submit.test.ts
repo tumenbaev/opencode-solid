@@ -661,7 +661,7 @@ describe("Composer submission", () => {
   })
 
   test.each(["steer", "queue"] as const)(
-    "sends only the selected quote as a %s, including its comment mentions, without clearing the draft",
+    "sends only the selected legacy quote as a %s, including its comment mentions, without clearing the draft",
     async (delivery) => {
       const state = createMemoryComposerState({ prompt: "/review keep this draft" }).capture()
 
@@ -694,11 +694,7 @@ describe("Composer submission", () => {
         undefined,
         undefined,
         undefined,
-        (alternate) => {
-          expect(alternate).toBe(true)
-
-          return delivery
-        },
+        () => delivery,
       )
 
       expect(await submission.submitComment("quote:c=selected", "Compare @src/api.ts with @here")).toBe(true)
@@ -761,7 +757,7 @@ describe("Composer submission", () => {
       { capture: () => [], clear() {}, remove: (path, id) => void removed.push(`${path}#${id}`), restore() {} },
     )
 
-    expect(await submission.submitComment(key, "Rename this", { alternate: false })).toBe(true)
+    expect(await submission.submitComment(key, "Rename this")).toBe(true)
     expect(alternates).toEqual([false])
     expect(requests[0]?.delivery).toBe("queue")
     expect(requests[0]?.metadata).toMatchObject({ comments: [{ path: "src/api.ts", comment: "Rename this" }] })
@@ -810,7 +806,7 @@ describe("Composer submission", () => {
     expect(calls.filter((call) => call === "send")).toHaveLength(2)
   })
 
-  test("a quote send keeps sending while the composer sends it, and fails only once the composer can retry", async () => {
+  test("an attached comment send keeps the composer busy until the request settles", async () => {
     const state = createMemoryComposerState().capture()
     state.context.add({ type: "quote", text: "Selected passage", commentID: "selected" })
     const release = Promise.withResolvers<void>()
@@ -823,18 +819,15 @@ describe("Composer submission", () => {
     })
 
     jest.useFakeTimers()
-    state.quoteComment.set("quote:c=selected")
-    state.quoteComment.send("note", submission.submitComment)
+    const pending = submission.submitComment("quote:c=selected", "note")
     // A silent server holds a prompt for a minute per attempt; the send has not failed until the composer says so.
     jest.advanceTimersByTime(5 * 60_000)
     jest.useRealTimers()
-    expect(state.quoteComment.state()).toMatchObject({ status: "sending", draft: "note" })
     expect(composerSubmitView(submission.state()).canSubmit).toBe(false)
 
     release.reject(new Error("offline"))
     await failed.promise
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(state.quoteComment.state()).toMatchObject({ status: "failed", draft: "note" })
+    expect(await pending).toBe(false)
     expect(composerSubmitView(submission.state()).canSubmit).toBe(true)
   })
 
@@ -1470,15 +1463,12 @@ describe("Composer submission", () => {
     expect(promoted.mode.current()).toBe("shell")
   })
 
-  test("moves a first prompt and its quote sources to the promoted Session, and recovers it with the follow-up typed there", async () => {
+  test("recovers a first prompt and its context with the follow-up typed in the promoted Session", async () => {
     const draft = createMemoryComposerState({ prompt: "first prompt" }).capture()
     draft.context.add({ type: "quote", commentID: "quote-source", text: "quoted passage" })
     const key = draft.context.items()[0]!.key
-    const source = [{ partID: "part-source", revealID: "message-source", start: 4, end: 18, text: "quoted passage" }]
-    draft.quoteSource.add(key, source)
     // The Session's composer already holds a follow-up typed while it prepared.
     const promoted = createMemoryComposerState({ prompt: "follow-up" }).capture()
-    const moved: (typeof promoted.quoteSource.state.sources)[string][] = []
     const release = Promise.withResolvers<void>()
     const failed = Promise.withResolvers<void>()
 
@@ -1493,14 +1483,12 @@ describe("Composer submission", () => {
     await submitInput(
       fresh(draft, async (_selection, submission) => {
         submission.retarget(promoted, { preserveDraft: true })
-        moved.push(promoted.quoteSource.state.sources[key])
 
         return { session: target, cleanupReady: Promise.resolve() }
       }),
       { missingSelection() {}, unqueueable() {}, failed: () => failed.resolve() },
     ).submit(new Event("submit"))
 
-    expect(moved).toEqual([source])
     expect(text(draft)).toBe("")
     expect(text(promoted)).toBe("follow-up")
     release.resolve()
@@ -1510,7 +1498,6 @@ describe("Composer submission", () => {
     expect(JSON.parse(JSON.stringify(promoted.context.items()))).toMatchObject([
       { key, type: "quote", text: "quoted passage" },
     ])
-    expect(promoted.quoteSource.state.sources[key]).toEqual(source)
     // A recovered follow-up changes the payload, so it is not a retry of the failed admission.
     expect(promoted.retry.current()).toBeUndefined()
   })

@@ -5,8 +5,6 @@ import { ServerScope } from "@/runtime/server/scope"
 import type { Platform } from "@/runtime/platform/platform"
 import { clonePrompt } from "./prompt-parts"
 import { uploads } from "./attachments/uploads"
-import { createQuoteCommentController, type QuoteCommentController } from "./quote-comment-machine"
-import { createComposerQuoteSource } from "./quote-source"
 import type { ComposerRetry } from "./retry"
 import {
   ComposerStore,
@@ -118,8 +116,6 @@ export interface ComposerStateValue {
     replace(items: ContextItem[]): void
     replaceComments(items: ContextItem[]): void
   }
-  readonly quoteComment: QuoteCommentController
-  readonly quoteSource: ReturnType<typeof createComposerQuoteSource>
   readonly set: (prompt: Prompt, cursorPosition?: number) => void
   readonly reset: () => void
   readonly capture: () => ComposerStateValue
@@ -127,21 +123,9 @@ export interface ComposerStateValue {
 
 function createComposerStateValue(store: ComposerStore, setStore: SetStoreFunction<ComposerStore>): ComposerStateValue {
   const actions = createComposerActions(setStore)
-  // The quote whose comment editor is open, by key; a request made before the composer shows waits for it.
-  const quoteComment = createQuoteCommentController()
-
-  const quoteSource = createComposerQuoteSource(
-    {
-      get: () => store.quoteSources,
-      set: (key, source) => setStore("quoteSources", (sources) => ({ ...sources, [key]: source })),
-    },
-    quoteComment,
-  )
 
   // Uploads outlive the composer view that started them, but not the draft they write into.
   if (getOwner()) onCleanup(() => uploads.cancelScope(unwrap(store)))
-
-  const retainQuoteSources = () => quoteSource.retain(store.context.items.map((item) => item.key))
 
   const value = {
     store: [() => store, setStore] satisfies [Accessor<ComposerStore>, SetStoreFunction<ComposerStore>],
@@ -175,12 +159,10 @@ function createComposerStateValue(store: ComposerStore, setStore: SetStoreFuncti
       },
       remove(key: string) {
         setStore("context", "items", (items) => items.filter((x) => x.key !== key))
-        retainQuoteSources()
       },
       /** Removes the file comment, note, or quote with this commentID. */
       removeComment(commentID: string) {
         setStore("context", "items", (items) => items.filter((item) => item.commentID !== commentID))
-        retainQuoteSources()
       },
       /** Edits the file comment, note, or quote with this commentID; only file comments carry a preview. */
       updateComment(commentID: string, next: { readonly comment?: string; readonly preview?: string }) {
@@ -189,7 +171,6 @@ function createComposerStateValue(store: ComposerStore, setStore: SetStoreFuncti
           "items",
           (item) => item.commentID === commentID,
           (item) => {
-            // Preserve quote identity so an open comment editor does not remount.
             if (item.type === "quote") return { comment: next.comment }
 
             const value =
@@ -209,18 +190,14 @@ function createComposerStateValue(store: ComposerStore, setStore: SetStoreFuncti
             key,
           })),
         )
-        retainQuoteSources()
       },
       replaceComments(items: ContextItem[]) {
         setStore("context", "items", (current) => [
           ...current.filter((item) => !isCommentItem(item)),
           ...items.map((item) => ({ ...item, key: contextItemKey(item) })),
         ])
-        retainQuoteSources()
       },
     },
-    quoteComment,
-    quoteSource,
     set: (prompt: Prompt, cursorPosition?: number) => actions.set(prompt, cursorPosition),
     reset: () => actions.reset(),
     capture: () => value,

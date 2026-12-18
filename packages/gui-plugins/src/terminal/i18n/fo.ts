@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Hesin ambætarin er ov gamal til terminalar; dagfør OpenCode á honum",
   "quote.actions": "Sitera val",
   "quote.add": "Sitera",
-  "quote.addWithComment": "Sitera og viðmerk",
-  "quote.addWithoutComment": "Sitera uttan viðmerking",
   "quote.tooLong": "Valið er ov langt",
-  "quote.label": "Terminal",
 }

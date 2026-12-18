@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Denne server er for gammel til terminaler; opdater OpenCode på den",
   "quote.actions": "Citér markering",
   "quote.add": "Citér",
-  "quote.addWithComment": "Citér og kommentér",
-  "quote.addWithoutComment": "Citér uden kommentar",
   "quote.tooLong": "Markeringen er for lang",
-  "quote.label": "Terminal",
 }

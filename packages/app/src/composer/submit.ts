@@ -290,7 +290,6 @@ export function createComposerSubmit(input: ComposerSubmitInput) {
 
             if (item.type === "file" && item.commentID) input.comments.remove(item.path, item.commentID)
 
-            if (target.quoteComment.key() === effect.key) target.quoteComment.set()
             input.adapter.submitted()
           }
 
@@ -336,7 +335,6 @@ export function createComposerSubmit(input: ComposerSubmitInput) {
 
     if (effect.type === "draft.retarget") {
       effect.context.forEach((item) => effect.target.context.add(item))
-      effect.sources.forEach((item) => effect.target.quoteSource.add(item.key, item.source))
 
       return
     }
@@ -404,11 +402,8 @@ export function createComposerSubmit(input: ComposerSubmitInput) {
         }),
       )
     },
-    /**
-     * Sends one attached quote, note or file comment as its own prompt, with `comment` as its comment. It takes the
-     * Mod+Enter delivery unless `alternate` is false, which takes Enter's.
-     */
-    submitComment(key: string, comment: string, options?: { alternate?: boolean }) {
+    /** Sends one attached comment as its own prompt with the composer's Enter delivery. */
+    submitComment(key: string, comment: string) {
       const adapter = input.adapter
 
       if (adapter.kind !== "active-session") return Promise.resolve(false)
@@ -422,7 +417,7 @@ export function createComposerSubmit(input: ComposerSubmitInput) {
             item: item && cloneContextItem(item),
             comment,
             selection: currentSelection(input),
-            delivery: input.delivery?.(options?.alternate ?? true) ?? "steer",
+            delivery: input.delivery?.(false) ?? "steer",
             id: SessionMessage.ID.create(),
             session: adapter.session(),
           },
@@ -462,11 +457,6 @@ function snapshot(input: ComposerSubmitInput, alternate: boolean, first = false)
       preserveDraft: false,
       prompt,
       context,
-      sources: context.flatMap((item) => {
-        const source = target.quoteSource.state.sources[item.key]
-
-        return source ? [{ key: item.key, source }] : []
-      }),
     },
     serialized: JSON.stringify(target.current()),
     text,
@@ -747,7 +737,7 @@ function dispatchPrompt(
   })
 
   return {
-    // The composer settles after clearing its captured draft; a quote settles before removing only its context.
+    // The composer settles after clearing its draft; a single comment settles before removing only its context.
     settled: (restore) =>
       sending.then((result) => {
         const admitted = result.ok || failSubmission(input, session, "prompt", result.error, restore, value.id)
@@ -869,7 +859,6 @@ function restoreDraft(
     }),
     ...target.context.items().filter((item) => (back.edited || !isCommentItem(item)) && !sent.has(item.key)),
   ])
-  submission.draft.sources.forEach((item) => target.quoteSource.add(item.key, item.source))
 
   if (target !== input.adapter.state) return true
 

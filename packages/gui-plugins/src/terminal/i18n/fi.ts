@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Tämä palvelin on liian vanha terminaaleille; päivitä OpenCode sillä",
   "quote.actions": "Lainaa valinta",
   "quote.add": "Lainaa",
-  "quote.addWithComment": "Lainaa ja kommentoi",
-  "quote.addWithoutComment": "Lainaa ilman kommenttia",
   "quote.tooLong": "Valinta on liian pitkä",
-  "quote.label": "Terminaali",
 }

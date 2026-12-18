@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Aquest servidor és massa antic per als terminals; actualitzeu-hi OpenCode",
   "quote.actions": "Cita la selecció",
   "quote.add": "Cita",
-  "quote.addWithComment": "Cita i comenta",
-  "quote.addWithoutComment": "Cita sense comentari",
   "quote.tooLong": "La selecció és massa llarga",
-  "quote.label": "Terminal",
 }

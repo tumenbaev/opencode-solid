@@ -16,19 +16,19 @@ export function UserMessageQuotes(props: { comments: SessionUserComment[] }) {
     <div data-slot="user-message-quotes">
       <For each={props.comments}>
         {(item) =>
-          item.type === "quote" ? <UserMessageQuote quote={item} /> : <UserMessageReference reference={item} />
+          item.type === "quote" ? <UserMessageQuote quote={item} legacy /> : <UserMessageReference reference={item} />
         }
       </For>
     </div>
   )
 }
 
-function UserMessageQuote(props: { quote: Quote }) {
+export function UserMessageQuote(props: { quote: Quote; legacy?: boolean }) {
   const [open, setOpen] = createSignal(false)
   const [clamped, setClamped] = createSignal(false)
   const [single, setSingle] = createSignal(false)
-  // Blank lines around a selection carry nothing, and a quote of only whitespace shows just its comment.
-  const text = () => props.quote.text.trim()
+  // Legacy selections omit surrounding whitespace; explicit quote lines preserve indentation.
+  const text = () => (props.legacy ? props.quote.text.trim() : props.quote.text)
   const expandable = () => clamped() || open()
 
   const toggle = (element: HTMLElement) => {
@@ -41,7 +41,7 @@ function UserMessageQuote(props: { quote: Quote }) {
 
   return (
     <div data-slot="user-message-quote-group">
-      <Show when={text()}>
+      <Show when={!props.legacy || text()}>
         <blockquote data-slot="user-message-quote" data-single-line={single() ? "" : undefined}>
           <div
             data-slot="user-message-quote-text"

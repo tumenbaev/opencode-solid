@@ -2,7 +2,7 @@ import { ImagePreview } from "@opencode/ui/image-preview"
 import { useDialog } from "@opencode/ui/context/dialog"
 import type { ReferenceInfo, SessionInfo } from "@opencode/client/promise"
 import type { Links, MountedSession } from "@opencode/plugin/gui"
-import { createComponent, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
+import { createComponent, createMemo, createSignal, onCleanup } from "solid-js"
 import { Predicate } from "effect"
 import type { ComposerSuggestion } from "./types"
 import { createComposerEditor, type ComposerEditorModel } from "./editor/interaction"
@@ -108,13 +108,6 @@ export function createComposerModel(
   const serverSDK = useServerSDK()
   const tabs = useTabs()
   const prompt = adapter.state
-  // Editor actions write the captured store directly, rather than going through the context methods.
-  createEffect(
-    on(
-      () => prompt.context.items(),
-      (items) => prompt.quoteSource.retain(items.map((item) => item.key)),
-    ),
-  )
   let editor: HTMLDivElement | undefined
   // The element `prompt.stop` binds its keys to.
   const [editorElement, setEditorElement] = createSignal<HTMLDivElement>()
@@ -533,8 +526,6 @@ export function createComposerModel(
         path,
         mention: { type: "file", path, content: `@${path}`, start: 0, end: 0 },
       })),
-    onQuoteComment: (item, comment) => prompt.context.updateComment(item.commentID, { comment }),
-    quoteComment: prompt.quoteComment,
     onContextRemove(item) {
       if (item.type === "file" && item.commentID) comments.remove(item.path, item.commentID)
     },
@@ -558,10 +549,8 @@ export function createComposerModel(
 
       return url
     },
-    openContext(key) {
-      const item = controller.contextItem(key)
-
-      if (item?.type === "note") {
+    openContext(item) {
+      if (item.type === "note") {
         // The plugin that attached the note reveals its subject.
         const href = item.live?.href ?? item.href
 
@@ -570,7 +559,7 @@ export function createComposerModel(
         return
       }
 
-      if (item?.type === "file") openComment(item, links, plugins.current(), comments)
+      openComment(item, links, plugins.current(), comments)
     },
     onEditor(element) {
       // SAFETY: the editor's only `setEditor` call passes its editable root, a `<div>` (`editor/editor.tsx`).
@@ -673,21 +662,12 @@ export function createComposerModel(
         canSubmit: () => submitView().canSubmit,
         working: adapter.working,
         queue: options?.queue,
-        quote:
-          adapter.kind === "active-session"
-            ? {
-                available: commentSendable,
-                delivery: () => (adapter.working() ? (options?.queue?.alternate() ?? "steer") : undefined),
-                onSubmit: submission.submitComment,
-              }
-            : undefined,
         comment:
           adapter.kind === "active-session"
             ? {
                 available: commentSendable,
                 delivery: () => (adapter.working() ? (options?.queue?.delivery() ?? "steer") : undefined),
-                onSubmit: (key: string, comment: string) =>
-                  submission.submitComment(key, comment, { alternate: false }),
+                onSubmit: submission.submitComment,
               }
             : undefined,
         onSubmit: (submitOptions) => {

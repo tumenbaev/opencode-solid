@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Máy chủ này quá cũ để dùng terminal; hãy cập nhật OpenCode trên máy chủ",
   "quote.actions": "Trích dẫn phần đã chọn",
   "quote.add": "Trích dẫn",
-  "quote.addWithComment": "Trích dẫn kèm bình luận",
-  "quote.addWithoutComment": "Trích dẫn không kèm bình luận",
   "quote.tooLong": "Phần chọn quá dài",
-  "quote.label": "Terminal",
 }

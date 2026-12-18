@@ -21,8 +21,5 @@ export default {
   serverOutdated: "སར་བར་འདི་ ཊར་མི་ནཱལ་གྱི་དོན་ལུ་ རྙིངམ་དྲགས་པས། དེ་གུ་ OpenCode དུས་མཐུན་བཟོ།",
   "quote.actions": "སེལ་འཐུ་དྲངས།",
   "quote.add": "དྲངས།",
-  "quote.addWithComment": "དྲངས་ཞིནམ་ལས་ བསམ་འཆར་བཀོད།",
-  "quote.addWithoutComment": "བསམ་འཆར་མེད་པར་དྲངས།",
   "quote.tooLong": "སེལ་འཐུ་རིངམ་དྲགས།",
-  "quote.label": "ཊར་མི་ནཱལ།",
 }

@@ -5,6 +5,7 @@ import { getFilename } from "@opencode/util/path"
 import { uuid } from "@opencode/util/uuid"
 import { FileSelection } from "@/workspaces/files/types"
 import { durableNote, LegacyBrowserNote, NoteComment, QuoteComment, type ContextItem } from "./schema"
+import { quoteLines } from "./prompt-parts"
 
 const PromptFileComment = Persistence.struct({
   type: Schema.optional(Schema.Literal("file")),
@@ -76,11 +77,11 @@ export function formatNoteComment(input: NoteComment) {
   return `The user made the following comment regarding ${input.live?.subject ?? input.subject}: ${input.comment}`
 }
 
-/** Each quoted line is prefixed, so quoted text cannot end the quote early and read as the user's own words. */
+/** Keep the original wire format for a restored structured quote. */
 export function formatQuoteComment(input: QuoteComment) {
   return [
     ...(input.source ? [`From ${input.source.subject}:`] : []),
-    ...input.text.split("\n").map((line) => (line ? `> ${line}` : ">")),
+    quoteLines(input.text),
     ...(input.comment ? ["", input.comment] : []),
   ].join("\n")
 }

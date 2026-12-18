@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Tento server je pro terminály příliš starý; aktualizujte na něm OpenCode",
   "quote.actions": "Citovat výběr",
   "quote.add": "Citovat",
-  "quote.addWithComment": "Citovat a okomentovat",
-  "quote.addWithoutComment": "Citovat bez komentáře",
   "quote.tooLong": "Výběr je příliš dlouhý",
-  "quote.label": "Terminál",
 }

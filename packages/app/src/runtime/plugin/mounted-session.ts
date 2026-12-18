@@ -54,6 +54,7 @@ type ObjectRoot = { dispose?: () => void }
 /** What the session screen's composer view gives plugins' `Composer`. */
 export type ScreenPrompt = {
   quotable: Accessor<boolean>
+  quote: (text: string) => void
   focus: () => void
   focused: () => boolean
   delivery: Accessor<ComposerDelivery | undefined>
@@ -283,16 +284,8 @@ export function createMountedSession(session: SessionModel) {
     },
     attach: (part) => write((draft) => draft.context.add(part)),
     quotable: () => !!prompt()?.quotable(),
-    focus(commentID, options) {
-      if (commentID === undefined) return prompt()?.focus()
-
-      // Behind the writes still waiting, so it finds a quote an `attach` just before it added.
-      write((draft) => {
-        const item = draft.context.items().find((entry) => entry.type === "quote" && entry.commentID === commentID)
-
-        if (item) draft.quoteComment.set(item.key, options?.anchor)
-      })
-    },
+    quote: (text) => prompt()?.quote(text),
+    focus: () => prompt()?.focus(),
     update: (id, patch) => write((draft) => draft.context.updateComment(id, patch)),
     detach: (id) => write((draft) => draft.context.removeComment(id)),
     delivery: () => (session.data.isChild() ? undefined : prompt()?.delivery()),

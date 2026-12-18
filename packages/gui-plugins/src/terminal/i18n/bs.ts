@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Ovaj server je prestar za terminale; ažurirajte OpenCode na njemu",
   "quote.actions": "Citiraj odabir",
   "quote.add": "Citiraj",
-  "quote.addWithComment": "Citiraj i komentariši",
-  "quote.addWithoutComment": "Citiraj bez komentara",
   "quote.tooLong": "Odabir je predug",
-  "quote.label": "Terminal",
 }

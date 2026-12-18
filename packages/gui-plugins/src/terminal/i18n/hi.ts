@@ -21,8 +21,5 @@ export default {
   serverOutdated: "यह सर्वर टर्मिनल के लिए बहुत पुराना है; इस पर OpenCode अपडेट करें",
   "quote.actions": "चयन उद्धृत करें",
   "quote.add": "उद्धृत करें",
-  "quote.addWithComment": "उद्धृत करें और टिप्पणी करें",
-  "quote.addWithoutComment": "बिना टिप्पणी के उद्धृत करें",
   "quote.tooLong": "चयन बहुत लंबा है",
-  "quote.label": "टर्मिनल",
 }

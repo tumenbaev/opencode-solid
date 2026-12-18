@@ -21,8 +21,5 @@ export default {
   serverOutdated: "此服务器版本过旧，不支持终端；请更新其上的 OpenCode",
   "quote.actions": "引用所选内容",
   "quote.add": "引用",
-  "quote.addWithComment": "引用并评论",
-  "quote.addWithoutComment": "仅引用",
   "quote.tooLong": "所选内容过长",
-  "quote.label": "终端",
 }

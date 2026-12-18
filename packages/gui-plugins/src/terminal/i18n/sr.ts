@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Овај сервер је превише стар за терминале; ажурирајте OpenCode на њему",
   "quote.actions": "Цитирај избор",
   "quote.add": "Цитирај",
-  "quote.addWithComment": "Цитирај и коментариши",
-  "quote.addWithoutComment": "Цитирај без коментара",
   "quote.tooLong": "Избор је предугачак",
-  "quote.label": "Терминал",
 }

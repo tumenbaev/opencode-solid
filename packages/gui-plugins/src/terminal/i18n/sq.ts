@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Ky server është shumë i vjetër për terminalet; përditësoni OpenCode në të",
   "quote.actions": "Cito përzgjedhjen",
   "quote.add": "Cito",
-  "quote.addWithComment": "Cito dhe komento",
-  "quote.addWithoutComment": "Cito pa koment",
   "quote.tooLong": "Përzgjedhja është shumë e gjatë",
-  "quote.label": "Terminali",
 }

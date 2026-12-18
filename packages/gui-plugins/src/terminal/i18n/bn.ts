@@ -21,8 +21,5 @@ export default {
   serverOutdated: "টার্মিনালের জন্য এই সার্ভারটি অনেক পুরোনো; এতে OpenCode আপডেট করুন",
   "quote.actions": "নির্বাচন উদ্ধৃত করুন",
   "quote.add": "উদ্ধৃত করুন",
-  "quote.addWithComment": "উদ্ধৃত করুন ও মন্তব্য করুন",
-  "quote.addWithoutComment": "মন্তব্য ছাড়া উদ্ধৃত করুন",
   "quote.tooLong": "নির্বাচন অনেক দীর্ঘ",
-  "quote.label": "টার্মিনাল",
 }

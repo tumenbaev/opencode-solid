@@ -5,13 +5,8 @@ import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Button } from "@opencode/ui/button"
-import { Keybind } from "@opencode/ui/keybind"
-import { Tooltip } from "@opencode/ui/tooltip"
-import type { ComposerQuoteAnchor } from "@opencode/plugin/gui"
 import { useLanguage } from "@/runtime/i18n/language"
-import type { QuoteSource } from "@/composer/quote-source"
-import { quotePosition } from "@/composer/quote-position"
-import { captureQuoteSource } from "./quote-highlight"
+import { quotePosition } from "./quote-position"
 import {
   activeQuote,
   canScheduleQuotePlace,
@@ -41,8 +36,6 @@ import {
   type TimelineSelection,
 } from "./quote-text"
 
-const IS_MAC = /(Mac|iPod|iPhone|iPad)/.test(navigator.platform)
-
 const SHORT_LINES = 3
 
 /** Offers to quote text selected in the session timeline into the composer. */
@@ -50,12 +43,10 @@ export function createTimelineQuote(input: {
   root: () => HTMLElement | undefined
   sessionKey: () => string
   enabled: () => boolean
-  add: (text: string, source: QuoteSource, anchor?: ComposerQuoteAnchor) => void
+  add: (text: string) => void
 }) {
   let current = createQuoteState()
   const [quoteState, setQuoteState] = createSignal(current)
-  // Counts timeline resizes, so a quote anchor in the composer follows a reflow after the toolbar closed.
-  const [layout, setLayout] = createSignal(0)
   let element: HTMLElement | undefined
   let settleTimer: ReturnType<typeof setTimeout> | undefined
   let clearTimer: ReturnType<typeof setTimeout> | undefined
@@ -327,8 +318,6 @@ export function createTimelineQuote(input: {
 
   // A resized timeline, such as when a side panel opens, reflows the selected text.
   createResizeObserver(input.root, () => {
-    setLayout((value) => value + 1)
-
     if (canScheduleQuoteReflow(current)) dispatch(ROOT_RESIZED_QUOTE_EVENT)
   })
 
@@ -346,58 +335,13 @@ export function createTimelineQuote(input: {
     toolbar,
     touch,
     docked: createMemo(() => touch() && !!toolbar()),
-    // Alt skips the optional comment. Otherwise the editor replaces the selection toolbar.
-    add: (skip: boolean) => {
+    add: () => {
       const quote = activeQuote(current)
 
       if (!quote?.text || quote.truncated) return
-      const ranges = quoteText(quote.selected).ranges
-      const source = captureQuoteSource(ranges)
-      const selection = quote.selected
-      const root = input.root()
-      const sessionKey = input.sessionKey()
-      let horizontalBounds = quote.horizontal
-      let measuredLayout = layout()
-      const initial = root ? measureQuote(root, selection, horizontalBounds) : undefined
-      let last = initial
-
-      const anchor: ComposerQuoteAnchor = (size) => {
-        // Keep the source anchor reactive when a divider resizes the timeline after selection is cleared.
-        const revision = layout()
-
-        if (!root?.isConnected || input.sessionKey() !== sessionKey || !input.enabled()) return
-
-        if (measuredLayout !== revision) {
-          // Only quoted glyphs determine the width; the enclosing selection also includes block boxes and chrome.
-          const rects = ranges
-            .flatMap((range) => (range.startContainer.isConnected ? [...range.getClientRects()] : []))
-            .filter((rect) => rect.width > 0 && rect.height > 0)
-
-          horizontalBounds = rects.length
-            ? {
-                left: Math.min(...rects.map((rect) => rect.left)),
-                right: Math.max(...rects.map((rect) => rect.right)),
-                origin: root.getBoundingClientRect().left,
-              }
-            : undefined
-          measuredLayout = revision
-        }
-
-        const measured = measureQuote(root, selection, horizontalBounds)
-        last = measured ?? last
-
-        if (!last) return
-        const bounds = measured?.bounds ?? root.getBoundingClientRect()
-        const extent = measured?.extent ?? { ...last.extent, left: bounds.left, right: bounds.right }
-        const position = quotePosition(bounds, extent, size, touch())
-
-        // A virtualized source still belongs to the quote. Keep its draft open, pinned at the timeline edge.
-        return measured ? position : { ...position, top: bounds.bottom - size.height - 8 }
-      }
-
       window.getSelection()?.removeAllRanges()
       dispatch(RESET_QUOTE_EVENT)
-      input.add(quote.text, source, skip ? undefined : anchor)
+      input.add(quote.text)
     },
     setElement: (value: HTMLElement | undefined) => {
       element = value
@@ -447,28 +391,16 @@ export function TimelineQuote(props: {
           {language.t("session.quote.tooLong")}
         </span>
       </Show>
-      <Tooltip
-        disabled={props.docked}
-        value={
-          <>
-            {language.t("session.quote.addWithoutComment")}
-            <Keybind keys={[IS_MAC ? "⌥" : language.t("common.key.alt")]} variant="neutral" />
-          </>
-        }
-        placement="top"
-        openDelay={800}
+      <Button
+        size={props.docked ? "large" : "small"}
+        class={props.docked ? "h-11 rounded-lg text-[14px]" : undefined}
+        variant="ghost"
+        icon="outline-quote"
+        disabled={quote.toolbar()?.truncated}
+        onClick={quote.add}
       >
-        <Button
-          size={props.docked ? "large" : "small"}
-          class={props.docked ? "h-11 rounded-lg text-[14px]" : undefined}
-          variant="ghost"
-          icon="outline-quote"
-          disabled={quote.toolbar()?.truncated}
-          onClick={(event: MouseEvent) => quote.add(event.altKey)}
-        >
-          {language.t("session.quote.add")}
-        </Button>
-      </Tooltip>
+        {language.t("session.quote.add")}
+      </Button>
     </div>
   )
 
@@ -479,7 +411,7 @@ export function TimelineQuote(props: {
 
     if (!view) return
 
-    return quotePosition(view.bounds, view.extent, size, false)
+    return quotePosition(view.bounds, view.extent, size)
   }
 
   return <Show when={position()}>{(place) => <Portal>{toolbar(place)}</Portal>}</Show>
@@ -490,21 +422,6 @@ function placeQuote(
   selected: TimelineSelection,
   horizontal: QuoteHorizontal | undefined,
 ): QuotePlacement | undefined {
-  const measured = measureQuote(root, selected, horizontal)
-
-  if (!measured) return undefined
-
-  return {
-    bounds: measured.bounds,
-    // A selection scrolled out of view keeps its quote but hides the toolbar.
-    extent:
-      measured.extent.bottom > measured.bounds.top && measured.extent.top < measured.bounds.bottom
-        ? measured.extent
-        : undefined,
-  }
-}
-
-function measureQuote(root: HTMLElement, selected: TimelineSelection, horizontal?: QuoteHorizontal) {
   if (selected.range.collapsed || !selected.start.node.isConnected || !selected.end.node.isConnected) return
   const view = root.getBoundingClientRect()
 
@@ -525,6 +442,9 @@ function measureQuote(root: HTMLElement, selected: TimelineSelection, horizontal
   const last = characterRect(selected.end, true)
   const top = first?.top ?? Math.min(...rects.map((rect) => rect.top))
   const bottom = last?.bottom ?? Math.max(...rects.map((rect) => rect.bottom))
+
+  // A selection scrolled out of view keeps its quote but hides the toolbar.
+  if (bottom <= bounds.top || top >= bounds.bottom) return
 
   const visible = rects.filter(
     (rect) => rect.bottom > Math.max(bounds.top, top) && rect.top < Math.min(bounds.bottom, bottom),

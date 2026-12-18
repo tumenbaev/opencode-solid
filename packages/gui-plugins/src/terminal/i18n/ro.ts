@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Acest server este prea vechi pentru terminale; actualizează OpenCode pe el",
   "quote.actions": "Citează selecția",
   "quote.add": "Citează",
-  "quote.addWithComment": "Citează și comentează",
-  "quote.addWithoutComment": "Citează fără comentariu",
   "quote.tooLong": "Selecția este prea lungă",
-  "quote.label": "Terminal",
 }

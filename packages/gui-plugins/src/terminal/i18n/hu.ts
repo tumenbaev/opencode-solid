@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Ez a szerver túl régi a terminálokhoz; frissítse rajta az OpenCode-ot",
   "quote.actions": "Kijelölés idézése",
   "quote.add": "Idézés",
-  "quote.addWithComment": "Idézés megjegyzéssel",
-  "quote.addWithoutComment": "Idézés megjegyzés nélkül",
   "quote.tooLong": "A kijelölés túl hosszú",
-  "quote.label": "Terminál",
 }

@@ -240,6 +240,7 @@ export function createWorkspace(
       setVariant: () => false,
       attach() {},
       quotable: () => false,
+      quote: () => {},
       focus() {},
       update() {},
       detach() {},

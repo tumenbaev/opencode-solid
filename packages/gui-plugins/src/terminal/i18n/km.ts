@@ -21,8 +21,5 @@ export default {
   serverOutdated: "ម៉ាស៊ីនមេនេះចាស់ពេកសម្រាប់ស្ថានីយ សូមធ្វើបច្ចុប្បន្នភាព OpenCode នៅលើវា",
   "quote.actions": "ដកស្រង់ការជ្រើសរើស",
   "quote.add": "ដកស្រង់",
-  "quote.addWithComment": "ដកស្រង់ និងបញ្ចេញមតិ",
-  "quote.addWithoutComment": "ដកស្រង់ដោយគ្មានមតិ",
   "quote.tooLong": "ការជ្រើសរើសវែងពេក",
-  "quote.label": "ស្ថានីយ",
 }

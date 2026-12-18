@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Pelayan ini terlalu lama untuk terminal; kemas kini OpenCode padanya",
   "quote.actions": "Petik pilihan",
   "quote.add": "Petik",
-  "quote.addWithComment": "Petik dan ulas",
-  "quote.addWithoutComment": "Petik tanpa ulasan",
   "quote.tooLong": "Pilihan terlalu panjang",
-  "quote.label": "Terminal",
 }

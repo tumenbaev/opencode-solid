@@ -21,8 +21,5 @@ export default {
   serverOutdated: "هذا الخادم قديم جدًا لدعم المحطات الطرفية؛ حدّث OpenCode عليه",
   "quote.actions": "اقتباس التحديد",
   "quote.add": "اقتباس",
-  "quote.addWithComment": "اقتباس مع تعليق",
-  "quote.addWithoutComment": "اقتباس دون تعليق",
   "quote.tooLong": "التحديد طويل جدًا",
-  "quote.label": "المحطة الطرفية",
 }

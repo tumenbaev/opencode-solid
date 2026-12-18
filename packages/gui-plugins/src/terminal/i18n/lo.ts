@@ -21,8 +21,5 @@ export default {
   serverOutdated: "ເຊີບເວີນີ້ເກົ່າເກີນໄປສຳລັບເທີມິນອນ; ອັບເດດ OpenCode ໃນເຊີບເວີນັ້ນ",
   "quote.actions": "ອ້າງອີງສ່ວນທີ່ເລືອກ",
   "quote.add": "ອ້າງອີງ",
-  "quote.addWithComment": "ອ້າງອີງ ແລະໃສ່ຄຳເຫັນ",
-  "quote.addWithoutComment": "ອ້າງອີງໂດຍບໍ່ມີຄຳເຫັນ",
   "quote.tooLong": "ສ່ວນທີ່ເລືອກຍາວເກີນໄປ",
-  "quote.label": "ເທີມິນອນ",
 }

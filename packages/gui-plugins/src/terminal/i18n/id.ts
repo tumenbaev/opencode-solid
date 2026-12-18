@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Versi server ini terlalu lama untuk terminal; perbarui OpenCode di server tersebut",
   "quote.actions": "Kutip pilihan",
   "quote.add": "Kutip",
-  "quote.addWithComment": "Kutip dan komentari",
-  "quote.addWithoutComment": "Kutip tanpa komentar",
   "quote.tooLong": "Pilihan terlalu panjang",
-  "quote.label": "Terminal",
 }

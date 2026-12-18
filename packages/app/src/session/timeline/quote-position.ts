@@ -1,16 +1,13 @@
 type Rect = { top: number; bottom: number; left: number; right: number }
 
-/** Shared by the selection toolbar and the comment editor that replaces it. DOMRects use physical coordinates. */
+/** Positions the floating selection toolbar in physical viewport coordinates. */
 export function quotePosition(
   bounds: Rect,
   extent: Rect & { short: boolean; backward: boolean },
   size: { width: number; height: number },
-  docked: boolean,
 ) {
   const gap = 8
   const pinned = bounds.bottom - size.height - gap
-
-  if (docked) return { top: pinned, left: (bounds.left + bounds.right - size.width) / 2 }
 
   const above = extent.top - size.height - gap
   const below = extent.bottom + gap

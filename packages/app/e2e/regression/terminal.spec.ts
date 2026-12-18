@@ -472,7 +472,7 @@ test("a server without persistent terminals offers no terminal commands", async 
 })
 
 test("selected terminal output quotes into the composer", async ({ page }) => {
-  await openSession(page, {
+  const { editor } = await openSession(page, {
     name: "Terminals",
     persistentPty: { initial: [{ id: "pty_quote", sessionID: SESSION, title: "Build", output: "quote-me\r\n" }] },
   })
@@ -496,7 +496,9 @@ test("selected terminal output quotes into the composer", async ({ page }) => {
   await expect(toolbar).toBeVisible()
 
   await toolbar.getByRole("button", { name: "Quote" }).click()
-  await expect(page.locator('[data-component="composer"]').getByText("quote-me")).toBeVisible()
+  await expect(editor).toBeFocused()
+  await page.keyboard.type("Comment")
+  await expect.poll(() => editor.innerText()).toBe("> quote-me\nComment")
 })
 
 test("renaming a terminal tab renames it on the server", async ({ page }) => {

@@ -66,8 +66,6 @@ import {
   transitionEditorSync,
 } from "./machine"
 import { composerHistoryPreviewHeight, composerPopoverActiveID, isComposerPopoverOpen } from "../suggestions/machine"
-import { QuoteCommentEditor } from "./quote-comment"
-import { selectQuoteCommentView, type QuoteCommentController } from "../quote-comment-machine"
 import "../attachments/attachments.css"
 import "./editor.css"
 import "@/shell/palette-menu.css"
@@ -376,16 +374,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
               preview={props.controller.previewAttachment}
               onAttachmentRemove={(attachment) => props.controller.removeAttachment(attachment.id)}
               onUploadCancel={(upload) => props.controller.cancelUpload(upload.id)}
-              onCommentClick={(comment) => props.controller.toggleContext(comment.key)}
+              onCommentClick={props.controller.toggleContext}
               onCommentRemove={(comment) => props.controller.removeContext(comment.key)}
               onFileRemove={(file) => props.controller.removeContext(file.key)}
               onSecretClick={props.onSecretClick}
               onSecretRemove={props.onSecretRemove}
-              quoteComment={props.controller.quoteComment}
-              onQuoteFocus={props.controller.focusQuotePrompt}
-              onQuoteComment={(quote, comment) => props.controller.commentQuote(quote.key, comment)}
-              quoteSubmit={view.submit.quote}
-              searchPaths={props.controller.searchPaths}
             />
           </Show>
 
@@ -782,6 +775,11 @@ function renderComposerEditor(editor: HTMLDivElement, prompt: ComposerPrompt) {
     }),
   )
 
+  // A final newline in a pre-wrapped text node has no editable line after it. Give the
+  // caret a line box, as a native line break does, without adding a second draft newline.
+  if (editor.lastChild instanceof Text && editor.lastChild.data.endsWith("\n"))
+    editor.append(document.createElement("br"))
+
   // Emptying the editor already collapses its caret to the start, which is also its end. Any selection call, even a
   // read, forces a layout, and a submit empties the editor from its key handler.
   if (!active || prompt.every((part) => isAttachment(part) || (part.type === "text" && !part.content))) return
@@ -898,7 +896,7 @@ function parseComposerEditor(editor: HTMLDivElement) {
     }
 
     if (node.tagName === "BR") {
-      buffer += "\n"
+      if (node !== editor.lastChild) buffer += "\n"
 
       return
     }
@@ -946,16 +944,9 @@ function ComposerAttachments(props: {
   onFileRemove?: (file: Extract<ComposerComment, { type: "file" }>) => void
   onSecretClick?: (secret: ComposerSecretItem) => void
   onSecretRemove?: (name: string) => void
-  quoteComment: QuoteCommentController
-  onQuoteFocus?: () => void
-  onQuoteComment?: (quote: Extract<ComposerComment, { type: "quote" }>, comment: string) => void
-  quoteSubmit?: ComposerEditorModel["view"]["submit"]["quote"]
-  searchPaths?: (query: string) => Promise<string[]>
 }) {
   const i18n = useI18n()
   const percent = (upload: Upload) => (upload.size === 0 ? 100 : Math.floor((upload.loaded / upload.size) * 100))
-  // A quote added with its editor open renders its chip in the same update, so the anchors are reactive.
-  const [anchors, setAnchors] = createStore<Record<string, HTMLElement | undefined>>({})
 
   const RemoveButton = (button: { onClick: () => void; label?: string }) => (
     <button
@@ -975,20 +966,6 @@ function ComposerAttachments(props: {
     </button>
   )
 
-  // Plain functions, not inline conditionals: the tooltip reads these from event handlers, outside any owner.
-  const quoteTitle = (comment: ComposerComment) => (comment.type === "quote" ? quoteTooltip(comment) : undefined)
-  const quoteHint = (comment: ComposerComment) => comment.type === "quote" && props.quoteComment.key() !== comment.key
-
-  const commentActive = (comment: ComposerComment) =>
-    comment.key === props.activeCommentID || comment.key === props.quoteComment.key()
-
-  const editing = createMemo(() =>
-    props.comments?.find(
-      (comment): comment is Extract<ComposerComment, { type: "quote" }> =>
-        comment.type === "quote" && comment.key === props.quoteComment.key(),
-    ),
-  )
-
   return (
     <Show
       when={
@@ -1006,30 +983,21 @@ function ComposerAttachments(props: {
         >
           <For each={props.comments ?? []}>
             {(comment) => (
-              <div
-                ref={(element) => {
-                  setAnchors(comment.key, element)
-                  onCleanup(() => setAnchors(comment.key, undefined))
-                }}
-                class="relative group shrink-0"
-              >
+              <div class="relative group shrink-0">
                 <Tooltip
                   value={comment.comment}
                   placement="top"
                   openDelay={800}
-                  disabled={comment.type === "quote" || comment.type === "note"}
+                  disabled={comment.type !== "file"}
                   contentClass="max-w-[300px] break-words"
                 >
                   <CommentCard
                     comment={comment.comment ?? ""}
                     target={commentCardTarget(comment)}
-                    title={quoteTitle(comment)}
-                    tooltip={quoteHint(comment) || comment.type === "note"}
-                    active={commentActive(comment)}
-                    onClick={() => {
-                      if (comment.type !== "quote") return props.onCommentClick?.(comment)
-                      props.quoteComment.set(props.quoteComment.key() === comment.key ? undefined : comment.key)
-                    }}
+                    title={comment.type === "quote" ? quoteTooltip(comment) : undefined}
+                    tooltip={comment.type !== "file"}
+                    active={comment.key === props.activeCommentID}
+                    onClick={() => props.onCommentClick?.(comment)}
                   />
                 </Tooltip>
                 <RemoveButton onClick={() => props.onCommentRemove?.(comment)} />
@@ -1191,40 +1159,6 @@ function ComposerAttachments(props: {
           data-slot="composer-attachments-fade-right"
           class="pointer-events-none absolute inset-y-0 end-0 z-10 w-6 bg-[linear-gradient(to_left,var(--v2-background-bg-base),transparent)] rtl:bg-[linear-gradient(to_right,var(--v2-background-bg-base),transparent)]"
         />
-        <Show when={editing()} keyed>
-          {(current) => (
-            <Show when={anchors[current.key]}>
-              {(anchor) => (
-                <QuoteCommentEditor
-                  anchor={anchor()}
-                  source={props.quoteComment.anchor()}
-                  text={current.text}
-                  comment={current.comment ?? ""}
-                  view={selectQuoteCommentView(props.quoteComment.state(), current.key, current.comment ?? "")}
-                  mention={(query) => props.searchPaths?.(query) ?? Promise.resolve([])}
-                  onInput={props.quoteComment.setDraft}
-                  send={
-                    props.quoteSubmit && {
-                      available: props.quoteSubmit.available(),
-                      delivery: props.quoteSubmit.delivery(),
-                      onSubmit: (comment) => props.quoteComment.send(comment, props.quoteSubmit!.onSubmit),
-                    }
-                  }
-                  onSubmit={(comment) => {
-                    props.onQuoteComment?.(current, comment)
-                    props.quoteComment.set()
-                    props.onQuoteFocus?.()
-                  }}
-                  onClose={(focus) => {
-                    props.quoteComment.set()
-
-                    if (focus) props.onQuoteFocus?.()
-                  }}
-                />
-              )}
-            </Show>
-          )}
-        </Show>
       </div>
     </Show>
   )

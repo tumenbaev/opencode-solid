@@ -206,21 +206,6 @@ export const QuoteSource = Persistence.struct({
 
 export type QuoteSource = typeof QuoteSource.Type
 
-/** Timeline coordinates kept only with the app's draft, never in quote metadata. */
-export const TimelineQuoteSource = Persistence.array(
-  Persistence.struct({
-    partID: Schema.String,
-    revealID: Schema.String,
-    body: Persistence.optional(Schema.String),
-    shadow: Persistence.optional(Persistence.struct({ host: Schema.Number, line: Schema.String })),
-    start: Schema.Number,
-    end: Schema.Number,
-    text: Schema.String,
-  }),
-)
-
-export type TimelineQuoteSource = typeof TimelineQuoteSource.Type
-
 const QuoteFields = {
   type: Schema.Literal("quote"),
   text: Schema.String,
@@ -380,7 +365,6 @@ export const ComposerStore = Persistence.struct({
   // A retry stored before it carried its payload's fingerprint cannot prove its payload, so it reads as none.
   retry: Persistence.optional(Schema.Struct({ id: SessionMessage.ID, fingerprint: Schema.NonEmptyString })),
   context: Persistence.struct({ items: Persistence.array(ContextEntry) }),
-  quoteSources: Persistence.optional(Persistence.record(Schema.UndefinedOr(TimelineQuoteSource))),
 })
 
 export type ComposerStore = typeof ComposerStore.Type

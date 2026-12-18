@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Þessi netþjónn er of gamall fyrir skjáherma; uppfærðu OpenCode á honum",
   "quote.actions": "Vitna í val",
   "quote.add": "Vitna í",
-  "quote.addWithComment": "Vitna í og gera athugasemd",
-  "quote.addWithoutComment": "Vitna í án athugasemdar",
   "quote.tooLong": "Valið er of langt",
-  "quote.label": "Skjáhermir",
 }

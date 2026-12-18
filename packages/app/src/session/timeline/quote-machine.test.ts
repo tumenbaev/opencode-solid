@@ -31,12 +31,12 @@ const bounds = { top: 0, bottom: 600, left: 0, right: 800 }
 
 const extent = { top: 100, bottom: 120, left: 10, right: 200, short: true, backward: false }
 
-const quote = (text = "selected text", inView = true): ActiveQuote => ({
+const quote = (text = "selected text"): ActiveQuote => ({
   text,
   truncated: false,
   selected,
   horizontal: undefined,
-  placement: { bounds, extent: inView ? extent : undefined },
+  placement: { bounds, extent },
 })
 
 const escape: QuoteEvent = { type: "escape", range: selected.range, toolbarFocused: false }
@@ -193,7 +193,7 @@ describe("quote machine", () => {
     const away = transitionQuote(measure.state, {
       type: "place.measured",
       collapsed: false,
-      placement: { bounds, extent: undefined },
+      placement: undefined,
     }).state
 
     expect(quoteToolbarView(away)).toBeUndefined()

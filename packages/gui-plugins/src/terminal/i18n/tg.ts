@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Ин сервер барои терминалҳо хеле кӯҳна аст; OpenCode-ро дар он навсозӣ кунед",
   "quote.actions": "Иқтибос аз интихоб",
   "quote.add": "Иқтибос",
-  "quote.addWithComment": "Иқтибос ва шарҳ",
-  "quote.addWithoutComment": "Иқтибос бе шарҳ",
   "quote.tooLong": "Интихоб хеле дароз аст",
-  "quote.label": "Терминал",
 }

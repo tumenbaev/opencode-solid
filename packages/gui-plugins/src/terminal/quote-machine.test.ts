@@ -3,7 +3,6 @@ import {
   createQuoteDispatch,
   createQuoteState,
   quotePosition,
-  selectQuoteSourcePlace,
   selectQuoteToolbar,
   TERMINAL_QUOTE_GAP,
   TERMINAL_QUOTE_MAX_LENGTH,
@@ -20,8 +19,6 @@ const BOUNDS = { top: 0, bottom: 400, left: 0, right: 600, width: 600, height: 4
 
 const SAMPLE: QuoteSample = {
   cells: { start: { x: 2, y: 3 }, end: { x: 9, y: 3 } },
-  offset: 0,
-  written: 3,
   bounds: BOUNDS,
   origin: { top: 0, left: 0 },
   metrics: { width: 10, height: 20 },
@@ -48,11 +45,9 @@ const settled = (attempt: number, text = "quote-me", sample: QuoteSample | undef
 
 const key = (name: string, modified = false): QuoteEvent => ({ type: "key.pressed", key: name, modified })
 
-const scrolled: QuoteEvent = { type: "layout.changed", resized: false }
+const scrolled: QuoteEvent = { type: "layout.changed" }
 
-const resized: QuoteEvent = { type: "layout.changed", resized: true }
-
-const added = (skipComment = false): QuoteEvent => ({ type: "quote.added", skipComment })
+const added = (): QuoteEvent => ({ type: "quote.added" })
 
 const shownState = (events: readonly QuoteEvent[] = [selected, settled(1)]) => {
   const state = replay(events).state
@@ -60,24 +55,6 @@ const shownState = (events: readonly QuoteEvent[] = [selected, settled(1)]) => {
   if (state.status !== "shown") throw new Error(`expected shown, got ${state.status}`)
 
   return state
-}
-
-const measure =
-  (written: number, offset = 0) =>
-  () => ({
-    offset,
-    written,
-    bounds: BOUNDS,
-    origin: { top: 0, left: 0 },
-    metrics: { width: 10, height: 20 },
-  })
-
-const committed = (effects: readonly QuoteEffect[]) => {
-  const effect = effects.find((item) => item.type === "commit-quote")
-
-  if (effect?.type !== "commit-quote") throw new Error("expected commit-quote")
-
-  return effect
 }
 
 describe("terminal quote bug replays", () => {
@@ -125,26 +102,6 @@ describe("terminal quote bug replays", () => {
     expect(late.state).toBe(closed.state)
   })
 
-  test("a write or grid resize after the read invalidates the quote's anchor, even before Quote", () => {
-    const shown = shownState()
-    const source = committed(transitionQuote(shown, added()).effects).source
-    expect(source).toEqual({ cells: SAMPLE.cells, offset: 0, written: 3, resized: 0 })
-
-    if (!source) throw new Error("expected a source")
-
-    expect(selectQuoteSourcePlace(shown, source, SIZE, measure(3))).toBeDefined()
-    // Output arrived while the toolbar was open.
-    expect(selectQuoteSourcePlace(shown, source, SIZE, measure(4))).toBeUndefined()
-
-    // The grid resized while the toolbar was open, then Quote was clicked.
-    const after = transitionQuote(transitionQuote(shown, resized).state, added())
-    const stale = committed(after.effects).source
-
-    if (!stale) throw new Error("expected a source")
-    expect(stale.resized).toBe(0)
-    expect(selectQuoteSourcePlace(after.state, stale, SIZE, measure(3))).toBeUndefined()
-  })
-
   test("each open measures the toolbar again", () => {
     const measured = transitionQuote(shownState(), { type: "toolbar.measured", size: SIZE }).state
     expect(selectQuoteToolbar(measured, true)?.measured).toBe(true)
@@ -171,21 +128,17 @@ describe("terminal quote transitions", () => {
     expect(transitionQuote(settling.state, settled(2)).state.status).toBe("shown")
   })
 
-  test("scrolls and resizes in one frame queue one placement and still tick", () => {
+  test("scrolls and resizes in one frame queue one placement", () => {
     const shown = shownState()
     const first = transitionQuote(shown, scrolled)
-    const second = transitionQuote(first.state, resized)
+    const second = transitionQuote(first.state, scrolled)
 
     expect(first.effects).toEqual([{ type: "schedule-place", attempt: 2 }])
     expect(second.effects).toEqual([])
-    expect(second.state).toMatchObject({ revision: 2, resized: 1, placeAttempt: 2 })
+    expect(second.state).toMatchObject({ placeAttempt: 2 })
 
     const placed = transitionQuote(second.state, { type: "place.sampled", attempt: 2, sample: SAMPLE })
     expect(placed.state).toMatchObject({ status: "shown", placeAttempt: undefined })
-  })
-
-  test("layout ticks while idle so a retained anchor keeps following the terminal", () => {
-    expect(replay([scrolled, resized]).state).toEqual({ status: "idle", issued: 0, revision: 2, resized: 1 })
   })
 
   test("trims leading blank lines and trailing whitespace but keeps indentation", () => {
@@ -200,15 +153,12 @@ describe("terminal quote transitions", () => {
     expect(transitionQuote(shown, added())).toEqual({ state: shown, effects: [] })
   })
 
-  test("Quote clears the selection and commits, without an anchor on Alt", () => {
+  test("Quote clears the selection and commits plain text", () => {
     const shown = shownState()
-    const quoted = transitionQuote(shown, added(true))
+    const quoted = transitionQuote(shown, added())
 
     expect(quoted.state.status).toBe("idle")
-    expect(quoted.effects).toEqual([
-      { type: "clear-selection" },
-      { type: "commit-quote", text: "quote-me", source: undefined },
-    ])
+    expect(quoted.effects).toEqual([{ type: "clear-selection" }, { type: "commit-quote", text: "quote-me" }])
   })
 
   test("copy shortcuts and modifier keys keep the toolbar; other keys close it", () => {
@@ -230,14 +180,13 @@ describe("terminal quote transitions", () => {
     expect(transitionQuote(idle, key("a")).state).toBe(idle)
   })
 
-  test("a selection read out of view shows once scrolled into view and keeps its cells", () => {
+  test("a selection read out of view shows once scrolled into view", () => {
     const shown = shownState([selected, settled(1, "quote-me", { ...SAMPLE, cells: undefined })])
     expect(shown.placement).toBeUndefined()
     expect(selectQuoteToolbar(shown, true)).toBeUndefined()
 
     const queued = transitionQuote(shown, scrolled).state
-    const visible = transitionQuote(queued, { type: "place.sampled", attempt: 2, sample: { ...SAMPLE, offset: 5 } })
-    expect(visible.state).toMatchObject({ source: { cells: SAMPLE.cells, offset: 5 } })
+    const visible = transitionQuote(queued, { type: "place.sampled", attempt: 2, sample: SAMPLE })
     expect(selectQuoteToolbar(visible.state, true)).toBeDefined()
     expect(selectQuoteToolbar(visible.state, false)).toBeUndefined()
   })
@@ -248,18 +197,6 @@ describe("terminal quote transitions", () => {
     expect(transitionQuote(queued, { type: "place.sampled", attempt: 2, sample: undefined }).state.status).toBe("idle")
   })
 
-  test("the anchor follows scrolling", () => {
-    const shown = shownState()
-    const source = committed(transitionQuote(shown, added()).effects).source
-
-    if (!source) throw new Error("expected a source")
-
-    // The viewport moved two rows: the selection is two rows lower.
-    expect(selectQuoteSourcePlace(shown, source, SIZE, measure(3, -2))).toEqual(
-      quotePosition(SIZE, BOUNDS, { top: 100, bottom: 120, start: 20, end: 100, single: true }),
-    )
-  })
-
   test.each<[string, readonly QuoteEvent[], readonly QuoteEffect[]]>([
     ["idle", [], []],
     ["pressing", [press()], []],
@@ -268,10 +205,7 @@ describe("terminal quote transitions", () => {
     ["placing", [selected, settled(1), scrolled], [{ type: "cancel-place" }]],
   ])("disposing while %s cancels its handles and ignores everything after", (_, events, effects) => {
     const disposed = transitionQuote(replay(events).state, { type: "disposed" })
-    const source = { cells: SAMPLE.cells, offset: 0, written: 3, resized: 0 }
-
     expect(disposed).toEqual({ state: { status: "disposed" }, effects })
-    expect(selectQuoteSourcePlace(disposed.state, source, SIZE, measure(3))).toBeUndefined()
 
     const later = [press(), released, selected, settled(1), scrolled, added()]
 

@@ -21,8 +21,5 @@ export default {
   serverOutdated: "Deze server is te oud voor terminals; werk OpenCode erop bij",
   "quote.actions": "Selectie citeren",
   "quote.add": "Citeren",
-  "quote.addWithComment": "Citeren met opmerking",
-  "quote.addWithoutComment": "Citeren zonder opmerking",
   "quote.tooLong": "Selectie te lang",
-  "quote.label": "Terminal",
 }

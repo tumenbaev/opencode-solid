@@ -21,8 +21,5 @@ export default {
   serverOutdated: "שרת זה ישן מדי עבור מסופים; עדכן בו את OpenCode",
   "quote.actions": "ציטוט הבחירה",
   "quote.add": "ציטוט",
-  "quote.addWithComment": "ציטוט עם תגובה",
-  "quote.addWithoutComment": "ציטוט ללא תגובה",
   "quote.tooLong": "הבחירה ארוכה מדי",
-  "quote.label": "מסוף",
 }

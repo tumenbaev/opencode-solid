@@ -509,62 +509,6 @@ export interface ComposerNote {
   }
 }
 
-/**
- * Text the user quoted from something the plugin shows, such as terminal output, with an optional comment. It
- * renders like a quote from the session timeline, under the source's icon and label. The model reads "From <subject>:"
- * and the text as a blockquote, each line prefixed with `> `, then the comment below it when there is one, all before
- * the user's message.
- */
-export interface ComposerQuote {
-  /** The part kind. */
-  type: "quote"
-  /** The id that `Composer.update`, `detach` and `focus` take. */
-  commentID: string
-  /** The quoted text, as plain text. */
-  text: string
-  /** The user's comment on the quote. Omit it to let the user add one from the chip. */
-  comment?: string
-  /** Where the text came from. It stays with the draft and the sent message. */
-  source: {
-    /** Chip text while the quote has no comment, e.g. `Terminal`. */
-    readonly label: string
-    /** Chip icon; one of the plugin's own icons draws while the plugin is active. */
-    readonly icon: IconName
-    /** Where the text came from, for the model's `From <subject>:` line, e.g. `the terminal`. Not localized. */
-    readonly subject: string
-  }
-}
-
-/**
- * Positions a quote's optional comment editor beside its source, in viewport pixels. Called after the first editor
- * measurement, on scroll and resize, and when reactive values it reads change. The editor holds its opening bottom
- * edge as its input grows upward. Return undefined when the source is unavailable to use the composer tile instead.
- * Never persisted.
- *
- * @param size - The current editor width and its frozen opening height; never called with an unmeasured zero height.
- * @example
- * const anchor: ComposerQuoteAnchor = (size) => ({ top: 200, left: 400 - size.width / 2 })
- */
-export type ComposerQuoteAnchor = (size: {
-  /** Current editor width in pixels. */
-  width: number
-  /** Measured opening height in pixels, unchanged as the input grows. */
-  height: number
-}) =>
-  | {
-      /** Physical distance from the viewport's top edge, in pixels. Clamped to the viewport. */
-      top: number
-      /** Physical distance from the viewport's left edge, in pixels. Clamped to the viewport. */
-      left: number
-    }
-  | undefined
-
-/** Optional placement for a newly attached quote's comment editor. */
-export interface ComposerFocusOptions {
-  /** Positions the editor beside its source instead of its tile. Omit for tile placement. */
-  anchor?: ComposerQuoteAnchor
-}
-
 /** A model the composer sends a prompt with, as the model picker names it. */
 export interface ComposerModel {
   /** The provider's id, e.g. `anthropic`. */
@@ -643,31 +587,31 @@ export interface Composer {
    */
   setVariant(variant: string | undefined): boolean
   /**
-   * Attaches a file, a note or a quote to the next prompt. Focus stays where it is; call `focus` to move it. Before
+   * Attaches a file or a note to the next prompt. Focus stays where it is; call `focus` to move it. Before
    * the session's draft loads, it waits and applies in call order.
    *
    * @param part - The part to attach.
    */
-  attach(part: ComposerFile | ComposerNote | ComposerQuote): void
+  attach(part: ComposerFile | ComposerNote): void
   /**
-   * Whether the composer takes quotes now. False in a subagent's session, which has no composer, and while the
-   * composer runs shell commands. Reactive.
+   * Whether the composer takes quotes now. False while loading the draft, in a subagent's session or in shell mode.
+   * Reactive.
    *
    * @example
-   * if (screen.composer.quotable()) screen.composer.attach(quote)
+   * if (screen.composer.quotable()) screen.composer.quote(selection)
    */
   quotable(): boolean
   /**
-   * Moves focus to the prompt, at its cursor. With the `commentID` of an attached quote, opens that quote's comment
-   * editor instead. While the composer is not shown, such as on a narrow screen showing a panel, the prompt keeps
-   * its focus and the comment editor opens once the composer shows.
+   * Appends the selection as editable `> ` lines and focuses the prompt on the following line. Call during the
+   * user's gesture to open the keyboard. Does nothing for blank text or when `quotable()` is false.
    *
-   * @param commentID - The attached quote whose comment editor to open. Omit it to focus the prompt.
-   * @param options - Optional placement beside the quote's source. Omit to anchor to its composer tile.
+   * @param text - Plain text selected in the plugin's view.
    */
-  focus(commentID?: string, options?: ComposerFocusOptions): void
+  quote(text: string): void
+  /** Moves focus to the prompt at its cursor if the composer is shown. */
+  focus(): void
   /**
-   * Changes an attached part. Files, notes and quotes alike; a note or a quote takes only `comment`. Before the
+   * Changes an attached file or note; a note takes only `comment`. Before the
    * session's draft loads, it waits and applies in call order.
    *
    * @param id - The part's `commentID`.
@@ -699,7 +643,7 @@ export interface Composer {
    */
   delivery(): ComposerDelivery | undefined
   /**
-   * Sends the attached file comment, note or quote with this `commentID` now, as a prompt of its own that carries
+   * Sends the attached file comment or note with this `commentID` now, as a prompt of its own that carries
    * its comment and nothing else from the draft, delivered as `delivery` says. Use it for an editor's "Steer comment"
    * action, after `attach` or `update`. Once the session takes it, the part leaves the composer; when the
    * send fails, the part stays attached and the app shows the error. Before the session's draft loads, it waits and

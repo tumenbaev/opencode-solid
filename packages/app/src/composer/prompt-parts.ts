@@ -4,6 +4,14 @@ import { parseSessionMention, serializeSessionMention } from "@opencode/util/ses
 
 export type InlinePart = Exclude<ContentPart, ImageAttachmentPart | PathAttachmentPart>
 
+/** Prefix every line so blank lines and subsequent paragraphs stay inside the quote. */
+export function quoteLines(text: string) {
+  return text
+    .split("\n")
+    .map((line) => (line ? `> ${line}` : ">"))
+    .join("\n")
+}
+
 export function serializePrompt(prompt: Prompt): Prompt {
   // Editor offsets measure titles; wire offsets measure stable session tokens.
   let offset = 0

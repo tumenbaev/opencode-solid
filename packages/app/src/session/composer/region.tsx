@@ -21,10 +21,7 @@ import { showToast } from "@/shell/notifications/toast"
 import { errorMessage } from "@/shell/layout/helpers"
 import { useLocal } from "@/providers/models/selection"
 import { usePlatform } from "@/runtime/platform/platform"
-import { uuid } from "@opencode/util/uuid"
-import { contextItemKey } from "@/composer/schema"
-import type { QuoteSource } from "@/composer/quote-source"
-import type { ComposerDelivery, ComposerQuoteAnchor } from "@opencode/plugin/gui"
+import type { ComposerDelivery } from "@opencode/plugin/gui"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { requireServerKey, sessionHref } from "@/shell/routes/session"
 import { useComposerCommands } from "@/composer/commands"
@@ -416,20 +413,10 @@ export function createActiveSessionRegion(input: {
       active: () => active()?.drop.active() ?? false,
       input: () => active()?.drop.input(),
     },
-    quote: {
-      source: () => prompt.capture().quoteSource,
+    prompt: {
       // A child session has no composer to quote into, and a shell command takes no quotes.
-      available: () => !input.session.data.isChild() && prompt.capture().mode.current() !== "shell",
-      add: (text: string, source: QuoteSource, anchor?: ComposerQuoteAnchor) => {
-        const item = { type: "quote" as const, text, commentID: uuid() }
-        prompt.context.add(item)
-
-        if (source.length) prompt.capture().quoteSource.add(contextItemKey(item), source)
-
-        if (anchor) return prompt.capture().quoteComment.set(contextItemKey(item), anchor)
-
-        focusPrompt()
-      },
+      quotable: () => !input.session.data.isChild() && prompt.ready() && prompt.capture().mode.current() !== "shell",
+      quote: (text: string) => active()?.composer.quote(text),
       focus: focusPrompt,
       delivery: (): ComposerDelivery | undefined => {
         const send = active()?.composer.view.submit.comment

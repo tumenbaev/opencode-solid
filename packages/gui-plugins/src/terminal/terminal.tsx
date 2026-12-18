@@ -150,7 +150,6 @@ export const Terminal = (props: TerminalProps) => {
   const attachmentID = uuid()
   const handles: PaneHandles = { cleanups: [] }
   const [paneState, setPaneState] = createSignal<PaneState<Term>>(initialPaneState)
-  const [written, setWritten] = createSignal(0)
 
   const dispatch = createPaneDispatch<Loaded, Term>({
     read: () => untrack(paneState),
@@ -172,10 +171,7 @@ export const Terminal = (props: TerminalProps) => {
         return
       }
 
-      term.write(data, () => {
-        setWritten((value) => value + 1)
-        done()
-      })
+      term.write(data, done)
 
       if (!paneRevealed(current)) dispatch({ type: "screen.written" })
     },
@@ -660,7 +656,7 @@ export const Terminal = (props: TerminalProps) => {
       <Show when={props.quote}>
         {(target) => (
           <Show when={opened()}>
-            {(term) => <TerminalQuote term={term()} container={container} target={target()} written={written()} />}
+            {(term) => <TerminalQuote term={term()} container={container} target={target()} />}
           </Show>
         )}
       </Show>

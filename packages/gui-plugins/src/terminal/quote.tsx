@@ -3,14 +3,11 @@ import { Portal } from "solid-js/web"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Button } from "@opencode/ui/button"
-import { Keybind } from "@opencode/ui/keybind"
-import { Tooltip } from "@opencode/ui/tooltip"
 import type { Terminal as Term } from "ghostty-web"
-import { usePlugin, type ComposerQuoteAnchor } from "@opencode/plugin/gui"
+import { usePlugin } from "@opencode/plugin/gui"
 import {
   createQuoteDispatch,
   createQuoteState,
-  selectQuoteSourcePlace,
   selectQuoteToolbar,
   type QuoteEffect,
   type QuoteEvent,
@@ -20,7 +17,7 @@ import {
 /** Where a terminal sends quoted output: the composer of the screen that shows it. */
 export type TerminalQuoteTarget = {
   available: () => boolean
-  add: (text: string, anchor?: ComposerQuoteAnchor) => void
+  add: (text: string) => void
 }
 
 /** The toolbar element, for hit-testing presses, and the driver's timer and frame. */
@@ -31,24 +28,15 @@ type QuoteHandles = {
 }
 
 /** Offers to quote text selected in a terminal into the composer, like the timeline's Quote button. */
-export function TerminalQuote(props: {
-  term: Term
-  container: HTMLElement
-  target: TerminalQuoteTarget
-  written: number
-}) {
+export function TerminalQuote(props: { term: Term; container: HTMLElement; target: TerminalQuoteTarget }) {
   const plugin = usePlugin()
-  const mac = /(Mac|iPhone|iPad)/.test(navigator.platform)
   const [quoteState, setQuoteState] = createSignal(createQuoteState())
   const handles: QuoteHandles = {}
   const released: QuoteEvent = { type: "pointer.released" }
   const selected: QuoteEvent = { type: "selection.changed" }
-  const scrolled: QuoteEvent = { type: "layout.changed", resized: false }
-  const resized: QuoteEvent = { type: "layout.changed", resized: true }
+  const scrolled: QuoteEvent = { type: "layout.changed" }
 
   const geometry = () => ({
-    offset: props.term.getScrollbackLength() - props.term.getViewportY(),
-    written: props.written,
     bounds: props.container.getBoundingClientRect(),
     origin: props.term.renderer?.getCanvas().getBoundingClientRect(),
     metrics: props.term.renderer?.getMetrics(),
@@ -104,21 +92,7 @@ export function TerminalQuote(props: {
 
     if (effect.type === "clear-selection") return props.term.clearSelection()
 
-    const source = effect.source
-
-    if (!source) return props.target.add(effect.text, undefined)
-
-    // The composer can retain this anchor after the toolbar closes or unmounts; it follows scrolling and resizing.
-    const anchor: ComposerQuoteAnchor = (size) => {
-      // Read first, so the anchor follows scrolling, resizing and disposal even while it returns nothing.
-      const current = quoteState()
-
-      if (!props.target.available() || !props.container.isConnected) return
-
-      return selectQuoteSourcePlace(current, source, size, geometry)
-    }
-
-    props.target.add(effect.text, anchor)
+    props.target.add(effect.text)
   }
 
   const dispatch = createQuoteDispatch({ read: quoteState, write: setQuoteState, run })
@@ -136,8 +110,7 @@ export function TerminalQuote(props: {
   const subscriptions = [
     props.term.onSelectionChange(() => dispatch(selected)),
     props.term.onScroll(() => dispatch(scrolled)),
-    // Both column reflow and row changes can move content without preserving its captured cell coordinates.
-    props.term.onResize(() => dispatch(resized)),
+    props.term.onResize(() => dispatch(scrolled)),
   ]
 
   makeEventListener(document, "pointerdown", (event) => {
@@ -190,26 +163,15 @@ export function TerminalQuote(props: {
                 {plugin.t("quote.tooLong")}
               </span>
             </Show>
-            <Tooltip
-              value={
-                <>
-                  {plugin.t("quote.addWithoutComment")}
-                  <Keybind keys={[mac ? "⌥" : plugin.t("common.key.alt")]} variant="neutral" />
-                </>
-              }
-              placement="top"
-              openDelay={800}
+            <Button
+              size="small"
+              variant="ghost"
+              icon="outline-quote"
+              disabled={view().truncated}
+              onClick={() => dispatch({ type: "quote.added" })}
             >
-              <Button
-                size="small"
-                variant="ghost"
-                icon="outline-quote"
-                disabled={view().truncated}
-                onClick={(event: MouseEvent) => dispatch({ type: "quote.added", skipComment: event.altKey })}
-              >
-                {plugin.t("quote.add")}
-              </Button>
-            </Tooltip>
+              {plugin.t("quote.add")}
+            </Button>
           </div>
         </Portal>
       )}

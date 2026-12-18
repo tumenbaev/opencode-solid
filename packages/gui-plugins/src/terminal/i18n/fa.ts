@@ -21,8 +21,5 @@ export default {
   serverOutdated: "این سرور برای ترمینال بیش از حد قدیمی است؛ OpenCode را روی آن به‌روزرسانی کنید",
   "quote.actions": "نقل‌قول از متن انتخاب‌شده",
   "quote.add": "نقل‌قول",
-  "quote.addWithComment": "نقل‌قول و نظر",
-  "quote.addWithoutComment": "نقل‌قول بدون نظر",
   "quote.tooLong": "انتخاب بیش از حد طولانی است",
-  "quote.label": "ترمینال",
 }

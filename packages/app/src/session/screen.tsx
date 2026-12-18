@@ -39,7 +39,6 @@ import { createSessionTimelineInteraction } from "./timeline/interaction"
 import { createTimelineSearchController } from "./timeline/search-controller"
 import { TimelineSearchBar } from "./timeline/search-bar"
 import { createTimelineQuote, TimelineQuote } from "./timeline/quote"
-import { createTimelineQuoteHighlight } from "./timeline/quote-highlight"
 import { ActiveSessionComposerRegion, createActiveSessionRegion } from "./composer/region"
 import { SessionIdentityHeader, SessionLocation } from "./session-identity-header"
 import { SessionHeaderDrag, windowDragEnabled } from "./header/drag-area"
@@ -242,11 +241,13 @@ function SessionScreenContent(props: {
 
   props.bindBackground(composer.requests.background.tasks)
   props.bindPrompt({
-    quotable: composer.quote.available,
-    focus: composer.quote.focus,
+    ...composer.prompt,
+    quote(text) {
+      if (!composer.prompt.quotable() || !text.trim()) return
+      if (!conversationVisible()) attachment.mobile.select("session")
+      composer.prompt.quote(text)
+    },
     focused: composer.focused,
-    delivery: composer.quote.delivery,
-    send: composer.quote.send,
   })
   useUsageExceededDialogs({
     selection: () => composer.active()?.composer.model.selection,
@@ -256,14 +257,8 @@ function SessionScreenContent(props: {
   const quote = createTimelineQuote({
     root: timeline.scroller,
     sessionKey: session.identity.sessionKey,
-    enabled: () => conversationVisible() && composer.quote.available(),
-    add: composer.quote.add,
-  })
-
-  createTimelineQuoteHighlight({
-    root: timeline.scroller,
-    source: composer.quote.source,
-    enabled: () => conversationVisible() && composer.quote.available(),
+    enabled: () => conversationVisible() && composer.prompt.quotable(),
+    add: composer.prompt.quote,
   })
 
   const sessionErrorFallback = (cause: unknown, reset: () => void) => {
@@ -311,7 +306,7 @@ function SessionScreenContent(props: {
             scroll={timeline.scroll}
             floatingAction={active() && quote.docked() ? <TimelineQuote controller={quote} docked /> : undefined}
             onResumeScroll={timeline.actions.resume}
-            focusComposer={composer.quote.focus}
+            focusComposer={composer.prompt.focus}
             setScrollRef={timeline.view.setScrollRef}
             onScheduleScrollState={timeline.view.scheduleScrollState}
             follow={timeline.follow}

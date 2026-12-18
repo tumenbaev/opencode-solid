@@ -94,7 +94,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 export default setup
 ```
 
-Composer notes can reference subjects outside workspace lines: an empty `comment` attaches only the subject; optional `title` and `subtitle` affect display, not the subject. Quote parts can open an editor at a client-only anchor via `screen.composer.focus(commentID, { anchor })`; return `undefined` from the anchor when its source is hidden or gone.
+Composer notes can reference subjects outside workspace lines: an empty `comment` attaches only the subject; optional `title` and `subtitle` affect display, not the subject. For selected text, check `screen.composer.quotable()` and call `screen.composer.quote(text)` during the click. It appends editable `> ` lines and focuses the prompt on the next line.
 
 ## Stored state
 

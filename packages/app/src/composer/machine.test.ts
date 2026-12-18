@@ -71,7 +71,7 @@ function snapshot(
   ],
 ): SubmitSnapshot {
   return {
-    draft: { initial: target, target, preserveDraft: false, prompt, context: [], sources: [] },
+    draft: { initial: target, target, preserveDraft: false, prompt, context: [] },
     serialized: JSON.stringify(prompt),
     text: "ship it",
     mode: "normal",

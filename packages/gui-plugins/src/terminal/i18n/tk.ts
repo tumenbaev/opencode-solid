@@ -22,8 +22,5 @@ export default {
   serverOutdated: "Bu serwer terminallar üçin gaty köne; onda OpenCode-y täzeläň",
   "quote.actions": "Saýlanany sitata al",
   "quote.add": "Sitata al",
-  "quote.addWithComment": "Sitata al we teswir ýaz",
-  "quote.addWithoutComment": "Teswirsiz sitata al",
   "quote.tooLong": "Saýlanan gaty uzyn",
-  "quote.label": "Terminal",
 }
