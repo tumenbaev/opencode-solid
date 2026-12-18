@@ -119,8 +119,8 @@ type Input = {
   /** Height of the composer region floating over the timeline's bottom edge, where the timeline fades out. */
   bottomInset?: Accessor<number>
   reading?: Accessor<boolean>
-  /** Room the status line needs past the 36px lane, so it keeps its gap to the activity pill. */
-  tailExtra?: Accessor<number>
+  /** The status line and its leading gap, unless a measured row already occupies that space. */
+  statusHeight?: Accessor<number>
   setVisibleRef?: (element: HTMLDivElement | undefined) => void
   onScheduleScrollState: (element: HTMLDivElement) => void
   onUserScroll: (target?: EventTarget | null) => void
@@ -158,11 +158,10 @@ export function createTimelineVirtualizer(input: Input) {
   const active = () => input.active?.() !== false
   const isDesktop = createDesktop()
   const topOffset = () => (input.showHeader() ? 64 : isDesktop() ? 0 : 16)
-  // Reserved below the last row: a 36px lane for the live status row and its background hint, a 14px gap, then the
-  // activity pill and its 10px composer gap. Without hover the pill grows from 32px to its 44px touch size
-  // (composer-lane.css), and the tail grows with it. Both come and go inside it, so neither moves the rows above.
+  // Below the status line keep 4px for the background hint, a 14px gap, the activity pill (44px on touch,
+  // 32px otherwise; see composer-lane.css) and its 10px composer gap.
   const touch = createMediaQuery("(hover: none)")
-  const tailSize = () => (touch() ? 104 : 92) + (input.tailExtra?.() ?? 0)
+  const tailSize = () => (touch() ? 72 : 60) + (input.statusHeight?.() ?? 32)
   const ownerSessionKey = input.sessionKey()
   const entry = cache.get(ownerSessionKey)
   const cached = entry?.presentationKey === input.presentationKey?.() ? entry : undefined

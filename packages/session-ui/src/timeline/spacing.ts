@@ -1,7 +1,6 @@
 import type { SessionMessageAssistant, SessionMessageInfo } from "@opencode/client/promise"
 import { Predicate } from "effect"
 import { TimelineRow, type PartRef } from "./timeline-row"
-import { resolveContent } from "./projection"
 import { goal } from "./rules"
 
 type Content = SessionMessageAssistant["content"][number]
@@ -71,8 +70,9 @@ export function laneGap(
 
   if (!last || !block) return undefined
 
-  const item = rowItem(last, (ref) => resolveContent(messageByID.get(ref.messageID), ref.partID))
-  return gap({ block, item }, { block: "agent", item: "line" }, false)
+  // The renderer separates assistant blocks by the medium gap, even after a line of tools.
+  if (Predicate.isTagged(last, "AssistantPart")) return "m"
+  return block === "agent" ? "s" : "l"
 }
 
 function gap(

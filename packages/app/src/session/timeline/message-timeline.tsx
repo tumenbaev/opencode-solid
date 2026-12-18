@@ -203,12 +203,111 @@ function MessageTimelineView(
   const showHeader = createMemo(() => !props.hideHeader && (props.data.showHeader() || workspaceSession()))
   const messageByID = projection.messageByID
 
+  const blockingPartID = createMemo(() => {
+    const blocking = new Set(props.background.blocking().map((task) => task.partID))
+
+    if (blocking.size === 0) return
+
+    return projection
+      .rows()
+      .flatMap((row) =>
+        Predicate.isTagged(row, "AssistantPart") ? (row.group.type === "part" ? [row.group.ref] : row.group.refs) : [],
+      )
+      .findLast((ref) => blocking.has(ref.partID))?.partID
+  })
+
+  // The button to move work to the background waits until the shell has run for a moment,
+  // so a quick command does not flash it. The wait counts from when the call started, so a call already running when
+  // the timeline opens shows it at once.
+  const [settledBlockingPartID, setSettledBlockingPartID] = createSignal<string>()
+
+  createEffect(() => {
+    const partID = blockingPartID()
+    const started = props.background.blocking().find((task) => task.partID === partID)?.started
+
+    if (!partID || started === undefined) return
+    const timer = setTimeout(() => setSettledBlockingPartID(partID), Math.max(0, started + 300 - Date.now()))
+    onCleanup(() => clearTimeout(timer))
+  })
+
+  const backgroundHintPartID = () => {
+    const partID = blockingPartID()
+
+    return partID && settledBlockingPartID() === partID ? partID : undefined
+  }
+
+  const [backgroundHintRef, setBackgroundHintRef] = createSignal<HTMLDivElement>()
+
+  const backgroundHintPresence = createAnimatedPresence(
+    backgroundHintPartID,
+    () => backgroundHintRef() ?? null,
+    sessionID,
+    1000,
+  )
+
+  // Live status stays below the turn and describes the most useful thing happening.
+  const laneStatus = createMemo(() => {
+    const id = sessionID()
+    const active = projection.activeMessageID()
+
+    if (!id || !active || sessionStatus().type !== "busy") return
+
+    return timelineStatus({
+      blocked: data.session.permission.list(id)?.length
+        ? "approval"
+        : data.session.form.list(id)?.length
+          ? "answer"
+          : undefined,
+      content: projection.assistantMessagesByParent().get(active)?.at(-1)?.content ?? [],
+    })
+  })
+
+  // A thought the model is writing stands in for Working, as its row says Thinking. A wait still shows, so the user
+  // sees what to act on.
+  const liveThought = createMemo(() => {
+    const active = projection.activeMessageID()
+
+    return projection.rows().some((row) => Predicate.isTagged(row, "Thinking") && row.userMessageID === active)
+  })
+
+  // A running compaction shows its own Compacting indicator, so Working steps aside for it too.
+  const liveCompaction = createMemo(() => {
+    const active = projection.activeMessageID()
+
+    return projection.rows().some((row) => {
+      if (row.userMessageID !== active || !Predicate.isTagged(row, "Notice")) return false
+      const message = messageByID().get(row.messageID)
+
+      return message?.type === "compaction" && message.status === "running"
+    })
+  })
+
+  const visibleStatus = createMemo(() => {
+    const status = laneStatus()
+
+    if (status === "working" && (liveThought() || liveCompaction())) return
+    return status
+  })
+
+  const hasActivity = () => !!visibleStatus() || backgroundHintPresence.present()
+  const laneCollapsed = createMemo(() => liveThought() && !hasActivity())
+
+  // Undelivered input waits below the work the model has seen, so live status moves into the row above it.
+  const activityRow = createMemo(() => projection.rows().some((row) => Predicate.isTagged(row, "Activity")))
+
   const laneSpacing = createMemo(() => {
     const active = projection.activeMessageID()
 
     if (!active) return
 
     return laneGap(projection.rows(), active, messageByID())
+  })
+
+  // Thinking already occupies a measured row and its gap. Only reserve the compact line and --timeline-gap-*
+  // in the bottom spacer when that lane hasn't collapsed.
+  const statusHeight = createMemo(() => {
+    if (!activityRow() && laneCollapsed()) return 0
+    return 16 + { s: 16, m: 20, l: 32 }[laneSpacing() ?? "s"]
   })
 
   const virtualized = createTimelineVirtualizer({
@@ -225,8 +324,7 @@ function MessageTimelineView(
     onContentResize: props.onContentResize,
     bottomInset: () => props.bottomInset ?? 0,
     reading: () => props.reading ?? false,
-    // The status line's gap above it (--timeline-gap-* in timeline.css) past the old lane's 16px.
-    tailExtra: () => ({ s: 0, m: 4, l: 16 })[laneSpacing() ?? "s"],
+    statusHeight,
     setVisibleRef: props.setVisibleRef,
     onScheduleScrollState: props.onScheduleScrollState,
     onUserScroll: props.onUserScroll,
@@ -361,94 +459,6 @@ function MessageTimelineView(
     flattenCodeMode: () => props.flattenCodeMode,
   })
 
-  const blockingPartID = createMemo(() => {
-    const blocking = new Set(props.background.blocking().map((task) => task.partID))
-
-    if (blocking.size === 0) return
-
-    return projection
-      .rows()
-      .flatMap((row) =>
-        Predicate.isTagged(row, "AssistantPart") ? (row.group.type === "part" ? [row.group.ref] : row.group.refs) : [],
-      )
-      .findLast((ref) => blocking.has(ref.partID))?.partID
-  })
-
-  // The button to move work to the background waits until the shell has run for a moment,
-  // so a quick command does not flash it. The wait counts from when the call started, so a call already running when
-  // the timeline opens shows it at once.
-  const [settledBlockingPartID, setSettledBlockingPartID] = createSignal<string>()
-
-  createEffect(() => {
-    const partID = blockingPartID()
-    const started = props.background.blocking().find((task) => task.partID === partID)?.started
-
-    if (!partID || started === undefined) return
-    const timer = setTimeout(() => setSettledBlockingPartID(partID), Math.max(0, started + 300 - Date.now()))
-    onCleanup(() => clearTimeout(timer))
-  })
-
-  const backgroundHintPartID = () => {
-    const partID = blockingPartID()
-
-    return partID && settledBlockingPartID() === partID ? partID : undefined
-  }
-
-  const [backgroundHintRef, setBackgroundHintRef] = createSignal<HTMLDivElement>()
-
-  const backgroundHintPresence = createAnimatedPresence(
-    backgroundHintPartID,
-    () => backgroundHintRef() ?? null,
-    sessionID,
-    1000,
-  )
-
-  // Live status stays below the turn and describes the most useful thing happening.
-  const laneStatus = createMemo(() => {
-    const id = sessionID()
-    const active = projection.activeMessageID()
-
-    if (!id || !active || sessionStatus().type !== "busy") return
-
-    return timelineStatus({
-      blocked: data.session.permission.list(id)?.length
-        ? "approval"
-        : data.session.form.list(id)?.length
-          ? "answer"
-          : undefined,
-      content: projection.assistantMessagesByParent().get(active)?.at(-1)?.content ?? [],
-    })
-  })
-
-  // A thought the model is writing stands in for Working, as its row says Thinking. A wait still shows, so the user
-  // sees what to act on.
-  const liveThought = createMemo(() => {
-    const active = projection.activeMessageID()
-
-    return projection.rows().some((row) => Predicate.isTagged(row, "Thinking") && row.userMessageID === active)
-  })
-
-  // A running compaction shows its own Compacting indicator, so Working steps aside for it too.
-  const liveCompaction = createMemo(() => {
-    const active = projection.activeMessageID()
-
-    return projection.rows().some((row) => {
-      if (row.userMessageID !== active || !Predicate.isTagged(row, "Notice")) return false
-      const message = messageByID().get(row.messageID)
-
-      return message?.type === "compaction" && message.status === "running"
-    })
-  })
-
-  const working = () => {
-    const status = laneStatus()
-
-    return !!status && (status !== "working" || (!liveThought() && !liveCompaction()))
-  }
-
-  // Undelivered input waits below the work the model has seen, so live status moves into the row above it.
-  const activityRow = createMemo(() => projection.rows().some((row) => Predicate.isTagged(row, "Activity")))
-
   const hint = (live: () => boolean) => (
     <Show when={live() && backgroundHintPresence.present()}>
       <div
@@ -464,6 +474,12 @@ function MessageTimelineView(
       </div>
     </Show>
   )
+
+  const statusLabel = () => {
+    const status = visibleStatus()
+
+    return status && language.t(`session.timeline.status.${status}`)
+  }
 
   // The lane keeps its height while empty, so Working and the hint come and go without moving the rows around it.
   // The bottom lane also keeps its height while live status moves into the Activity row, so the tail the activity pill
@@ -481,8 +497,8 @@ function MessageTimelineView(
         class={turnPadding()}
         spacing={laneSpacing()}
         inRow={inRow}
-        label={live() && working() ? language.t(`session.timeline.status.${laneStatus() ?? "working"}`) : undefined}
-        collapsed={live() && liveThought() && !working() && !backgroundHintPresence.present()}
+        label={live() ? statusLabel() : undefined}
+        collapsed={live() && laneCollapsed()}
       >
         {hint(live)}
       </StatusLane>
@@ -508,7 +524,7 @@ function MessageTimelineView(
             // This row sits above input still waiting for delivery. Until live status first shows, it takes no room,
             // so the waiting input keeps the place delivery leaves it. Once shown, the lane stays for the life of the
             // row: Working hides and returns several times in one step, and each change would move that input 36px.
-            const shown = createMemo((was) => was || working() || backgroundHintPresence.present(), false)
+            const shown = createMemo((was) => was || hasActivity(), false)
 
             // The row above holds a row's gap. A waiting message brings a turn gap for that;
             // a queued compaction has none, so this row holds its gap, whether or not live status shows.

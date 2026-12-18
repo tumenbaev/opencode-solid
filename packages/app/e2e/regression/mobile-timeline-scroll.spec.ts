@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from "@playwright/test"
+import { timelinePresets } from "@opencode/session-ui/timeline/detail"
 import { pageMessagesFrom } from "../utils/app"
 import { openSession } from "../utils/workspace"
 import {
@@ -6,13 +7,16 @@ import {
   historyMessages,
   partDelta,
   partUpdated,
+  reasoningPart,
   renderedPartID,
   session,
   sessionID,
   setupTimeline,
   shell,
   textPart,
+  toolPart,
   userMessage,
+  waitForVisualSettle,
 } from "../utils/timeline"
 import { capturePromptMotion, markPrompt, promptMotionIssues, readPromptPositions } from "../utils/prompt-motion"
 
@@ -33,6 +37,36 @@ test.use({ colorScheme: "light", launchOptions: { args: ["--disable-features=Res
 test.describe("iPhone history", () => {
   // Chromium drives native gestures through the virtualizer's iOS user-agent path.
   test.use({ isMobile: true, hasTouch: true, userAgent: devices["iPhone 13"].userAgent })
+
+  test("keeps a pinned transcript still as Working switches to Thinking and back", async ({ page }) => {
+    const read = toolPart("prt_read", "read", "completed", { filePath: "package.json" })
+    const timeline = await setupTimeline(page, {
+      viewport: { width: 390, height: 844 },
+      seedHistory: true,
+      messages: [userMessage(), assistantMessage([read], { completed: false })],
+      settings: { timelineDetail: timelinePresets[2].value },
+    })
+    const summary = '[data-component="collapsed-tool-group"]'
+    const positions = async (label: "Working" | "Thinking") => {
+      const status = `[data-component="text-shimmer"][aria-label="${label}"]`
+      await expect(page.locator(status)).toBeInViewport()
+      await waitForVisualSettle(page, [summary, status])
+      return {
+        summary: (await page.locator(summary).boundingBox())!.y,
+        status: (await page.locator(status).boundingBox())!.y,
+      }
+    }
+
+    await expect(page.getByRole("button", { name: "Explored 1 file", exact: true })).toBeInViewport({ timeout: 30_000 })
+    const before = await positions("Working")
+    await timeline.send(partUpdated(reasoningPart("prt_thought", "")))
+    expect(await positions("Thinking")).toEqual(before)
+
+    // The next read joins the same collapsed group, so no new line should push the transcript up.
+    await timeline.send(partUpdated(reasoningPart("prt_thought", "Check the entry point.")))
+    await timeline.send(partUpdated(toolPart("prt_next_read", "read", "running", { filePath: "main.ts" })))
+    expect(await positions("Working")).toEqual(before)
+  })
 
   for (const release of ["lift", "blur"] as const) {
     test(`holds the reply through a history prepend (${release})`, async ({ page }) => {
