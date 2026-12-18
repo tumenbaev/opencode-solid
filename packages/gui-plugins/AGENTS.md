@@ -17,15 +17,14 @@ Built-in features of the browser app, each behind the GUI plugin SDK, `@opencode
 - Artwork that only one plugin shows belongs to that plugin, not to the app's icon catalog: keep the SVG file in `src/<id>/icons/`, declare it in `Plugin.define({ icons })` with a `?raw` import, and name it with `ctx.icons.<name>`. Draw it with `currentColor` on the 16px grid. Animate it only with SVG animation elements, with the resting drawing as the first frame: the host holds that frame under reduced motion. Do not add a render function or CSS to an SDK field for an icon.
 - The APIs the host provides are context properties (`ctx.layout`, `ctx.sessions`, `ctx.storage`, …). `usePlugin<typeof definition>()` returns the same context in components. Registries and contracts stay tokens: `ctx.add(Registry, item)`, `ctx.provide(Contract, impl)`.
 - Fonts follow the Fonts section of `packages/app/AGENTS.md`. Terminal-rendered output uses `ctx.appearance.font("mono")` (the terminal font); other UI uses the code and UI font CSS variables. Never bundle font files or write literal families, except for documents that carry their own fonts (Office, font previews).
-- Never import `@opencode/app`, `@opencode/desktop`, or `@/` paths. Import CSS with `?inline` and contribute it through `ctx.add(Style, css)`. No module-level state: keep state inside `setup`. `bun run lint` enforces these rules.
+- Never import `@opencode/app`, `@opencode/desktop`, or `@/` paths. Import CSS with `?inline` and contribute it through `ctx.add(Style, css)`. `bun run lint` checks these imports. Keep state inside `setup`, not at module level.
 - Never call `crypto.randomUUID()` directly in window code; use `uuid()` from `@opencode/util/uuid` so plain HTTP LAN origins keep working (see the Insecure Origins section of `packages/app/AGENTS.md`).
-- `bun run lint:changed` must pass before you finish: every file you add or edit has no oxlint problem at all, including the warn-level anti-slop rules (`unknown` parameters and returns, unchecked type assertions, widened types, unsafe dictionaries, missing spacing). Touching a file means leaving the whole file clean, older warnings included. Fix the code; suppress only with a `SAFETY:` comment that states a real checked invariant.
+- Run `bun run lint` from the repository root before you finish. Fix diagnostics; suppress only with a `SAFETY:` comment that states a real checked invariant.
 
 ## SDK docs
 
 - Every exported declaration in `packages/plugin/src/gui/`, every interface member, every field of an object type (options, results, union members) and every parameter has TSDoc. Say what it is, when to use it, its default, and what happens on failure. Document each value of a union. Primitives, token kinds, registries and context properties carry an `@example`.
-- `bun run lint` runs `script/sdk-docs.ts`, which fails on a missing doc comment or `@param`, a `@param` that names no parameter, a `ctx.<member>` in the guide or this file that no context declares, and a guide code block marked `<!-- source: path -->` (a whole file) or `<!-- source: path#name -->` (the declaration, object property or call named `name`, with the comments directly above it) that differs from that shipping source.
-- When you change the SDK, change its TSDoc and the guide in the same change. When the check names a guide block your change made stale, copy the new source into the guide; do not reword the source to fit the guide.
+- When you change the SDK, update its TSDoc and the guide in the same change. Verify `@param` names and `ctx` members against the declarations. Copy guide blocks marked `<!-- source: path -->` or `<!-- source: path#name -->` from the shipping source.
 
 ## Host boundary
 

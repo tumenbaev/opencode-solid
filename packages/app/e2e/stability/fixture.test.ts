@@ -60,6 +60,7 @@ describe("timeline fixture validation", () => {
   })
 })
 
+// oxlint-disable-next-line no-constant-condition -- SAFETY: these fixtures must be typechecked but never executed.
 if (false) {
   const userSeed = { id: "prt_type_user", type: "text", text: "typed" } satisfies PartSeed<"user">
   userMessage([userSeed])

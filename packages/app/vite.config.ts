@@ -32,11 +32,7 @@ const basePath: Plugin = {
 }
 
 // The e2e build also emits the fixture pages the tests open beside the app.
-const testFixtureInput = [
-  "index.html",
-  "e2e/utils/app-direction.html",
-  "e2e/utils/windows-menu.html",
-]
+const testFixtureInput = ["index.html", "e2e/utils/app-direction.html", "e2e/utils/windows-menu.html"]
 
 const build: UserConfig["build"] = { assetsDir: "_assets", target: "esnext", sourcemap: true }
 
@@ -51,7 +47,7 @@ export default defineConfig({
     icons(channel),
     serviceWorker(fileURLToPath(new URL("./dist", import.meta.url))),
     sentry,
-  ] as any,
+  ] as UserConfig["plugins"],
   server: {
     host: "0.0.0.0",
     allowedHosts: true,

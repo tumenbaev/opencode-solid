@@ -1444,7 +1444,7 @@ test("/undo returns a pending steer's review comment to the composer", async ({ 
 for (const delivery of ["steer", "queue"] as const) {
   test(`keeps finished tools above a pending ${delivery === "queue" ? "queue-to-steer" : "steer"} follow-up`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     const model = { id: "queue-model", providerID: "opencode" }
     const userID = "msg_queue_initial_user"
     const assistantID = "msg_queue_continued_assistant"
@@ -1654,7 +1654,7 @@ for (const delivery of ["steer", "queue"] as const) {
 
 test("a steer moves a blocking shell to the background after its admission, so the next step reads it", async ({
   page,
-}, testInfo) => {
+}) => {
   const model = { id: "alpha", providerID: "opencode" }
   const assistantID = "msg_steer_background_assistant"
   const shell = { sessionID, assistantMessageID: assistantID, id: "prt_steer_background_shell" }

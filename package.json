@@ -6,6 +6,7 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "build": "VITE_OPENCODE_SERVER_MODE=origin bun run --cwd packages/app build",
+    "lint": "oxlint --deny-warnings packages/app packages/gui-plugins packages/plugin/src/gui packages/session-ui packages/ui",
     "typecheck": "bun run --sequential --workspaces --if-present typecheck",
     "test": "bun run --cwd packages/app test"
   },
@@ -62,6 +63,7 @@
     "@types/bun": "catalog:",
     "@types/mime-types": "3.0.1",
     "@typescript/native": "catalog:",
+    "oxlint": "1.93.0",
     "prettier": "3.6.2",
     "typescript": "catalog:"
   },

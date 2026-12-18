@@ -150,7 +150,7 @@ for (const scenario of scenarios) {
     [1400, "ltr"],
     [390, "rtl"],
   ] as const) {
-    test(`${scenario.name}: file headers stay flush at ${width}px in ${direction}`, async ({ page }, info) => {
+    test(`${scenario.name}: file headers stay flush at ${width}px in ${direction}`, async ({ page }) => {
       await setupTimeline(page, {
         messages: [
           userMessage(),

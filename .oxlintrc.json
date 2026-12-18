@@ -1,0 +1,83 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["**/*.d.ts", "**/dist/**", "**/coverage/**", "**/playwright-report/**", "**/test-results/**"],
+  "rules": {
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "no-control-regex": "off",
+    "no-useless-escape": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-new-array": "off",
+    "oxc/no-accumulating-spread": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    "typescript/no-confusing-non-null-assertion": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.tsx"],
+      "rules": { "no-unassigned-vars": "off" }
+    },
+    {
+      "files": ["packages/*/src/**"],
+      "rules": {
+        "no-unused-expressions": "off",
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "crypto",
+            "property": "randomUUID",
+            "message": "Use uuid() from @opencode/util/uuid so HTTP LAN origins work."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.spec.ts"],
+      "rules": {
+        "unicorn/no-thenable": "off",
+        "typescript/no-this-alias": "off",
+        "no-empty-pattern": "off"
+      }
+    },
+    {
+      "files": ["packages/gui-plugins/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "solid-js",
+                "importNames": ["createEffect", "createRenderEffect", "createComputed"],
+                "message": "Use the plugin SDK's createKeyed or createLatest for side effects."
+              }
+            ],
+            "patterns": [
+              { "regex": "^(@opencode/(app|desktop)(/|$)|@/)", "message": "Use the GUI SDK, not app internals." },
+              { "group": ["../*/*", "!../*/contract"], "message": "Import other plugins through contract.ts." },
+              { "regex": "\\.css$", "message": "Import CSS with ?inline and contribute it via ctx.add(Style, css)." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/plugin/src/gui/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(@opencode/(app|desktop|gui-plugins)(/|$)|@/)",
+                "message": "The GUI SDK must not depend on the host or built-in plugins."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

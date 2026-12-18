@@ -30,6 +30,8 @@ and `--cli` builds just the CLI. See [browser setup](packages/app/README.md) for
 
 - `packages/app` contains the browser app, `packages/session-ui` renders sessions, and
   `packages/gui-plugins` includes the terminal. `packages/ui` contains shared controls and styles.
+- `bun run lint` checks those four packages and `packages/plugin/src/gui` with Oxlint.
+  Lint covers correctness, GUI import boundaries, and browser safety; formatting stays with Prettier.
 - `bun run typecheck` checks the workspaces with typecheck scripts.
 - `bun run test` runs the app's unit and simulated browser suites. For other workspaces, run
   `bun run --cwd packages/session-ui test` or substitute the package you changed.

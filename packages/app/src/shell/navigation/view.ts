@@ -523,7 +523,7 @@ function limited(item: Spec, input: ViewInput, settings: NavigationSettings, fro
   }
 
   const keep = new Set(
-    item.entries.flatMap((entry, index) => (fresh(entry.row) || forced(entry.row) ? lineage(entry.row.key) : [])),
+    item.entries.flatMap((entry) => (fresh(entry.row) || forced(entry.row) ? lineage(entry.row.key) : [])),
   )
 
   return item.entries.filter((entry) => keep.has(entry.row.key)).map((entry) => entry.row)
