@@ -20,7 +20,7 @@ export function KeyboardInsets() {
 
     const reset = () => {
       app.style.removeProperty("height")
-      app.style.removeProperty("margin-top")
+      root.style.removeProperty("--keyboard-top")
       root.style.removeProperty("--safe-area-inset-bottom")
     }
 
@@ -41,7 +41,8 @@ export function KeyboardInsets() {
       // toolbar, between the visible top edge and the keyboard.
       const top = Math.max(0, Math.min(viewport.offsetTop, covered))
       app.style.height = `${viewport.height * viewport.scale}px`
-      app.style.marginTop = `${top}px`
+      // Share the pan between the shell and fixed overlays portalled to body.
+      root.style.setProperty("--keyboard-top", `${top}px`)
       root.style.setProperty("--safe-area-inset-bottom", "0px")
     }
 

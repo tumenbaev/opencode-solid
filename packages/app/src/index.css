@@ -234,6 +234,10 @@
   inherits: false;
 }
 
+#root {
+  margin-top: var(--keyboard-top, 0px);
+}
+
 @media (display-mode: standalone) {
   /* WebKit excludes safe-area insets from dvh in installed apps. */
   #root {

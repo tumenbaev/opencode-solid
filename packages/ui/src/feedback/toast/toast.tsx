@@ -1,6 +1,6 @@
 import { Toaster, toast, type ToasterProps } from "solid-sonner"
 import { boundToastDescription } from "./description"
-import { isRTL } from "@kobalte/core/i18n"
+import { useLocale } from "@kobalte/core/i18n"
 import type { ComponentProps, JSX } from "solid-js"
 import { createContext, onCleanup, splitProps, useContext } from "solid-js"
 import { Portal } from "solid-js/web"
@@ -18,8 +18,12 @@ import {
 
 export interface ToastRegionProps extends ToasterProps {}
 
+// Sonner subtracts the left inset twice when sizing mobile toasts.
+const mobileSideInset = "calc(16px + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)))"
+
 function ToastRegion(props: ToastRegionProps) {
   const i18n = useI18n()
+  const { direction } = useLocale()
   const [local, rest] = splitProps(props, ["class", "className", "style", "toastOptions", "swipeDirections"])
 
   // The Portal's container holds the toast region whenever it exists. Watching the container, not the whole body,
@@ -41,7 +45,12 @@ function ToastRegion(props: ToastRegionProps) {
     }
 
     const observer = new MutationObserver(sync)
-    observer.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-visible", "data-removed"] })
+    observer.observe(container, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-visible", "data-removed"],
+    })
     sync()
     onCleanup(() => observer.disconnect())
   }
@@ -49,14 +58,15 @@ function ToastRegion(props: ToastRegionProps) {
   return (
     <Portal ref={observe}>
       <Toaster
-        position={isRTL(i18n.locale()) ? "bottom-left" : "bottom-right"}
-        offset={isRTL(i18n.locale()) ? { left: 32, bottom: 48 } : { right: 32, bottom: 48 }}
-        mobileOffset={16}
+        dir={direction()}
+        position={direction() === "rtl" ? "top-left" : "top-right"}
+        offset={32}
+        mobileOffset={{ left: mobileSideInset, right: mobileSideInset }}
         gap={12}
         duration={5000}
-        swipeDirections={["bottom"]}
+        swipeDirections={["top"]}
         className={["toast-v2-region", local.className, local.class].filter(Boolean).join(" ")}
-        style={{ "--width": "320px", ...local.style }}
+        style={{ "--width": "380px", ...local.style }}
         toastOptions={{
           ...local.toastOptions,
           unstyled: true,

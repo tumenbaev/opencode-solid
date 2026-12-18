@@ -6,6 +6,7 @@ import { Tabs } from "@opencode/ui/tabs"
 import { Icon } from "@opencode/ui/icon"
 import { Panel, type PanelSidebar, type PanelTab, type MountedSession, type SessionScreen } from "@opencode/plugin/gui"
 import { useLanguage } from "@/runtime/i18n/language"
+import { reserveToastSpace } from "@/shell/notifications/toast"
 import { usePluginHost } from "./host"
 import { panelKey } from "./panel-keys"
 import { MobilePanel, type Region, type RegionEntry } from "./panels"
@@ -101,6 +102,9 @@ export function MobileViewTabs(props: {
 
   return (
     <div
+      ref={(element) => {
+        if (!props.bottom) reserveToastSpace(element, "tabs")
+      }}
       class="relative flex shrink-0 items-center before:pointer-events-none before:absolute before:inset-x-0 before:h-px before:bg-v2-border-border-base before:content-['']"
       classList={{ "before:top-0": props.bottom, "before:bottom-0": !props.bottom }}
       data-slot="session-mobile-view-navigation"

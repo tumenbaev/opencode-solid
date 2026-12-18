@@ -1,9 +1,12 @@
 .toast-v2-region {
   z-index: 1000;
-  max-width: min(320px, calc(100vw - 64px));
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
+
+  &[data-y-position="top"] {
+    margin-top: var(--toast-top-inset, env(safe-area-inset-top, 0px));
+  }
 }
 
 .toast-v2 {
@@ -11,8 +14,7 @@
   grid-template-columns: minmax(0, 1fr) 20px;
   column-gap: 12px;
   row-gap: 12px;
-  width: 320px;
-  max-width: 100%;
+  width: 100%;
   padding: 12px;
   max-height: min(420px, calc(100dvh - 96px));
   overflow: hidden;
@@ -50,7 +52,7 @@
   }
 
   &[data-expanded="false"][data-front="false"] {
-    --y: translateY(calc(-1 * var(--toasts-before) * 9.5px)) scale(calc(1 - var(--toasts-before) * 0.05));
+    --y: translateY(calc(var(--lift) * var(--toasts-before) * 9.5px)) scale(calc(1 - var(--toasts-before) * 0.05));
   }
 
   > [data-icon] {
@@ -220,15 +222,5 @@
   .toast-v2 > * {
     animation: none !important;
     transition: none !important;
-  }
-}
-
-@media (max-width: 600px) {
-  .toast-v2-region {
-    max-width: calc(100vw - 32px);
-  }
-
-  .toast-v2 {
-    width: 100%;
   }
 }

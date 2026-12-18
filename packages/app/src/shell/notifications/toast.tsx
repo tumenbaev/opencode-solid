@@ -1,12 +1,25 @@
 import { Icon, type IconProps } from "@opencode/ui/icon"
 import { Toast, showToast, type ToastOptions } from "@opencode/ui/toast"
-import { createEffect, type JSX } from "solid-js"
+import { makeResizeObserver } from "@solid-primitives/resize-observer"
+import { createEffect, type JSX, onCleanup } from "solid-js"
+import { createStore } from "solid-js/store"
 import { Predicate } from "effect"
 import { useLanguage } from "@/runtime/i18n/language"
 import { acknowledgeLocalStorageNotice, localStorageNoticePending } from "@/runtime/persistence/storage"
 
 type AppToastOptions = Omit<ToastOptions, "icon"> & {
   icon?: IconProps["name"]
+}
+
+// The titlebar already includes the top safe area. Hidden rows occupy no space.
+const [header, setHeader] = createStore({ titlebar: 0, tabs: 0 })
+
+export function reserveToastSpace(element: HTMLElement, row: keyof typeof header) {
+  const observer = makeResizeObserver(([entry]) => setHeader(row, entry.borderBoxSize[0]?.blockSize ?? 0), {
+    box: "border-box",
+  })
+  observer.observe(element)
+  onCleanup(() => setHeader(row, 0))
 }
 
 export function ToastRegion() {
@@ -23,7 +36,13 @@ export function ToastRegion() {
     })
   })
 
-  return <Toast.Region />
+  return (
+    <Toast.Region
+      style={{
+        "--toast-top-inset": `calc(var(--keyboard-top, 0px) + max(env(safe-area-inset-top, 0px), ${header.titlebar}px) + ${header.tabs}px)`,
+      }}
+    />
+  )
 }
 
 function showAppToast(options: AppToastOptions | string) {

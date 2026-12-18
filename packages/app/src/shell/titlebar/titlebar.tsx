@@ -16,6 +16,7 @@ import { macTrafficLightsTopClearance, macVerticalTrafficLights, SidebarToggle }
 import { createSidebarMultiSelectEnabled, SidebarSelectionBar, SidebarSelectionProvider } from "./sidebar-selection"
 import { NavigationSessions } from "@/shell/navigation/sidebar"
 import { useNavigation } from "@/shell/navigation/provider"
+import { reserveToastSpace } from "@/shell/notifications/toast"
 import { MobileNavigationFooter, SidebarSettingsRow, createNavigationDrawer } from "@/shell/navigation/controls"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { readSessionTabsRemovedDetail, SESSION_TABS_REMOVED_EVENT } from "@/shell/titlebar/session-events"
@@ -389,6 +390,7 @@ export function Titlebar(props: { sidebarMount?: HTMLElement }) {
 
   return (
     <header
+      ref={(element) => reserveToastSpace(element, "titlebar")}
       data-slot="titlebar-v2"
       data-focus-scope
       hidden={hideTitlebar()}

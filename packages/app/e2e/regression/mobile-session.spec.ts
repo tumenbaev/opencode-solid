@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { pageMessagesFrom, provider, seed, sessionHref, type SeedInput } from "../utils/app"
+import { holdRoute, pageMessagesFrom, provider, seed, sessionHref, type SeedInput } from "../utils/app"
 import { browseFiles, openFileLauncher } from "../utils/side-panel"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { userMessage, userText } from "../utils/timeline"
@@ -469,15 +469,18 @@ test.describe("immersive reading", () => {
   const id = "ses_immersive_reading"
 
   // Chromium touch emulation has no software keyboard. Reproduce the visual viewport change it causes.
-  async function keyboard(page: Page, visible: boolean) {
-    await page.evaluate((visible) => {
-      const viewport = window.visualViewport!
-      Object.defineProperty(viewport, "height", {
-        configurable: true,
-        value: document.documentElement.clientHeight - (visible ? 310 : 0),
-      })
-      viewport.dispatchEvent(new Event("resize"))
-    }, visible)
+  async function keyboard(page: Page, visible: boolean, offsetTop = 0) {
+    await page.evaluate(
+      ({ visible, offsetTop }) => {
+        const viewport = window.visualViewport!
+        Object.defineProperties(viewport, {
+          offsetTop: { configurable: true, value: offsetTop },
+          height: { configurable: true, value: document.documentElement.clientHeight - (visible ? 310 : 0) },
+        })
+        viewport.dispatchEvent(new Event("resize"))
+      },
+      { visible, offsetTop },
+    )
   }
 
   async function openReader(
@@ -557,6 +560,38 @@ test.describe("immersive reading", () => {
     // Some browsers leave the editor focused when the software keyboard is dismissed.
     await keyboard(page, false)
     await expect(editor).toBeHidden()
+  })
+
+  test("upload notifications stay below navigation when the keyboard pans the screen", async ({ page }) => {
+    const { editor } = await openReader(page, { onFileWrite: () => {} })
+    const upload = await holdRoute(page, (url) => url.pathname === "/api/experimental/fs/write", { method: "POST" })
+    await tapTimelineBottom(page, "right")
+    await expect(editor).toBeFocused()
+    const pan = 220
+    await keyboard(page, true, pan)
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Attachment"),
+    })
+    await upload.arrived
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "notes.txt" })
+    const placement = () =>
+      toast.evaluate((element, pan) => {
+        const viewport = window.visualViewport!
+        const bar = document.querySelector('[data-slot="session-mobile-view-navigation"]')!.getBoundingClientRect()
+        const box = element.getBoundingClientRect()
+        return {
+          belowHeader: box.top >= Math.max(bar.bottom, viewport.offsetTop),
+          aboveKeyboard: box.bottom <= viewport.offsetTop + viewport.height,
+          panned: box.top >= pan,
+        }
+      }, pan)
+    await expect.poll(placement).toEqual({ belowHeader: true, aboveKeyboard: true, panned: true })
+    await keyboard(page, false)
+    await expect.poll(placement).toEqual({ belowHeader: true, aboveKeyboard: true, panned: false })
+    upload.release()
+    await expect(toast).toBeHidden()
   })
 
   test("selecting and dismissing pickers resume writing at the caret", async ({ page }) => {
