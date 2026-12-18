@@ -585,11 +585,19 @@
     --session-dropzone-card: var(--v2-background-bg-layer-01);
   }
 
-  [data-component="timeline-quote"] {
+  .timeline-floating-action {
+    background-color: color-mix(in srgb, var(--v2-background-bg-base) 92%, transparent);
+    box-shadow:
+      var(--v2-elevation-raised),
+      0px 2px 8px var(--v2-background-bg-base);
+    backdrop-filter: blur(2px);
+  }
+
+  [data-component="timeline-quote"]:not(.timeline-floating-action) {
     background-color: var(--v2-background-bg-base);
   }
 
-  [data-color-scheme="dark"] [data-component="timeline-quote"] {
+  [data-color-scheme="dark"] [data-component="timeline-quote"]:not(.timeline-floating-action) {
     background-color: var(--v2-background-bg-layer-02);
   }
 

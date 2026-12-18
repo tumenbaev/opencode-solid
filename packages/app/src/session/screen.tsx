@@ -309,6 +309,7 @@ function SessionScreenContent(props: {
             background={composer.requests.background}
             actions={actions}
             scroll={timeline.scroll}
+            floatingAction={active() && quote.docked() ? <TimelineQuote controller={quote} docked /> : undefined}
             onResumeScroll={timeline.actions.resume}
             focusComposer={composer.quote.focus}
             setScrollRef={timeline.view.setScrollRef}
@@ -392,7 +393,9 @@ function SessionScreenContent(props: {
         input={composer.drop.input()}
         identity={session.layout.tabKey}
       />
-      <TimelineQuote controller={quote} />
+      <Show when={!quote.touch()}>
+        <TimelineQuote controller={quote} />
+      </Show>
       <Show when={!isDesktop() && !!session.identity.params.id && !bottomMobileTabs()}>{mobileTabs()}</Show>
       {/* Surface query errors without suspending session metadata while messages load. */}
       <Show when={timeline.resource.error}>

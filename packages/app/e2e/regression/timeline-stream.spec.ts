@@ -3028,32 +3028,62 @@ test("keeps the quote action by a triple-clicked paragraph whose selection runs 
 
 for (const input of [
   { name: "a narrow window with a mouse anchors it to the selection", touch: false },
-  { name: "a touch screen docks it to the timeline's bottom", touch: true },
+  { name: "a touch screen replaces Jump to latest and also offers Quote at the bottom", touch: true },
 ])
   test(`places the quote action: ${input.name}`, async ({ browser }) => {
     const context = await browser.newContext({ hasTouch: input.touch })
     const page = await context.newPage()
     await setupTimeline(page, {
       viewport: { width: 390, height: 844 },
-      messages: [userMessage(), assistantMessage([textPart("prt_dock_text", "A short line to quote.")])],
+      messages: [
+        userMessage(),
+        assistantMessage([
+          textPart(
+            "prt_dock_text",
+            `An earlier line.\n\n${"More of the answer.\n\n".repeat(50)}A short line to quote.`,
+          ),
+        ]),
+      ],
     })
 
     const text = page.getByText("A short line to quote.", { exact: true })
-    await expect(text).toBeVisible()
+    await expect(text).toBeInViewport({ timeout: 30_000 })
     await text.evaluate((element) => window.getSelection()?.selectAllChildren(element))
     const toolbar = page.getByRole("toolbar", { name: "Quote selection" })
     await expect(toolbar).toBeVisible()
     const line = await text.boundingBox()
-    const view = await page.locator('[data-slot="session-timeline-scroll"] .scroll-view__viewport').boundingBox()
+    const view = await page.locator('[data-slot="session-timeline-visible"]').boundingBox()
     const action = await toolbar.boundingBox()
 
     if (!line || !view || !action) throw new Error("Element is not laid out")
 
-    if (input.touch) expect(Math.round(action.y + action.height)).toBe(Math.round(view.y + view.height - 8))
-    else expect(action.y + action.height).toBeLessThanOrEqual(line.y)
+    const button = toolbar.getByRole("button", { name: "Quote", exact: true })
+    if (input.touch) {
+      expect(action.y + action.height).toBeLessThan(view.y + view.height)
+      expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await page.evaluate(() => window.getSelection()?.removeAllRanges())
+      await expect(toolbar).toHaveCount(0)
+      const jump = page.getByRole("button", { name: "Jump to latest", exact: true })
 
-    await toolbar.getByRole("button", { name: "Quote", exact: true }).click()
+      const scroller = page.locator('[data-slot="session-timeline-scroll"] .scroll-view__viewport')
+      await scroller.evaluate((element) => (element.scrollTop = 0))
+      await expect(jump).toBeInViewport()
+      const earlier = page.getByText("An earlier line.", { exact: true })
+      await expect(earlier).toBeInViewport()
+      await earlier.evaluate((element) => window.getSelection()?.selectAllChildren(element))
+      await expect(toolbar).toBeVisible()
+      await expect(jump).toHaveCount(0)
+      await page.evaluate(() => window.getSelection()?.removeAllRanges())
+      await jump.tap()
+      await expect(text).toBeInViewport()
+      await text.evaluate((element) => window.getSelection()?.selectAllChildren(element))
+      await button.tap()
+    } else {
+      expect(action.y + action.height).toBeLessThanOrEqual(line.y)
+      await button.click()
+    }
     const popover = page.locator('[data-component="composer-quote-comment"]')
+    await expect(popover).toBeVisible()
     await expect(popover.locator("textarea")).toBeFocused()
     await expect
       .poll(() =>

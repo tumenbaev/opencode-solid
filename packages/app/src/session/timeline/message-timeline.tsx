@@ -81,6 +81,7 @@ type MessageTimelineProps = {
   background: SessionBackground
   actions?: SessionUserActions
   scroll: { overflow: boolean; jump: boolean }
+  floatingAction?: JSX.Element
   onResumeScroll: (behavior?: ScrollBehavior) => void
   focusComposer?: () => void
   setScrollRef: (el: HTMLDivElement | undefined, layoutOffset?: Accessor<number>) => void
@@ -490,6 +491,7 @@ function MessageTimelineView(
 
   return (
     <VirtualizedTimeline
+      floatingAction={props.floatingAction}
       bottomSpacer={activity(() => !activityRow())}
       deferred={(row) => {
         if (!Predicate.isTagged(row, "AssistantPart") || row.group.type !== "part") return false

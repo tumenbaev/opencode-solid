@@ -338,8 +338,14 @@ export function createTimelineQuote(input: {
   })
   onCleanup(() => dispatch(DISPOSED_QUOTE_EVENT))
 
+  const toolbar = createMemo(() => quoteToolbarView(quoteState()))
+  // Touch screens show their own menu over the selection.
+  const touch = createMediaQuery("(hover: none)")
+
   return {
-    toolbar: createMemo(() => quoteToolbarView(quoteState())),
+    toolbar,
+    touch,
+    docked: createMemo(() => touch() && !!toolbar()),
     // Alt skips the optional comment. Otherwise the editor replaces the selection toolbar.
     add: (skip: boolean) => {
       const quote = activeQuote(current)
@@ -383,7 +389,7 @@ export function createTimelineQuote(input: {
         if (!last) return
         const bounds = measured?.bounds ?? root.getBoundingClientRect()
         const extent = measured?.extent ?? { ...last.extent, left: bounds.left, right: bounds.right }
-        const position = quotePosition(bounds, extent, size, window.matchMedia("(hover: none)").matches)
+        const position = quotePosition(bounds, extent, size, touch())
 
         // A virtualized source still belongs to the quote. Keep its draft open, pinned at the timeline edge.
         return measured ? position : { ...position, top: bounds.bottom - size.height - 8 }
@@ -401,74 +407,82 @@ export function createTimelineQuote(input: {
 
 export type TimelineQuoteController = ReturnType<typeof createTimelineQuote>
 
-export function TimelineQuote(props: { controller: Pick<TimelineQuoteController, "toolbar" | "setElement" | "add"> }) {
+export function TimelineQuote(props: {
+  controller: Pick<TimelineQuoteController, "toolbar" | "setElement" | "add">
+  docked?: boolean
+}) {
   const language = useLanguage()
   const quote = props.controller
-  // Touch screens show their own menu over the selection.
-  const docked = createMediaQuery("(hover: none)")
   const [size, setSize] = createStore({ width: 0, height: 0 })
+
+  const toolbar = (place?: () => { top: number; left: number }) => (
+    <div
+      ref={(element) => {
+        quote.setElement(element)
+        if (place)
+          createResizeObserver(element, () => setSize({ width: element.offsetWidth, height: element.offsetHeight }))
+        onCleanup(() => quote.setElement(undefined))
+      }}
+      data-component="timeline-quote"
+      data-floating-overlay
+      data-prevent-autofocus
+      role="toolbar"
+      aria-label={language.t("session.quote.actions")}
+      class="flex items-center gap-0.5"
+      classList={{
+        "timeline-floating-action pointer-events-auto rounded-lg": props.docked,
+        "fixed z-50 rounded-[8px] p-0.5 shadow-[var(--v2-elevation-raised)]": !props.docked,
+      }}
+      style={
+        place && {
+          top: `${place().top}px`,
+          left: `${place().left}px`,
+          visibility: size.height === 0 ? "hidden" : undefined,
+        }
+      }
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      <Show when={quote.toolbar()?.truncated}>
+        <span class="px-2 text-[12px] leading-[var(--line-height-compact)] text-v2-text-text-muted [font-weight:440]">
+          {language.t("session.quote.tooLong")}
+        </span>
+      </Show>
+      <Tooltip
+        disabled={props.docked}
+        value={
+          <>
+            {language.t("session.quote.addWithoutComment")}
+            <Keybind keys={[IS_MAC ? "⌥" : language.t("common.key.alt")]} variant="neutral" />
+          </>
+        }
+        placement="top"
+        openDelay={800}
+      >
+        <Button
+          size={props.docked ? "large" : "small"}
+          class={props.docked ? "h-11 rounded-lg text-[14px]" : undefined}
+          variant="ghost"
+          icon="outline-quote"
+          disabled={quote.toolbar()?.truncated}
+          onClick={(event: MouseEvent) => quote.add(event.altKey)}
+        >
+          {language.t("session.quote.add")}
+        </Button>
+      </Tooltip>
+    </div>
+  )
+
+  if (props.docked) return toolbar()
 
   const position = () => {
     const view = quote.toolbar()
 
     if (!view) return
 
-    return quotePosition(view.bounds, view.extent, size, docked())
+    return quotePosition(view.bounds, view.extent, size, false)
   }
 
-  return (
-    <Show when={position()}>
-      {(place) => (
-        <Portal>
-          <div
-            ref={(element) => {
-              quote.setElement(element)
-              createResizeObserver(element, () => setSize({ width: element.offsetWidth, height: element.offsetHeight }))
-              onCleanup(() => quote.setElement(undefined))
-            }}
-            data-component="timeline-quote"
-            data-floating-overlay
-            data-prevent-autofocus
-            role="toolbar"
-            aria-label={language.t("session.quote.actions")}
-            class="fixed z-50 flex items-center gap-0.5 rounded-[8px] p-0.5 shadow-[var(--v2-elevation-raised)]"
-            style={{
-              top: `${place().top}px`,
-              left: `${place().left}px`,
-              visibility: size.height === 0 ? "hidden" : undefined,
-            }}
-            onMouseDown={(event) => event.preventDefault()}
-          >
-            <Show when={quote.toolbar()?.truncated}>
-              <span class="px-2 text-[12px] leading-[var(--line-height-compact)] text-v2-text-text-muted [font-weight:440]">
-                {language.t("session.quote.tooLong")}
-              </span>
-            </Show>
-            <Tooltip
-              value={
-                <>
-                  {language.t("session.quote.addWithoutComment")}
-                  <Keybind keys={[IS_MAC ? "⌥" : language.t("common.key.alt")]} variant="neutral" />
-                </>
-              }
-              placement="top"
-              openDelay={800}
-            >
-              <Button
-                size="small"
-                variant="ghost"
-                icon="outline-quote"
-                disabled={quote.toolbar()?.truncated}
-                onClick={(event: MouseEvent) => quote.add(event.altKey)}
-              >
-                {language.t("session.quote.add")}
-              </Button>
-            </Tooltip>
-          </div>
-        </Portal>
-      )}
-    </Show>
-  )
+  return <Show when={position()}>{(place) => <Portal>{toolbar(place)}</Portal>}</Show>
 }
 
 function placeQuote(

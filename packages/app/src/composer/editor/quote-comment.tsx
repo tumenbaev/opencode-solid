@@ -96,6 +96,10 @@ export function QuoteCommentEditor(props: {
   const left = () => Math.min(Math.max(source()?.left ?? state.rect.left, GAP), state.viewport - width() - GAP)
 
   const bottom = createMemo(() => {
+    // In immersive reading the composer chip has no bounds. Give the editor room to measure
+    // before asking the timeline for its position, which needs the opening height.
+    if (props.source && !state.openingHeight) return state.viewportHeight - GAP
+
     // Preserve the opening bottom edge as the draft grows upward.
     const above = state.rect.top - state.openingHeight - GAP
     const desired = source()?.top ?? (above >= GAP ? above : state.rect.bottom + GAP)
