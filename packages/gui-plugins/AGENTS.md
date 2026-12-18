@@ -67,8 +67,6 @@ An instance lives from `setup` until it is disabled, reloaded, removed, or its w
 
 ## Solid
 
-Read [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) and [Solid.js Best Practices](https://www.brenelz.com/posts/solid-js-best-practices/) before writing reactive code here. In short:
-
 - `bun run lint` bans importing `createEffect`, `createRenderEffect` and `createComputed` in `packages/gui-plugins/src` (the SDK in `packages/plugin/src/gui/` wraps them). Run side work per provider generation or value with `createKeyed(source, fn, { otherwise })`, fetch with `createLatest`, and keep per-visit state with `createVisitState`.
 - Derive, don't sync. A value computed from other state is a `createMemo` or a plain function, never an effect that calls a setter. Never mirror state into a second store, signal, or `Map` through an effect.
 - An effect (`createKeyed`) synchronizes with something outside Solid: the DOM, a third-party widget, a subscription, a chunk preload. Comment what it syncs with when that isn't obvious. A source that builds an object is a new key on every read; pass `equals` to compare the fields that should run it again.
