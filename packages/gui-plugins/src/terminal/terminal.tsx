@@ -24,6 +24,7 @@ import { disposeIfDisposable, getHoveredLinkText, setOptionIfSupported } from ".
 import { terminalLinkLabel } from "./hover-label"
 import { consumeTerminalMetaKey, terminalKeyInput, terminalLinkTarget } from "./terminal-key-event"
 import { TerminalQuote } from "./quote"
+import { TerminalPaste } from "./paste"
 import { createTouchBar } from "./touch-bar"
 
 type TerminalColors = {
@@ -75,7 +76,7 @@ const useTerminalUiBindings = (input: {
   handlePointerDown: () => void
   handleLinkClick: (event: MouseEvent) => void
   handleFocus: () => void
-  beforePaste: () => void
+  paste: (text: string) => void
 }) => {
   const handleCopy = (event: ClipboardEvent) => {
     const selection = input.term.getSelection()
@@ -98,8 +99,7 @@ const useTerminalUiBindings = (input: {
 
     event.preventDefault()
     event.stopPropagation()
-    input.beforePaste()
-    input.term.paste(text)
+    input.paste(text)
   }
 
   const handleTextareaFocus = () => {
@@ -191,7 +191,16 @@ export const Terminal = (props: TerminalProps) => {
   const revealed = createMemo(() => paneRevealed(paneState()))
   const failure = createMemo(() => paneFailure(paneState()))
   const opened = createMemo(() => paneTerm(paneState()))
-  const keys = createTouchBar(() => (failure() ? undefined : opened()))
+  const available = () => (failure() ? undefined : opened())
+  const keys = createTouchBar(available)
+
+  const paste = (text: string) => {
+    const term = available()
+
+    if (!term || !container.getClientRects().length) return
+    keys.consume()
+    term.paste(text)
+  }
 
   const failureText = () => {
     const current = failure()
@@ -489,7 +498,7 @@ export const Terminal = (props: TerminalProps) => {
       handlePointerDown: () => handlePointerDown(t),
       handleLinkClick: (event) => handleLinkClick(t, event),
       handleFocus: () => connection.interact(),
-      beforePaste: keys.consume,
+      paste,
     })
 
     // onAutoFocus consumes the request, which flips autoFocus, so read it once, now that the terminal opened: the
@@ -625,6 +634,7 @@ export const Terminal = (props: TerminalProps) => {
         style={{
           "background-color": terminalColors().background,
           "caret-color": "transparent",
+          "-webkit-touch-callout": keys.mobile() ? "none" : undefined,
           "font-family": appearance.font("mono"),
           opacity: revealed() ? 1 : 0,
         }}
@@ -634,6 +644,9 @@ export const Terminal = (props: TerminalProps) => {
           [props.class ?? ""]: !!props.class,
         }}
       />
+      <Show when={keys.mobile() && available()?.textarea} keyed>
+        {(textarea) => <TerminalPaste textarea={textarea} container={container} paste={paste} />}
+      </Show>
       <Show when={failureText()}>
         {(text) => (
           <div

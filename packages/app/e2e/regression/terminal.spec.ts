@@ -670,6 +670,66 @@ test.describe("narrow screens", () => {
       await page.keyboard.insertText("a")
       await expect.poll(sent).toBe("\x12x\x1b[C\x1b[D\x1b[Da")
     })
+
+    test("long pressing the terminal offers only Paste, with and without clipboard access", async ({ page }) => {
+      await page.clock.install()
+      const { persistentPty } = await openSession(page, {
+        name: "Terminals",
+        persistentPty: {
+          initial: [{ id: "pty_mobile", sessionID: SESSION, title: "Build", output: "\x1b[?2004h" }],
+        },
+      })
+
+      await terminalTab(page).tap()
+      await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual(["pty_mobile"])
+
+      const screen = terminalScreen(page, "pty_mobile")
+      const canvas = screen.locator("canvas")
+      const bar = page.getByRole("group", { name: "Terminal keys" })
+      const menu = page.getByRole("menu")
+      const sent = () => persistentPty.sockets[0]!.input.join("")
+      const client = await page.context().newCDPSession(page)
+      const openMenu = async () => {
+        const box = (await canvas.boundingBox())!
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+        })
+        await page.clock.fastForward(500)
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+        await expect(menu).toBeVisible()
+      }
+
+      await openMenu()
+      await canvas.tap()
+      await page.clock.fastForward(500)
+      await expect(menu).toHaveCount(0)
+      expect(sent()).toBe("")
+      await page.evaluate(() => navigator.clipboard.writeText("c"))
+      const ctrl = bar.getByRole("button", { name: "Ctrl", exact: true })
+      await ctrl.tap()
+      await openMenu()
+      await expect(menu.getByRole("menuitem")).toHaveCount(1)
+      await menu.getByRole("menuitem", { name: "Paste", exact: true }).tap()
+      await expect.poll(sent).toBe("\x1b[200~c\x1b[201~")
+      await expect(ctrl).toHaveAttribute("aria-pressed", "false")
+      await expect(screen.locator("textarea")).toBeFocused()
+
+      await page.evaluate(async () => {
+        await navigator.clipboard.writeText("first\nsecond")
+        Object.defineProperty(navigator, "clipboard", { value: undefined })
+      })
+      await openMenu()
+      await menu.getByRole("menuitem", { name: "Paste", exact: true }).tap()
+      const dialog = page.getByRole("dialog", { name: "Paste into terminal" })
+      const field = dialog.getByRole("textbox")
+      await expect(field).toBeFocused()
+      await field.press("Control+v")
+      await expect(field).toHaveValue("first\nsecond")
+      await dialog.getByRole("button", { name: "Paste", exact: true }).tap()
+      await expect.poll(sent).toBe("\x1b[200~c\x1b[201~\x1b[200~first\nsecond\x1b[201~")
+      await expect(screen.locator("textarea")).toBeFocused()
+    })
   })
 
   test("an empty session's Terminal view starts its first terminal", async ({ page }) => {

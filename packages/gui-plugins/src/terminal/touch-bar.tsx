@@ -111,6 +111,7 @@ export function createTouchBar(opened: () => Terminal | undefined) {
   )
 
   return {
+    mobile,
     // Like the composer, wait for interaction rather than showing on programmatic autofocus.
     edit() {
       if (mobile() && opened()?.textarea === document.activeElement) dispatch({ type: "edit" })
