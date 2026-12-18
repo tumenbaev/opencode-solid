@@ -1,13 +1,14 @@
 import { createMemo, createSignal, untrack, type Accessor } from "solid-js"
 import { createFollowState, followAnchor, isFollowing, transitionFollow, type FollowEvent } from "./machine"
+import type { ReadingPosition } from "./reading-position"
 
 // Each session gets a fresh machine. Reading the state recomputes it for a changed key, so a view that mounts for the
-// new session starts out following, whatever order the flush runs its computations in.
-export function createTimelineFollow(sessionKey: Accessor<string>) {
+// new session sees its own position, whatever order the flush runs its computations in.
+export function createTimelineFollow(sessionKey: Accessor<string>, initial?: Accessor<ReadingPosition | undefined>) {
   const machine = createMemo(() => {
     sessionKey()
 
-    return createSignal(createFollowState())
+    return createSignal(createFollowState(initial && untrack(initial)))
   })
 
   const state = () => machine()[0]()
@@ -23,6 +24,8 @@ export function createTimelineFollow(sessionKey: Accessor<string>) {
 
   return {
     state,
+    // On deactivation the shared machine already belongs to the next session.
+    capture: () => untrack(machine)[0],
     peek,
     following,
     anchor,

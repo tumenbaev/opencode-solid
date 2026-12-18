@@ -1,5 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test"
 import { pageMessagesFrom } from "../utils/app"
+import { openSession } from "../utils/workspace"
 import {
   assistantMessage,
   historyMessages,
@@ -168,6 +169,44 @@ for (const device of ["Pixel 7"]) {
       await expect.poll(top).toBeCloseTo(before, 0)
     })
 
+    test("the drawer restores a paragraph even when a reload puts it on an older page", async ({ page }) => {
+      const content = Array.from({ length: 60 }, (_, index) => `Saved line ${index}.`).join("\n\n")
+      const earlier = [
+        userMessage([textPart("prt_question", "Long question")], { id: "msg_01", created: 1 }),
+        assistantMessage([textPart("prt_answer", content)], { id: "msg_02", created: 2 }),
+      ]
+      const latest = userMessage([textPart("prt_latest", "New question")], { id: "msg_03", created: 3 })
+      let updated = false
+      await openSession(page, {
+        name: "DrawerReading",
+        sessions: [
+          { id: "ses_read", title: "Long conversation" },
+          { id: "ses_other", title: "Other conversation" },
+        ],
+        pageMessages: (id, _limit, before) => {
+          if (id === "ses_other") return { items: [userMessage([textPart("prt_other", "Another question")])] }
+          if (updated && !before) return { items: [latest], cursor: latest.id }
+          return { items: earlier }
+        },
+      })
+      const { anchor } = await readFrom(page, "Saved line 32.")
+      const top = () => anchor.evaluate((line) => line.getBoundingClientRect().top)
+      const before = await top()
+      const select = async (title: string) => {
+        await page.locator('[data-slot="mobile-tabs-trigger"]').tap()
+        const drawer = page.getByRole("dialog", { name: "Sessions", exact: true })
+        await drawer.getByText(title, { exact: true }).tap()
+        await expect(drawer).toBeHidden()
+      }
+      await select("Other conversation")
+      await expect(timelineScroller(page).getByText("Another question")).toBeInViewport()
+      updated = true
+      await page.reload()
+      await select("Long conversation")
+      await expect(anchor).toBeInViewport()
+      await expect.poll(top).toBeCloseTo(before, 0)
+    })
+
     test("reversing a touch drag stops following streamed output", async ({ page }, testInfo) => {
       const partID = "prt_mobile_stream"
       const content = Array.from({ length: 60 }, (_, index) => `Reading earlier output ${index}.\n\n`).join("")
@@ -184,35 +223,34 @@ for (const device of ["Pixel 7"]) {
       await page.evaluate(() => document.fonts.ready)
       await expect(scroller.locator("[data-timeline-virtual-content]")).toBeVisible()
       await expect(anchor).toBeInViewport()
-      const bounds = await scroller.boundingBox()
-      expect(bounds).not.toBeNull()
-
-      if (!bounds) return
+      const top = () => anchor.evaluate((line) => line.getBoundingClientRect().top)
+      const bounds = (await scroller.boundingBox())!
       const devtools = await page.context().newCDPSession(page)
       const x = bounds.x + bounds.width / 3
       const y = bounds.y + bounds.height * 0.75
-      await devtools.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-
-      for (let step = 1; step <= 12; step++)
-        await devtools.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - step * 10 }] })
-
-      for (let step = 1; step <= 8; step++)
-        await devtools.send("Input.dispatchTouchEvent", {
-          type: "touchMove",
-          touchPoints: [{ x, y: y - 120 + step * 10 }],
+      const touch = (type: "touchStart" | "touchMove", offset: number) =>
+        devtools.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: [{ x, y: y + offset }],
+          timestamp: restingTimestamp(),
         })
-      const before = await anchor.boundingBox()
-      expect(before).not.toBeNull()
+      await touch("touchStart", 0)
+      for (let offset = -10; offset >= -120; offset -= 10) await touch("touchMove", offset)
+      const turn = await top()
+      for (let offset = -110; offset <= -40; offset += 10) await touch("touchMove", offset)
 
-      if (!before) return
+      // CDP can acknowledge the last move before the compositor applies it. Keep the finger down until idle.
+      await expect.poll(top).toBeGreaterThan(turn)
+      await expect(page.locator(`${thumbSelector}[data-visible="false"]`)).toHaveCount(1)
+      const before = await top()
       await timeline.send(
         partUpdated(textPart(partID, `${content}New streamed output.\n\n${"More output.\n\n".repeat(10)}`)),
       )
       await expect(part).toContainText("New streamed output.")
       await expect(part.locator('[data-component="markdown"]:not([data-markdown-ready])')).toHaveCount(0)
-      await devtools.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await devtools.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: Date.now() / 1000 })
       await testInfo.attach("held-touch.png", { body: await page.screenshot(), contentType: "image/png" })
-      expect((await anchor.boundingBox())?.y).toBeCloseTo(before.y, 0)
+      expect(await top()).toBeCloseTo(before, 0)
     })
 
     test("keeps the reading anchor when 2 earlier images load during a drag", async ({ page }, testInfo) => {

@@ -14,7 +14,7 @@ import {
   type TimelineCursorEffect,
   type TimelineCursorEvent,
 } from "./cursor-machine"
-import type { HistorySeekStatus } from "./history-machine"
+import type { HistorySeekContext } from "./history-machine"
 
 /** The active prompt, the route's `#message-<id>` target, and the scroll that brings either into view. */
 export function createTimelineCursor(input: {
@@ -23,18 +23,14 @@ export function createTimelineCursor(input: {
   viewReady: Accessor<boolean>
   following: Accessor<boolean>
   visibleUserMessages: Accessor<SessionMessageUser[]>
-  /** The transcript's first sync is still under way. */
-  syncing: Accessor<boolean>
-  revertMessageID: Accessor<string | undefined>
-  oldestMessageID: Accessor<string | undefined>
-  historyStatus: Accessor<HistorySeekStatus>
+  seekContext: Accessor<HistorySeekContext>
   scroller: () => HTMLDivElement | undefined
   anchor: (id: string) => string
   revealMessage: (id: string) => void
   detach: () => void
   toEnd: () => void
   seekHistory: () => void
-  /** The route opens the session on a tool call instead of its end. */
+  /** A tool reveal or saved reading position takes precedence over opening at the end. */
   revealing: () => boolean
 }) {
   const location = useLocation()
@@ -162,10 +158,7 @@ export function createTimelineCursor(input: {
       messageID: id,
       loaded: input.visibleUserMessages().some((message) => message.id === id),
       viewReady: input.viewReady(),
-      syncing: input.syncing(),
-      revertMessageID: input.revertMessageID(),
-      oldestMessageID: input.oldestMessageID(),
-      history: input.historyStatus(),
+      ...input.seekContext(),
       hash: untrack(() => location.hash.slice(1)),
     })
   })
@@ -178,7 +171,7 @@ export function createTimelineCursor(input: {
       },
     ),
   )
-  // A new session starts out following; only the reader's own return to the end clears the route's hash.
+  // Only a return to the end within the same session clears the route's hash.
   createEffect(
     on([input.sessionKey, input.following], ([key, following], previous) => {
       if (following && previous?.[0] === key) clear()

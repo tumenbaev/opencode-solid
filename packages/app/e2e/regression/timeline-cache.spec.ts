@@ -99,6 +99,72 @@ test("paints cold and warm session tabs at the latest message", async ({ page })
   expect(await warm.stop()).toBe(0)
 })
 
+test("remembers a reading position across sidebar switches and reload", async ({ page }) => {
+  const history = (session: string): SessionMessageInfo[] =>
+    Array.from({ length: 30 }, (_, index) => ({
+      id: `msg_${session}_${String(index).padStart(2, "0")}`,
+      type: "user" as const,
+      text: `Message ${index} in ${session}`,
+      time: { created: index + 1 },
+    }))
+  const source = history("source")
+  const target = history("target")
+  await openTabs(page, {
+    pageMessages: (id) => ({ items: id === fixture.sourceID ? source : target }),
+  })
+  await page.goto(sessionHref(fixture.sourceID))
+  await expectAtTail(page, source.at(-1)!.id)
+
+  const scroller = page.locator(".scroll-view__viewport", { has: page.locator("[data-timeline-virtual-content]") })
+  await scroller.hover()
+  await page.mouse.wheel(0, -700)
+  await expect
+    .poll(() => scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+    .toBeGreaterThan(150)
+  const anchor = await scroller.evaluate((el) => {
+    const top = el.getBoundingClientRect().top
+    const row = [...el.querySelectorAll<HTMLElement>('[data-timeline-row="UserMessage"]')].find((item) => {
+      const rect = item.getBoundingClientRect()
+      return rect.top >= top && rect.bottom < el.getBoundingClientRect().bottom - 150
+    })
+    if (!row?.dataset.messageId) throw new Error("No visible reading anchor")
+    return { id: row.dataset.messageId, offset: row.getBoundingClientRect().top - top }
+  })
+  const row = scroller.locator(`[data-timeline-row="UserMessage"][data-message-id="${anchor.id}"]`)
+  const expectAnchor = async () => {
+    await expect(row).toBeInViewport()
+    await expect
+      .poll(() =>
+        row.evaluate(
+          (el) => el.getBoundingClientRect().top - el.closest("[data-scrollable]")!.getBoundingClientRect().top,
+        ),
+      )
+      .toBeCloseTo(anchor.offset, 0)
+  }
+
+  const sidebar = page.locator('[data-component="navigation-list"]')
+  await sidebar.locator(`a[href="${sessionHref(fixture.targetID)}"]`).click()
+  await expectAtTail(page, target.at(-1)!.id)
+  await sidebar.locator(`a[href="${sessionHref(fixture.sourceID)}"]`).click()
+  await expectAnchor()
+
+  // The server has newer messages when the locally saved position is read on reload.
+  source.push({ id: "msg_source_30", type: "user", text: "New source message", time: { created: 31 } })
+  target.push({ id: "msg_target_30", type: "user", text: "New target message", time: { created: 31 } })
+  await page.reload()
+  await expect(page.locator("[data-timeline-virtual-content]")).toHaveCSS("visibility", "visible")
+  await expectAnchor()
+  await tab(page, fixture.targetID).click()
+  await expectAtTail(page, "msg_target_30")
+  await tab(page, fixture.sourceID).click()
+  await expectAnchor()
+  await scroller.hover()
+  await page.mouse.wheel(0, 5_000)
+  await expectAtTail(page, "msg_source_30")
+  await page.reload()
+  await expectAtTail(page, "msg_source_30")
+})
+
 test("reloads a transcript only after inline file links have their final styling", async ({ page }) => {
   const sessionID = "ses_cold_inline_paths"
   await mockWorkspace(page, {

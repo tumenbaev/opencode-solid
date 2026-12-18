@@ -25,6 +25,7 @@ import {
 } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Key } from "@solid-primitives/keyed"
+import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
 import { createDesktop } from "@/runtime/platform/layout"
 import { observeElementOffsetReconnectAware } from "./observe-element-offset"
@@ -49,7 +50,17 @@ import {
 import { prefersReducedMotion } from "@opencode/ui/motion"
 import { holdLandingWidth } from "@/shell/panel-motion"
 import type { TimelineFollow } from "./follow"
-import { CONTACT_LOST_EVENT, END_EPSILON, isTouchHeld, MIN_OVERFLOW, needsEndProbe, ZOOM_SLACK } from "./machine"
+import {
+  CONTACT_LOST_EVENT,
+  END_EPSILON,
+  isFollowing,
+  isReadingPosition,
+  isTouchHeld,
+  MIN_OVERFLOW,
+  needsEndProbe,
+  ZOOM_SLACK,
+} from "./machine"
+import { writeReadingPosition } from "./reading-position"
 
 const fallbackItemSize = 60
 
@@ -114,6 +125,7 @@ type Input = {
   onScheduleScrollState: (element: HTMLDivElement) => void
   onUserScroll: (target?: EventTarget | null) => void
   onHistoryScroll: () => void
+  seekReadingPosition?: (id: string) => boolean
   canRenderImmediately?: (
     row: TimelineRow.TimelineRow,
     disclosure: Readonly<Record<string, boolean | undefined>>,
@@ -155,7 +167,7 @@ export function createTimelineVirtualizer(input: Input) {
   const initialMeasurements = cached?.measurements
 
   const [coldMount, setColdMount] = createSignal(
-    createColdMountState(!initialMeasurements?.length && input.follow.following()),
+    createColdMountState((!initialMeasurements?.length && input.follow.following()) || !!input.follow.anchor()),
   )
 
   // Each flips once per mount, so the many hidden-phase transitions do not reach the rows or the range.
@@ -212,9 +224,9 @@ export function createTimelineVirtualizer(input: Input) {
 
   const rangeExtractor = createMemo(() => {
     const id = input.projection.activeMessageID()
-    const active = id ? (input.projection.messageLastRowIndex().get(id) ?? -1) : -1
+    const latest = id ? (input.projection.messageLastRowIndex().get(id) ?? -1) : -1
     const initialTail = coldTailOnly() && input.follow.following()
-    const anchor = input.follow.anchor()
+    const anchor = active() ? input.follow.anchor() : undefined
     const anchored = anchor ? rowKeys().indexOf(anchor.key) : -1
 
     return (range: Range) => {
@@ -243,7 +255,7 @@ export function createTimelineVirtualizer(input: Input) {
         : defaultRangeExtractor({ ...range, overscan: 2 })
 
       return filterVirtualIndexes(
-        [...new Set([...indexes, ...[active, anchored].filter((index) => index >= 0)])].sort((a, b) => a - b),
+        [...new Set([...indexes, ...[latest, anchored].filter((index) => index >= 0)])].sort((a, b) => a - b),
         range.count,
       )
     }
@@ -558,7 +570,19 @@ export function createTimelineVirtualizer(input: Input) {
 
     if (!anchor || !root || !active()) return
 
-    if (!rowByKey().has(anchor.key)) return input.follow.dispatch({ type: "release" })
+    if (isReadingPosition(anchor)) {
+      // The row layer starts just below the header inset. Use the same measured coordinates as the
+      // save, clamping within the row in case it was expanded before a reload and is now collapsed.
+      const item = virtualizer.getVirtualItems().find((item) => item.key === anchor.key)
+
+      if (!item) return
+      const offset = item.start - topOffset() + Math.min(anchor.offset, Math.max(0, item.size - 1))
+
+      if (Math.abs(root.scrollTop - offset) > END_EPSILON) virtualizer.scrollToOffset(offset)
+
+      return
+    }
+
     const row = virtualContent?.querySelector<HTMLElement>(`[data-timeline-key="${CSS.escape(anchor.key)}"]`)
 
     // A row that has not mounted yet pins once its first measurement lands.
@@ -588,11 +612,16 @@ export function createTimelineVirtualizer(input: Input) {
     virtualizer.scrollToOffset(offset)
   }
 
-  // An anchored row that leaves the list lets its anchor go. Reads the rows only while anchored, never while scrolling.
+  // A saved row can be on an older page. Only seek during the bounded cold mount: a late page must never
+  // pull a reader back after they have started scrolling or the fallback has revealed the timeline.
   createEffect(() => {
     const anchor = input.follow.anchor()
 
-    if (anchor && active() && !rowByKey().has(anchor.key)) input.follow.dispatch({ type: "release" })
+    if (!anchor || !active() || rowByKey().has(anchor.key)) return
+    if (!isReadingPosition(anchor) || !untrack(coldHidden)) return input.follow.dispatch({ type: "release" })
+    if (input.seekReadingPosition?.(anchor.messageID)) return
+    input.follow.dispatch({ type: "follow" })
+    virtualizer.scrollToEnd()
   })
 
   function prepareNavigation() {
@@ -600,6 +629,34 @@ export function createTimelineVirtualizer(input: Input) {
   }
 
   const layoutOffset = () => virtualizer.scrollOffset ?? listRoot()?.scrollTop ?? 0
+
+  // Save on departure, not on the scroll path. The browser resets scrollTop when a cached view detaches,
+  // but the virtualizer still has its last offset and measured rows. Capture this activation's follow state
+  // before the shared controller switches to the next session.
+  createEffect(() => {
+    if (!active()) return
+    const current = input.follow.capture()
+    const save = () => {
+      if (coldHidden()) return
+      if (isFollowing(current())) return writeReadingPosition(ownerSessionKey, undefined)
+      const edge = layoutOffset() + topOffset()
+      const item = virtualizer.getVirtualItemForOffset(edge)
+      if (!item) return
+      const key = String(item.key)
+      const row = rowByKey().get(key)
+      if (!row) return
+      writeReadingPosition(ownerSessionKey, {
+        key,
+        messageID: row.userMessageID,
+        offset: Math.max(0, edge - item.start),
+      })
+    }
+    makeEventListener(document, "visibilitychange", () => {
+      if (document.visibilityState === "hidden") save()
+    })
+    makeEventListener(window, "pagehide", save)
+    onCleanup(save)
+  })
 
   // A row mounts with the row and the place it draws, so it never has to find either. TanStack lists the rows it last
   // read, which one flush can replace before it reads them again; a listed key the projection dropped is not a row.
@@ -634,7 +691,10 @@ export function createTimelineVirtualizer(input: Input) {
 
       if (reveal) input.reveal?.consume(reveal.entryKey)
 
-      if (!revealed && input.follow.following()) virtualizer.scrollToEnd()
+      if (!revealed) {
+        if (input.follow.following()) virtualizer.scrollToEnd()
+        else pinAnchor()
+      }
 
       reportOffset?.(root.scrollTop, false)
       dispatchCold(CHECK_REQUESTED)
@@ -812,6 +872,9 @@ export function createTimelineVirtualizer(input: Input) {
 
     // The fallback reveals whatever has rendered, at the end a pinned view follows.
     if (effect.type === "pin") {
+      const anchor = input.follow.anchor()
+
+      if (isReadingPosition(anchor) && !rowByKey().has(anchor.key)) input.follow.dispatch({ type: "follow" })
       pinColdBottom()
 
       return
@@ -835,6 +898,12 @@ export function createTimelineVirtualizer(input: Input) {
     })
 
     if (pendingSizes.size || pendingMeasurements()) return "waiting"
+    const anchor = input.follow.anchor()
+
+    if (isReadingPosition(anchor)) {
+      if (!rowByKey().has(anchor.key)) return "waiting"
+      pinAnchor()
+    }
     const pinned = input.follow.following()
 
     // A pinned view rests at the end pinColdBottom reaches. Under page zoom that end can be more than a pixel short
@@ -999,21 +1068,13 @@ export function createTimelineVirtualizer(input: Input) {
     input.follow.dispatch(CONTACT_LOST_EVENT)
   }
 
-  const loseHiddenContact = () => {
-    if (document.visibilityState === "hidden") loseContact()
-  }
-
   onMount(() => {
-    window.addEventListener("pointerup", releasePointer)
-    window.addEventListener("pointercancel", releasePointer)
-    window.addEventListener("blur", loseContact)
-    document.addEventListener("visibilitychange", loseHiddenContact)
-  })
-  onCleanup(() => {
-    window.removeEventListener("pointerup", releasePointer)
-    window.removeEventListener("pointercancel", releasePointer)
-    window.removeEventListener("blur", loseContact)
-    document.removeEventListener("visibilitychange", loseHiddenContact)
+    makeEventListener(window, "pointerup", releasePointer)
+    makeEventListener(window, "pointercancel", releasePointer)
+    makeEventListener(window, "blur", loseContact)
+    makeEventListener(document, "visibilitychange", () => {
+      if (document.visibilityState === "hidden") loseContact()
+    })
   })
 
   const handleListKeyDown = (event: KeyboardEvent & { currentTarget: HTMLDivElement }) => {

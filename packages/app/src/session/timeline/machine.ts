@@ -1,3 +1,5 @@
+import type { ReadingPosition } from "./reading-position"
+
 // Distance from the bottom that counts as "at the end". Deliberately tight: a collapse clamps
 // exactly to the end, while a one-pixel nudge upward is a deliberate move away from it.
 export const END_EPSILON = 0.5
@@ -9,8 +11,8 @@ export const ZOOM_SLACK = 4
 // A scroll range at or below this does not overflow.
 export const MIN_OVERFLOW = 1
 
-/** A revealed tool call, whose top edge stays put until the reader scrolls. */
-export type FollowAnchor = { readonly key: string; readonly partID: string }
+/** A revealed tool call or a restored reading position, held until the reader scrolls. */
+export type FollowAnchor = { readonly key: string; readonly partID: string } | ReadingPosition
 
 /**
  * The reader's contact with the timeline. A held pointer or touch is what separates the reader's own upward scroll
@@ -26,7 +28,7 @@ export type FollowState =
   | { readonly type: "returning"; readonly attempt: number; readonly gesture?: FollowGesture }
   /** Stays where the reader is. `endPending`: a scroll landed within the zoom slack of the end and may have reached it. */
   | { readonly type: "detached"; readonly gesture?: FollowGesture; readonly endPending: boolean }
-  /** Holds a revealed tool call in place. */
+  /** Holds the chosen row in place while the surrounding content is measured. */
   | { readonly type: "anchored"; readonly anchor: FollowAnchor }
 
 export type FollowEvent =
@@ -73,8 +75,8 @@ const DETACHED: FollowState = Object.freeze({ type: "detached", endPending: fals
 
 export const CONTACT_LOST_EVENT: FollowEvent = Object.freeze({ type: "contact.lost" })
 
-export function createFollowState(): FollowState {
-  return FOLLOWING
+export function createFollowState(position?: ReadingPosition): FollowState {
+  return position ? { type: "anchored", anchor: position } : FOLLOWING
 }
 
 // Returns the same state when nothing changes, so a steady scroll writes no signal.
@@ -136,6 +138,10 @@ export function followAnchor(state: FollowState) {
   return state.type === "anchored" ? state.anchor : undefined
 }
 
+export function isReadingPosition(anchor: FollowAnchor | undefined): anchor is ReadingPosition {
+  return !!anchor && "offset" in anchor
+}
+
 /** History entries whose route reveal was attempted, kept so going Back to one does not reveal it again. */
 export const ROUTE_REVEAL_HISTORY_LIMIT = 32
 
@@ -190,7 +196,8 @@ export function needsEndProbe(state: FollowState) {
 }
 
 // Only the reader's own input lets an anchored tool go.
-function releaseAnchor(state: FollowState, event: FollowEvent): FollowState {
+function releaseAnchor(state: Extract<FollowState, { type: "anchored" }>, event: FollowEvent): FollowState {
+  if (event.type === "detach" && isReadingPosition(state.anchor)) return DETACHED
   if (event.type === "release" || event.type === "scroll.intent") return DETACHED
 
   if (event.type === "pointer.down") return detached("pointer", false)

@@ -22,6 +22,18 @@ const scroll = (scrollTop: number, previousTop: number, maxScroll = 1000, previo
 
 const anchor = { key: "assistant-part:tool", partID: "prt_tool" }
 
+test("a restored row survives measurement but yields to scrolling, search and a return to latest", () => {
+  const position = { key: "user-message:msg_a", messageID: "msg_a", offset: 15 }
+  const restored = createFollowState(position)
+  expect(restored).toEqual({ type: "anchored", anchor: position })
+  expect(replay([scroll(400, 0, 400), CONTACT_LOST_EVENT], restored)).toBe(restored)
+  expect(transitionFollow(restored, { type: "detach" }).type).toBe("detached")
+  expect(transitionFollow(restored, { type: "follow" }).type).toBe("following")
+  const reading = transitionFollow(restored, { type: "scroll.intent", upward: false, overflow: true })
+  expect(reading.type).toBe("detached")
+  expect(isFollowing(transitionFollow(reading, scroll(1000, 400)))).toBe(true)
+})
+
 test.each<{ name: string; events: FollowEvent[]; following: boolean }>([
   {
     // Navigating or selecting in a transcript that does not overflow yet used to keep following, so the content

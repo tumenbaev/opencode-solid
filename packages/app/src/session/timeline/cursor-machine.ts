@@ -1,5 +1,5 @@
 import { messageIdFromHash } from "../message-id-from-hash"
-import type { HistorySeekStatus } from "./history-machine"
+import { messageSeekStatus, type HistorySeekContext } from "./history-machine"
 
 // Frames a seek waits for the target prompt's virtualized row to mount once the timeline is on screen.
 export const CURSOR_SEEK_LIMIT = 12
@@ -59,18 +59,13 @@ export type TimelineCursorEvent =
   /** The frame an apply waited for. `reveal`: the route opens the session on a tool call instead. */
   | { readonly type: "hash.applied"; readonly attempt: number; readonly hash: string; readonly reveal: boolean }
   /** What decides whether a pending target can still load: the transcript, the revert boundary and history paging. */
-  | {
+  | (HistorySeekContext & {
       readonly type: "target.synced"
       readonly messageID: string
       readonly loaded: boolean
       readonly viewReady: boolean
-      /** The transcript's first sync is still under way, so the loaded messages may not be the newest page yet. */
-      readonly syncing: boolean
-      readonly revertMessageID: string | undefined
-      readonly oldestMessageID: string | undefined
-      readonly history: HistorySeekStatus
       readonly hash: string
-    }
+    })
   /** Previous or next message. `hash` is the route hash before the jump. */
   | {
       readonly type: "message.jump"
@@ -364,20 +359,14 @@ function targetSynced(
     )
   }
 
-  // Message IDs ascend and older pages hold only older messages, so a target the revert hides, or one at or after the
-  // oldest loaded message, never loads.
-  if (event.revertMessageID !== undefined && state.messageID >= event.revertMessageID) return missing(state, event.hash)
+  const status = messageSeekStatus(state.messageID, event)
 
-  if (event.syncing) return unchanged(state)
+  if (status === "seekable") return changed(state, HISTORY_SEEK)
 
-  if (event.oldestMessageID !== undefined && state.messageID >= event.oldestMessageID) return missing(state, event.hash)
-
-  if (event.history === "seekable") return changed(state, HISTORY_SEEK)
-
-  if (event.history === "loading") return unchanged(state)
+  if (status === "loading") return unchanged(state)
 
   // A failed page keeps the hash, so a reload tries the target again.
-  if (event.history === "failed")
+  if (status === "failed")
     return changed({ status: "none", attempt: state.attempt + 1 }, state.endOnMiss ? [FOLLOW_END] : NO_EFFECTS)
 
   return missing(state, event.hash)

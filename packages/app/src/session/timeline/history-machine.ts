@@ -187,6 +187,23 @@ export function canSeekHistory(state: TimelineHistoryState) {
 
 export type HistorySeekStatus = "loading" | "seekable" | "exhausted" | "failed"
 
+export type HistorySeekContext = {
+  readonly syncing: boolean
+  readonly revertMessageID: string | undefined
+  readonly oldestMessageID: string | undefined
+  readonly history: HistorySeekStatus
+}
+
+/** Neither a link nor a saved row can load a reverted message or one missing from the pages we already have. */
+export function messageSeekStatus(id: string, input: HistorySeekContext): HistorySeekStatus {
+  if (input.revertMessageID !== undefined && id >= input.revertMessageID) return "exhausted"
+  // Until the newest page finishes syncing, the loaded messages may not include it.
+  if (input.syncing) return "loading"
+  if (input.oldestMessageID !== undefined && id >= input.oldestMessageID) return "exhausted"
+
+  return input.history
+}
+
 /** How paging toward a target that is not loaded yet stands: it can start, is under way, ran out or failed. */
 export function historySeekStatus(state: TimelineHistoryState): HistorySeekStatus {
   if (state.status === "idle") return "seekable"

@@ -88,6 +88,7 @@ type MessageTimelineProps = {
   follow: TimelineFollow
   onUserScroll: (target?: EventTarget | null) => void
   onHistoryScroll: () => void
+  seekReadingPosition: (id: string) => boolean
   centered: boolean
   reserveReviewToggle: boolean
   reviewToggle?: JSX.Element
@@ -229,6 +230,7 @@ function MessageTimelineView(
     onScheduleScrollState: props.onScheduleScrollState,
     onUserScroll: props.onUserScroll,
     onHistoryScroll: props.onHistoryScroll,
+    seekReadingPosition: props.seekReadingPosition,
     canRenderImmediately: (row, disclosure) => {
       if (
         Predicate.isTagged(row, "TurnGap") ||

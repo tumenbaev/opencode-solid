@@ -3,6 +3,7 @@ import { useLocation } from "@solidjs/router"
 import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js"
 import { createStore } from "solid-js/store"
 import { frameLoop } from "@opencode/ui/motion"
+import { useServer } from "@/runtime/server/current"
 import type { SessionModel } from "../model"
 import { createTimelineCursor } from "./cursor"
 import { cursorMessageID, freshCursorMessageID, hasFreshCursorOrSeek, SCROLL_MOVED_EVENT } from "./cursor-machine"
@@ -17,6 +18,7 @@ import {
   HISTORY_RETRY_COOLDOWN_MS,
   HISTORY_SCROLL_THRESHOLD,
   historySeekStatus,
+  messageSeekStatus,
   SCROLL_TOP_EVENT,
   SEEK_REQUESTED_EVENT,
   transitionTimelineHistory,
@@ -25,6 +27,7 @@ import {
 } from "./history-machine"
 import { createRouteRevealState, routeRevealTarget, transitionRouteReveal } from "./machine"
 import { createTimelineModel } from "./model"
+import { readReadingPosition } from "./reading-position"
 
 /** `visible`: the conversation is on screen, not behind another narrow-screen view. */
 export function createSessionTimelineInteraction(session: SessionModel, visible: Accessor<boolean>) {
@@ -55,7 +58,11 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
 
   // The single source of truth for "follow the newest content". The virtualizer feeds it scroll geometry and the
   // reader's input; everything else only expresses explicit intent.
-  const follow = createTimelineFollow(session.identity.sessionKey)
+  const server = useServer()
+  const follow = createTimelineFollow(session.identity.sessionKey, () => {
+    const id = session.identity.sessionID()
+    if (id && !location.hash) return readReadingPosition(`${server.key}/${id}`)
+  })
   const detach = () => follow.dispatch({ type: "detach" })
 
   let scroller: HTMLDivElement | undefined
@@ -155,15 +162,21 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
     )
   }
 
+  const historyStatus = createMemo(() => historySeekStatus(historyState()))
+  const seekContext = () => ({
+    syncing: timeline.resource.loading,
+    revertMessageID: session.data.revertMessageID(),
+    oldestMessageID: oldestMessage(),
+    history: historyStatus(),
+  })
+  const seekHistory = () => dispatchHistory(SEEK_REQUESTED_EVENT)
+
   const cursor = createTimelineCursor({
     sessionKey: session.identity.sessionKey,
     viewReady: createMemo(() => !!session.identity.params.id && timeline.ready() && !!state.refs.scroller && visible()),
     following: follow.following,
     visibleUserMessages,
-    syncing: () => timeline.resource.loading,
-    revertMessageID: session.data.revertMessageID,
-    oldestMessageID: oldestMessage,
-    historyStatus: createMemo(() => historySeekStatus(historyState())),
+    seekContext,
     scroller: () => scroller,
     anchor,
     revealMessage: (id) => revealMessage(id),
@@ -174,8 +187,8 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
 
       if (scroller) scheduleScrollState(scroller)
     },
-    seekHistory: () => dispatchHistory(SEEK_REQUESTED_EVENT),
-    // A route reveal, still waiting or holding its tool call in place, keeps the session off its end.
+    seekHistory,
+    // A restored position or a route reveal keeps the initial empty hash from sending the view to the end.
     revealing: () => !!follow.anchor() || !!routeRevealTarget(revealState()),
   })
 
@@ -242,10 +255,14 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
 
   // While iOS owns a gesture the browser can still report zero after a page
   // landed. Only the virtualizer knows how far the reader is from the new start.
-  const nearHistoryStart = () => !!scroller && (layoutOffset?.() ?? scroller.scrollTop) < HISTORY_SCROLL_THRESHOLD
+  const nearHistoryStart = () =>
+    !!scroller &&
+    !follow.following() &&
+    !follow.anchor() &&
+    (layoutOffset?.() ?? scroller.scrollTop) < HISTORY_SCROLL_THRESHOLD
 
   const onHistoryScroll = () => {
-    if (!nearHistoryStart() || !canRequestScrollPage(untrack(historyState)) || untrack(follow.following)) return
+    if (!canRequestScrollPage(untrack(historyState)) || !untrack(nearHistoryStart)) return
     dispatchHistory(SCROLL_TOP_EVENT)
   }
 
@@ -276,7 +293,7 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
             !!scroller &&
             (effect.probe === "fill"
               ? follow.following() && scroller.scrollHeight <= scroller.clientHeight + 1
-              : !follow.following() && nearHistoryStart())
+              : nearHistoryStart())
         },
         () => {
           historyProbe = undefined
@@ -359,17 +376,6 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
   createEffect(
     on(session.identity.sessionKey, () => setState("scroll", { overflow: false, jump: false }), { defer: true }),
   )
-  createEffect(
-    on(
-      () => session.identity.params.id,
-      (id, previous) => {
-        // A switch resets the cursor, so only a `#message-<id>` or other hash can hold the new session elsewhere.
-        if (!id || !previous || id === previous || location.hash) return
-        follow.dispatch({ type: "follow" })
-        scrollToEnd()
-      },
-    ),
-  )
   createEffect(() => {
     const id = session.identity.params.id
 
@@ -395,7 +401,8 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
       // Measured before the new inset applies: a shrinking region also keeps a reader whose end it uncovers.
       const stick = scroller
         ? follow.following() ||
-          scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 10 + Math.max(0, -delta)
+          (!follow.anchor() &&
+            scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 10 + Math.max(0, -delta))
         : false
 
       setState("inset", next)
@@ -440,6 +447,13 @@ export function createSessionTimelineInteraction(session: SessionModel, visible:
       anchor,
       markUserScroll,
       onHistoryScroll,
+      seekReadingPosition: (id: string) => {
+        const status = messageSeekStatus(id, seekContext())
+
+        if (status === "seekable") seekHistory()
+
+        return status === "seekable" || status === "loading"
+      },
       scheduleScrollState,
       contentResized: () => {
         if (scroller) scheduleScrollState(scroller)
