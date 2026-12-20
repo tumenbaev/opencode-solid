@@ -376,7 +376,12 @@ export const SessionReview = (props: SessionReviewProps) => {
   })
 
   return (
-    <div data-component="session-review" class={props.class} classList={props.classList}>
+    <div
+      data-component="session-review"
+      data-change-summary={props.changeSummary ? "" : undefined}
+      class={props.class}
+      classList={props.classList}
+    >
       <div data-slot="session-review-header" class={props.classes?.header}>
         <div data-slot="session-review-title">
           {props.title === undefined ? i18n.t("ui.sessionReview.title") : props.title}
@@ -634,14 +639,16 @@ export const SessionReview = (props: SessionReviewProps) => {
                                   </Show>
                                 </div>
                               </div>
-                              <div data-slot="session-review-trigger-actions">
-                                <Show when={!props.changeSummary || !diffCanRender()}>{changes()}</Show>
-                                <Show when={diffCanRender()}>
-                                  <span data-slot="session-review-diff-chevron">
-                                    <Icon name="chevron-down" />
-                                  </span>
-                                </Show>
-                              </div>
+                              <Show when={!props.changeSummary || !diffCanRender()}>
+                                <div data-slot="session-review-trigger-actions">
+                                  {changes()}
+                                  <Show when={diffCanRender()}>
+                                    <span data-slot="session-review-diff-chevron">
+                                      <Icon name="chevron-down" />
+                                    </span>
+                                  </Show>
+                                </div>
+                              </Show>
                             </div>
                           </Accordion.Trigger>
                         </StickyAccordionHeader>

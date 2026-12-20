@@ -120,6 +120,11 @@
     white-space: nowrap;
   }
 
+  &[data-change-summary] [data-slot="session-review-filename"] {
+    flex-shrink: 0;
+    max-width: 100%;
+  }
+
   [data-slot="session-review-view-button"] {
     display: flex;
     align-items: center;
