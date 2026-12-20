@@ -2,9 +2,11 @@ import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
 import { Slash } from "@opencode/ui/slash"
+import { Tooltip } from "@opencode/ui/tooltip"
 import { SessionProgressIndicatorV2 } from "@opencode/session-ui/v2/session-progress-indicator-v2"
 import { createEffect, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
+import { createMobile } from "@/runtime/platform/layout"
 import { formatKeybind } from "@/shell/commands/command"
 import { formatElapsed } from "./activity-chips"
 
@@ -21,11 +23,12 @@ export function SubagentBar(props: {
   onBack: () => void
 }) {
   const language = useLanguage()
+  const mobile = createMobile()
   const [now, setNow] = createSignal(Date.now())
 
   // Only what is known shows, with one separator between neighbours.
   const parts = () => [
-    ...(props.status ? (["status", "elapsed"] as const) : []),
+    ...(props.status ? (["elapsed"] as const) : []),
     ...(props.agent ? (["agent"] as const) : []),
     ...(props.model ? (["model"] as const) : []),
   ]
@@ -44,23 +47,31 @@ export function SubagentBar(props: {
       data-component="subagent-bar"
       class="relative flex h-8 w-full min-w-0 items-center gap-2 bg-v2-background-bg-base ps-3 pe-1.5 text-[12px] font-[440] leading-4 tracking-[-0.04px] whitespace-nowrap tabular-nums text-v2-text-text-faint before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-[linear-gradient(to_top,var(--v2-background-bg-base),transparent)]"
     >
-      <Show when={props.status}>
-        <span class="flex size-4 shrink-0 items-center justify-center text-v2-icon-icon-faint">
-          <Switch>
-            <Match when={props.status === "running"}>
-              <SessionProgressIndicatorV2 />
-            </Match>
-            <Match when={props.status === "succeeded"}>
-              <Icon name="check" />
-            </Match>
-            <Match when={props.status === "failed"}>
-              <Icon name="close" />
-            </Match>
-            <Match when={props.status === "interrupted"}>
-              <Icon name="close" />
-            </Match>
-          </Switch>
-        </span>
+      <Show when={props.status && language.t(`session.child.status.${props.status}`)}>
+        {(label) => (
+          <Tooltip value={label()} placement="top" inactive={mobile()}>
+            <span
+              role="img"
+              aria-label={label()}
+              class="flex size-4 shrink-0 items-center justify-center text-v2-icon-icon-faint"
+            >
+              <Switch>
+                <Match when={props.status === "running"}>
+                  <SessionProgressIndicatorV2 />
+                </Match>
+                <Match when={props.status === "succeeded"}>
+                  <Icon name="check" />
+                </Match>
+                <Match when={props.status === "failed"}>
+                  <Icon name="close" class="text-v2-state-fg-danger" />
+                </Match>
+                <Match when={props.status === "interrupted"}>
+                  <Icon name="stop" />
+                </Match>
+              </Switch>
+            </span>
+          </Tooltip>
+        )}
       </Show>
       <div class="flex min-w-0 flex-1 items-center gap-1.5">
         <For each={parts()}>
@@ -70,9 +81,6 @@ export function SubagentBar(props: {
                 <span aria-hidden="true">·</span>
               </Show>
               <Switch>
-                <Match when={part === "status" && props.status}>
-                  {(status) => <span class="shrink-0">{language.t(`session.child.status.${status()}`)}</span>}
-                </Match>
                 <Match when={part === "elapsed"}>
                   <span class="shrink-0">{formatElapsed((props.ended ?? now()) - props.started, language.t)}</span>
                 </Match>
@@ -82,7 +90,7 @@ export function SubagentBar(props: {
                 <Match when={part === "model" && props.model}>
                   {(model) => (
                     <span data-slot="subagent-model" class="flex min-w-0">
-                      <Show when={model().provider}>
+                      <Show when={!mobile() && model().provider}>
                         <span class="shrink-0">{model().provider}</span>
                         <Slash gap={4} />
                         <span class="sr-only">{" / "}</span>

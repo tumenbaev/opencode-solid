@@ -4,6 +4,7 @@ test("a subagent session shows its model where the composer would be", async ({ 
   await mount("app-current-session-surface--child-session")
 
   const bar = page.locator('[data-component="subagent-bar"]')
+  await expect(bar.getByRole("img", { name: "Running" })).toBeVisible()
   // The variant follows the model name, dimmer and without a separator, like the message metadata.
   const model = bar.locator('[data-slot="subagent-model"]')
   await expect(model).toHaveText("Anthropic / Claude Opus 5.5 high")
@@ -13,6 +14,10 @@ test("a subagent session shows its model where the composer would be", async ({ 
   // A status line, not a second composer card.
   await expect(bar).toHaveCSS("border-top-left-radius", "0px")
   await expect(bar).toHaveCSS("height", "32px")
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(model).toHaveText("Claude Opus 5.5 high")
+  await expect(bar.getByRole("img", { name: "Running" })).toBeVisible()
 
   await bar.getByRole("button", { name: /main session/i }).click()
   await expect(page.getByText("Opened the parent Session locally")).toBeVisible()
