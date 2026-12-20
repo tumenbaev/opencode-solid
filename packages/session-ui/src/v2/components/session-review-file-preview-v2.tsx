@@ -5,12 +5,13 @@ import { FileIcon } from "@opencode/ui/file-icon"
 import { useFileComponent } from "@opencode/ui/context/file"
 import { useI18n } from "@opencode/ui/context/i18n"
 import { mediaKindFromPath } from "../../pierre/media"
-import { previewSelectedLines } from "../../pierre/selection-bridge"
 import type { FileDiffInfo } from "@opencode/client/promise"
 import type { PresentationFileContent, PresentationFileDiff } from "../../file-presentation"
 import { children, createMemo, Show, type JSX } from "solid-js"
 import { Dynamic } from "solid-js/web"
-import { normalize, text, type ViewDiff } from "../../components/session-diff"
+import { normalize, type ViewDiff } from "../../components/session-diff"
+import { currentDiff } from "../../components/current-diff"
+import { isCurrentSelection, selectionPreview, selectionSide } from "../../components/review-selection"
 import type {
   SessionReviewComment,
   SessionReviewCommentActions,
@@ -64,19 +65,6 @@ function statusType(status: ViewDiff["status"]) {
   return "modified"
 }
 
-function selectionSide(range: SelectedLineRange) {
-  return range.endSide ?? range.side ?? "additions"
-}
-
-function selectionPreview(diff: ViewDiff, range: SelectedLineRange) {
-  const side = selectionSide(range)
-  const contents = text(diff, side)
-
-  if (contents.length === 0) return undefined
-
-  return previewSelectedLines(contents, range)
-}
-
 function ReviewCommentMenu(props: {
   labels: SessionReviewCommentActions
   onEdit: VoidFunction
@@ -115,13 +103,19 @@ export function SessionReviewFilePreviewV2(props: SessionReviewFilePreviewV2Prop
   }))
 
   const diffCanRender = createMemo(() => view().additions !== 0 || view().deletions !== 0)
+  const current = () => props.diffStyle === "current"
+  const viewerDiff = createMemo(() => (current() ? currentDiff(view().fileDiff) : view().fileDiff))
   const mediaKind = createMemo(() => mediaKindFromPath(props.file))
-  const comments = createMemo(() => (props.comments ?? []).filter((comment) => comment.file === props.file))
+  const isSelectionVisible = (range: SelectedLineRange) => !current() || isCurrentSelection(range)
+  const comments = createMemo(() =>
+    (props.comments ?? []).filter((comment) => comment.file === props.file && isSelectionVisible(comment.selection)),
+  )
   const commentedLines = createMemo(() => comments().map((comment) => comment.selection))
   const lineCommentsEnabled = () => props.onLineComment != null
 
   const commentsUi = createLineCommentControllerV2<SessionReviewComment>({
     comments,
+    isSelectionVisible,
     label: i18n.t("ui.lineComment.submit"),
     draftKey: () => props.file,
     getSide: selectionSide,
@@ -185,9 +179,9 @@ export function SessionReviewFilePreviewV2(props: SessionReviewFilePreviewV2Prop
     <Dynamic
       component={fileComponent}
       mode="diff"
-      fileDiff={view().fileDiff}
-      preloadedDiff={view().preloaded}
-      diffStyle={props.diffStyle}
+      fileDiff={viewerDiff()}
+      preloadedDiff={current() ? undefined : view().preloaded}
+      diffStyle={props.diffStyle === "split" ? "split" : "unified"}
       expandUnchanged={expandUnchanged() && !view().fileDiff.isPartial}
       virtualize={shouldVirtualizeReviewDiff({
         additionLines: view().fileDiff.additionLines.length,
@@ -254,7 +248,7 @@ export function SessionReviewFilePreviewV2(props: SessionReviewFilePreviewV2Prop
                 </div>
               }
             >
-              {diffViewer()}
+              <Show when={!current() || mediaKind() || viewerDiff().additionLines.length > 0}>{diffViewer()}</Show>
             </Show>
           }
         >

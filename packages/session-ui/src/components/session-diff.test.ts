@@ -1,9 +1,56 @@
 import { describe, expect, test } from "bun:test"
 import { parseDiffFromFile } from "@pierre/diffs"
 import { createTwoFilesPatch } from "diff"
+import { currentDiff } from "./current-diff"
 import { completePatchContents, normalize, resolveFileDiff, text } from "./session-diff"
 
 const header = "diff --git a/a.ts b/a.ts\nindex 1a2b3c4..5d6e7f8 100644\n--- a/a.ts\n+++ b/a.ts\n"
+
+describe("current view", () => {
+  test("retains collapsed and trailing context across a deletion and an unequal replacement", () => {
+    const middle = "middle\n".repeat(20)
+    const tail = "tail\n".repeat(12)
+    const before = `start\nremoved\n${middle}old\nalso old\n${tail}`
+    const after = `start\n${middle}new\n${tail}`
+    const source = resolveFileDiff({ file: "a.ts", before, after })
+    const projected = currentDiff(source)
+
+    expect(projected.cacheKey).not.toBe(source.cacheKey)
+    expect(source.deletionLines.join("")).toBe(before)
+    expect(projected.additionLines.join("")).toBe(after)
+    expect(projected.deletionLines.join("")).toBe(`start\n${middle}${tail}`)
+    expect(projected.unifiedLineCount).toBe(34)
+    expect(projected.hunks.map((h) => [h.collapsedBefore, h.unifiedLineStart, h.unifiedLineCount])).toEqual([
+      [0, 0, 5],
+      [12, 17, 9],
+    ])
+    expect(projected.hunks[1]?.hunkContent.at(-1)).toMatchObject({ additionLineIndex: 22, deletionLineIndex: 21 })
+  })
+
+  test("keeps partial patch line numbers separate from compact line indices and drops old EOF markers", () => {
+    const projected = currentDiff(
+      resolveFileDiff({
+        file: "a.ts",
+        patch:
+          "@@ -2 +1,0 @@\n-gone\n@@ -11 +10 @@\n-old\n+new\n@@ -21,2 +20,2 @@\n same\n-last\n\\ No newline at end of file\n+end\n",
+      }),
+    )
+
+    expect(projected.isPartial).toBe(true)
+    expect(projected.additionLines).toEqual(["new\n", "same\n", "end\n"])
+    expect(projected.deletionLines).toEqual(["same\n"])
+    expect(projected.hunks).toHaveLength(2)
+    expect(projected.hunks[0]).toMatchObject({ collapsedBefore: 9, deletionStart: 9, deletionCount: 0 })
+    expect(projected.hunks[1]).toMatchObject({
+      additionStart: 20,
+      additionLineIndex: 1,
+      deletionLineIndex: 0,
+      unifiedLineStart: 19,
+      noEOFCRDeletions: false,
+    })
+    expect(projected.unifiedLineCount).toBe(21)
+  })
+})
 
 describe("session diff", () => {
   test.each([

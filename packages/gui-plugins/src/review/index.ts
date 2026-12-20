@@ -4,11 +4,11 @@ import { Plugin } from "@opencode/plugin/gui"
 import { BuiltinStore } from "@opencode/plugin/gui/builtin"
 import en from "./i18n/en"
 
-const DiffState = Schema.Struct({ diffStyle: Schema.Literals(["unified", "split"]) })
+const DiffState = Schema.Struct({ diffStyle: Schema.Literals(["unified", "split", "current"]) })
 
 const PanelState = Schema.Struct({ expandMode: Schema.Literals(["expand", "collapse"]) })
 
-const MobileDiff = Schema.Struct({ wrap: Schema.Boolean })
+const MobileDiff = Schema.Struct({ wrap: Schema.Boolean, current: Schema.optional(Schema.Boolean) })
 
 const SessionState = Schema.Struct({
   mode: Schema.optional(Schema.Literals(["git", "branch", "turn"])),

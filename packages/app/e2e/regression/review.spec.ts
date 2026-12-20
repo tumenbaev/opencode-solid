@@ -1,9 +1,8 @@
 import type { OpenCodeEvent, SessionMessageInfo } from "@opencode/client/promise"
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { base64Encode } from "@opencode/util/encode"
-import { SERVER, holdRoute, project, provider, session } from "../utils/app"
+import { SERVER, holdRoute, project, provider } from "../utils/app"
 import { browseFiles, openFileLauncher, openReviewLauncher, reviewTabs } from "../utils/side-panel"
-import { mockOpenCodeServer } from "../utils/mock-server"
 import { fileDiff, fileNode, openSession } from "../utils/workspace"
 import { expectSessionTitle } from "../utils/waits"
 import { readFile } from "node:fs/promises"
@@ -1742,6 +1741,93 @@ test("video files stream into the viewer behind a loading state, open into the p
   expect(await page.evaluate(() => document.fullscreenElement)).toBeNull()
 })
 
+test("Current view hides deletions and is remembered separately on desktop and mobile", async ({ page }) => {
+  await openSession(page, {
+    name: "ReviewCurrent",
+    vcsDiff: [
+      {
+        file: "current.ts",
+        additions: 1,
+        deletions: 1,
+        status: "modified",
+        patch:
+          "diff --git a/current.ts b/current.ts\n--- a/current.ts\n+++ b/current.ts\n@@ -1,3 +1,3 @@\n const context = true\n-const value = 'before'\n+const value = 'after'\n const end = true\n",
+      },
+    ],
+    seed: {
+      panes: { ses_reviewcurrent: { review: true } },
+      storage: reviewTabs("C:/OpenCode/ReviewCurrent", "ses_reviewcurrent"),
+    },
+  })
+
+  const panel = page.locator("#review-panel")
+  const toolbar = panel.locator('[data-slot="session-review-v2-toolbar"]')
+  const current = toolbar.getByRole("button", { name: "Current view", exact: true })
+  const unified = toolbar.getByRole("button", { name: "Unified diff", exact: true })
+  const split = toolbar.getByRole("button", { name: "Split diff", exact: true })
+  const desktopDiff = panel.locator("diffs-container")
+  const currentLines = ["const context = true", "const value = 'after'", "const end = true"]
+  const deletion = '[data-line-type="change-deletion"][data-line]'
+  await expect(split).toHaveAttribute("aria-pressed", "true")
+  await expect(desktopDiff.locator(deletion)).toContainText("before")
+  await current.click()
+  await expect(current).toHaveAttribute("aria-pressed", "true")
+  await expect(desktopDiff.locator("[data-line]")).toHaveText(currentLines)
+  await expect(desktopDiff.locator('[data-line-type="change-addition"][data-line]')).toContainText("after")
+
+  await page.reload()
+  await expect(current).toHaveAttribute("aria-pressed", "true")
+  await expect(desktopDiff.locator("[data-line]")).toHaveText(currentLines)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const changes = page.getByRole("tablist", { name: "Session view", exact: true }).getByRole("tab", {
+    name: "Changes",
+    exact: true,
+  })
+  await changes.click()
+  const mobile = page.locator('[data-component="session-review"]')
+  const mobileCurrent = mobile.getByRole("button", { name: "Current view", exact: true })
+  const file = mobile.locator('[data-file="current.ts"]')
+  await expect(mobileCurrent).toHaveAttribute("aria-pressed", "false")
+  await mobile.getByRole("button", { name: "Expand all", exact: true }).click()
+  await expect(mobile.getByRole("button", { name: "Collapse all", exact: true })).toBeVisible()
+  const mobileDiff = file.locator("diffs-container")
+  await expect(mobileDiff.locator(deletion)).toContainText("before")
+  const note = "Keep the original value"
+  await mobileDiff.locator(deletion).hover()
+  await file.getByRole("button", { name: "Comment", exact: true, includeHidden: true }).dispatchEvent("click")
+  const draft = file.getByRole("textbox")
+  await draft.fill(note)
+  await mobileCurrent.click()
+  await expect(draft).toBeHidden()
+  await mobileCurrent.click()
+  await expect(draft).toHaveValue(note)
+  await file.locator('[data-slot="line-comment-action"][data-variant="primary"]').click()
+  await expect(file.getByText(note, { exact: true })).toBeVisible()
+
+  const summary = mobile.locator('[data-slot="session-review-header"] [data-component="diff-changes"]')
+  await mobileCurrent.click()
+  await expect(mobileCurrent).toHaveAttribute("aria-pressed", "true")
+  await expect(mobileDiff.locator("[data-line]")).toHaveText(currentLines)
+  await expect(file.getByText(note, { exact: true })).toBeHidden()
+  await expect(summary.locator('[data-slot="diff-changes-additions"]')).toHaveText("+1")
+  await expect(summary.locator('[data-slot="diff-changes-deletions"]')).toHaveText("-1")
+  await mobileCurrent.click()
+  await expect(file.getByText(note, { exact: true })).toBeVisible()
+  await mobileCurrent.click()
+  await expect(mobileDiff.locator("[data-line]")).toHaveText(currentLines)
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(current).toHaveAttribute("aria-pressed", "true")
+  await unified.click()
+  await expect(desktopDiff.locator(deletion)).toContainText("before")
+  await page.reload()
+  await expect(unified).toHaveAttribute("aria-pressed", "true")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await changes.click()
+  await expect(mobileCurrent).toHaveAttribute("aria-pressed", "true")
+  await expect(mobileDiff.locator("[data-line]")).toHaveText(currentLines)
+})
+
 test("review file navigation focuses the arrow for the keyboard direction", async ({ page }) => {
   await openSession(page, {
     name: "ReviewArrowFocus",
@@ -1962,18 +2048,8 @@ test("keeps the review state a session stored before plugins", async ({ page }) 
 })
 
 test("review restores the session's stored mode before it loads changes", async ({ page }) => {
-  const directory = "C:/OpenCode/ReviewDesktop"
   const id = "ses_review_desktop"
   const title = "Desktop review"
-  await mockOpenCodeServer(page, {
-    directory,
-    project: project({ id: "proj_review_desktop", directory }),
-    provider: provider(),
-    sessions: [session({ id, directory, title })],
-    pageMessages: () => ({ items: [] }),
-    vcs: { current: "feature", default: "dev" },
-    vcsDiff: ({ mode }) => (mode === "branch" ? [fileDiff("beta.ts")] : [fileDiff("gamma.ts")]),
-  })
   const working: string[] = []
   page.on("request", (request) => {
     const url = new URL(request.url())
@@ -1985,8 +2061,13 @@ test("review restores the session's stored mode before it loads changes", async 
   const file = page.locator('[data-slot="session-review-v2-file-name"]')
   const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
 
-  await page.goto(`/server/${base64Encode(SERVER)}/session/${id}`)
-  await expectSessionTitle(page, title)
+  await openSession(page, {
+    name: "ReviewDesktop",
+    sessions: [{ id, title }],
+    seed: { panes: { [id]: { review: false } } },
+    vcs: { current: "feature", default: "dev" },
+    vcsDiff: ({ mode }) => (mode === "branch" ? [fileDiff("beta.ts")] : [fileDiff("gamma.ts")]),
+  })
   await toggle.click()
   await openReviewLauncher(page.locator("#review-panel"))
   await mode("Git changes").click()

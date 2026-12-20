@@ -360,7 +360,7 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
         <SegmentedControl
           value={props.diffStyle}
           onChange={(value) => {
-            if (value !== "unified" && value !== "split") return
+            if (value !== "unified" && value !== "split" && value !== "current") return
             props.onDiffStyleChange?.(value)
           }}
           class="session-review-v2-segmented-control session-review-v2-segmented-control--icon"
@@ -374,6 +374,11 @@ export function SessionReviewV2(props: SessionReviewV2Props) {
           <Tooltip openDelay={2000} value={i18n.t("ui.sessionReviewV2.splitDiff")}>
             <SegmentedControlItem value="split" aria-label={i18n.t("ui.sessionReviewV2.splitDiff")}>
               <Icon name="split" />
+            </SegmentedControlItem>
+          </Tooltip>
+          <Tooltip openDelay={2000} value={i18n.t("ui.sessionReview.current")}>
+            <SegmentedControlItem value="current" aria-label={i18n.t("ui.sessionReview.current")}>
+              <Icon name="code-lines" />
             </SegmentedControlItem>
           </Tooltip>
         </SegmentedControl>

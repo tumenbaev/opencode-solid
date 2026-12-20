@@ -246,6 +246,7 @@
 }
 
 [data-component="session-review-v2"] [data-slot="session-review-v2-toolbar"] {
+  container: review-toolbar / inline-size;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -490,6 +491,24 @@
   .session-review-v2-segmented-control--icon
   [data-slot="segmented-control-v2-item"] {
   flex: 0 0 auto;
+}
+
+/* Keep file navigation and all five view controls usable beside an open tree. */
+@container review-toolbar (width < 320px) {
+  [data-component="session-review-v2"] .session-review-v2-file-nav-button {
+    width: 24px;
+    min-width: 24px;
+  }
+
+  [data-component="session-review-v2"] .session-review-v2-toolbar-group--segments {
+    gap: 8px;
+  }
+
+  [data-component="session-review-v2"]
+    .session-review-v2-segmented-control--icon
+    [data-slot="segmented-control-v2-item"] {
+    padding-inline: 4px;
+  }
 }
 
 [data-component="session-review-v2"] [data-slot="session-review-v2-empty"] {

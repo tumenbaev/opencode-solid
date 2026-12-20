@@ -31,7 +31,6 @@ import { PreloadMultiFileDiffResult } from "@pierre/diffs/ssr"
 import { type SelectedLineRange } from "@pierre/diffs"
 import { Dynamic } from "solid-js/web"
 import { mediaKindFromPath } from "../pierre/media"
-import { previewSelectedLines } from "../pierre/selection-bridge"
 import { createLineCommentController } from "./line-comment-annotations"
 import {
   EMPTY_REVIEW_COMMENT_MODES,
@@ -42,7 +41,9 @@ import {
 import { createReviewFocusDriver } from "./review-focus-driver"
 import { reviewFocusPinnedFile } from "./review-focus-machine"
 import type { LineCommentEditorProps } from "./line-comment"
-import { normalize, text, type ViewDiff } from "./session-diff"
+import { normalize } from "./session-diff"
+import { currentDiff } from "./current-diff"
+import { isCurrentSelection, selectionPreview, selectionSide } from "./review-selection"
 import {
   createSessionReviewState,
   DISPOSED_SESSION_REVIEW_EVENT,
@@ -57,7 +58,7 @@ import {
   type SessionReviewState,
 } from "./session-review-machine"
 
-export type SessionReviewDiffStyle = "unified" | "split"
+export type SessionReviewDiffStyle = "unified" | "split" | "current"
 
 export type SessionReviewComment = {
   id: string
@@ -109,6 +110,7 @@ export interface SessionReviewProps {
   overflow?: "wrap" | "scroll"
   disableLineNumbers?: boolean
   onDiffStyleChange?: (diffStyle: SessionReviewDiffStyle) => void
+  onToggleCurrent?: VoidFunction
   onDiffRendered?: VoidFunction
   onLineComment?: (comment: SessionReviewLineComment) => void
   onLineCommentUpdate?: (comment: SessionReviewCommentUpdate) => void
@@ -273,24 +275,24 @@ export const SessionReview = (props: SessionReviewProps) => {
     ),
   )
 
+  const diffStyle = () => props.diffStyle ?? (props.split ? "split" : "unified")
+  const current = () => diffStyle() === "current"
+  const isSelectionVisible = (range: SelectedLineRange) => !current() || isCurrentSelection(range)
+
   const grouped = createMemo(() => {
-    const next = new Map<string, SessionReviewComment[]>()
+    const byFile = new Map<string, SessionReviewComment[]>()
 
     for (const comment of props.comments ?? []) {
-      const list = next.get(comment.file)
+      if (!isSelectionVisible(comment.selection)) continue
+      const list = byFile.get(comment.file)
 
-      if (list) {
-        list.push(comment)
-        continue
-      }
-
-      next.set(comment.file, [comment])
+      if (list) list.push(comment)
+      else byFile.set(comment.file, [comment])
     }
 
-    return next
+    return byFile
   })
 
-  const diffStyle = () => props.diffStyle ?? (props.split ? "split" : "unified")
   const hasDiffs = () => files().length > 0
 
   const pinned = (file: string) =>
@@ -330,17 +332,8 @@ export const SessionReview = (props: SessionReviewProps) => {
   }
 
   const openFileLabel = () => i18n.t("ui.sessionReview.openFile")
-
-  const selectionSide = (range: SelectedLineRange) => range.endSide ?? range.side ?? "additions"
-
-  const selectionPreview = (diff: ViewDiff, range: SelectedLineRange) => {
-    const side = selectionSide(range)
-    const contents = text(diff, side)
-
-    if (contents.length === 0) return undefined
-
-    return previewSelectedLines(contents, range)
-  }
+  const expandLabel = () =>
+    open().length > 0 ? i18n.t("ui.sessionReview.collapseAll") : i18n.t("ui.sessionReview.expandAll")
 
   const focus = createReviewFocusDriver({
     focusedComment: () => props.focusedComment,
@@ -370,7 +363,7 @@ export const SessionReview = (props: SessionReviewProps) => {
       scroll.scrollTop = Math.max(0, next)
     },
     onOpenComment: (file, commentId) => {
-      const comment = (props.comments ?? []).find((item) => item.file === file && item.id === commentId)
+      const comment = grouped().get(file)?.find((item) => item.id === commentId)
 
       if (comment) dispatchComment(file, { type: "comment.focused", id: comment.id, range: comment.selection })
     },
@@ -412,17 +405,36 @@ export const SessionReview = (props: SessionReviewProps) => {
               </For>
             </SegmentedControl>
           </Show>
-          <Show when={hasDiffs()}>
+          <Show when={hasDiffs() && props.onToggleCurrent}>
+            <Tooltip appearance="standard" value={i18n.t("ui.sessionReview.current")} placement="top" gutter={4}>
+              <IconButton
+                icon={<Icon name="code-lines" />}
+                variant="ghost"
+                size="large"
+                aria-label={i18n.t("ui.sessionReview.current")}
+                aria-pressed={current()}
+                state={current() ? "pressed" : "rest"}
+                onClick={() => props.onToggleCurrent?.()}
+              />
+            </Tooltip>
+            <Tooltip appearance="standard" value={expandLabel()} placement="top" gutter={4}>
+              <IconButton
+                icon={<Icon name="chevron-grabber-vertical" />}
+                variant="ghost"
+                size="large"
+                aria-label={expandLabel()}
+                onClick={handleExpandOrCollapseAll}
+              />
+            </Tooltip>
+          </Show>
+          <Show when={hasDiffs() && !props.onToggleCurrent}>
             <Button
               size="small"
               icon="chevron-grabber-vertical"
               class="shrink-0 whitespace-nowrap justify-start"
               onClick={handleExpandOrCollapseAll}
             >
-              <Switch>
-                <Match when={open().length > 0}>{i18n.t("ui.sessionReview.collapseAll")}</Match>
-                <Match when={true}>{i18n.t("ui.sessionReview.expandAll")}</Match>
-              </Switch>
+              {expandLabel()}
             </Button>
           </Show>
           {props.actions}
@@ -466,8 +478,7 @@ export const SessionReview = (props: SessionReviewProps) => {
                     const comments = createMemo(() => grouped().get(file) ?? [])
                     const commentedLines = createMemo(() => comments().map((c) => c.selection))
 
-                    const beforeText = () => text(diff(), "deletions")
-                    const afterText = () => text(diff(), "additions")
+                    const fileDiff = createMemo(() => diff().fileDiff)
                     const changedLines = () => diff().additions + diff().deletions
                     const mediaKind = createMemo(() => mediaKindFromPath(file))
 
@@ -482,13 +493,20 @@ export const SessionReview = (props: SessionReviewProps) => {
                     )
 
                     const isAdded = () =>
-                      diff().status === "added" || (beforeText().length === 0 && afterText().length > 0)
+                      diff().status === "added" ||
+                      (fileDiff().deletionCharacterCount === 0 && fileDiff().additionCharacterCount > 0)
 
                     const isDeleted = () =>
-                      diff().status === "deleted" || (afterText().length === 0 && beforeText().length > 0)
+                      diff().status === "deleted" ||
+                      (fileDiff().additionCharacterCount === 0 && fileDiff().deletionCharacterCount > 0)
+
+                    const viewerDiff = createMemo(() =>
+                      current() && body() === "mounted" && !isDeleted() ? currentDiff(fileDiff()) : fileDiff(),
+                    )
 
                     const commentsUi = createLineCommentController<SessionReviewComment>({
                       comments,
+                      isSelectionVisible,
                       label: i18n.t("ui.lineComment.submit"),
                       draftKey: () => file,
                       mention: props.lineCommentMention,
@@ -651,7 +669,7 @@ export const SessionReview = (props: SessionReviewProps) => {
                               focus.poke()
                             }}
                           >
-                            <Show when={expanded()}>
+                            <Show when={expanded() && !(current() && isDeleted())}>
                               <Switch>
                                 <Match when={body() === "placeholder"}>
                                   <div
@@ -686,9 +704,9 @@ export const SessionReview = (props: SessionReviewProps) => {
                                   <Dynamic
                                     component={fileComponent}
                                     mode="diff"
-                                    fileDiff={diff().fileDiff}
-                                    preloadedDiff={diff().preloaded}
-                                    diffStyle={diffStyle()}
+                                    fileDiff={viewerDiff()}
+                                    preloadedDiff={current() ? undefined : diff().preloaded}
+                                    diffStyle={diffStyle() === "split" ? "split" : "unified"}
                                     overflow={props.overflow ?? "wrap"}
                                     disableLineNumbers={props.disableLineNumbers}
                                     onRendered={() => {

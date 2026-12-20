@@ -51,6 +51,7 @@ export type SavedLineComment = {
 
 type LineCommentDriverProps<T extends SavedLineComment> = {
   machine?: LineCommentMachine
+  isSelectionVisible?: (range: SelectedLineRange) => boolean
   onSyncSelected?: (range: SelectedLineRange | null) => void
   onSubmit: (input: { comment: string; selection: SelectedLineRange; send: boolean }) => void
   onUpdate?: (input: { id: string; comment: string; selection: SelectedLineRange; send: boolean }) => void
@@ -252,7 +253,14 @@ export function createLineCommentDriver<T extends SavedLineComment>(props: LineC
   return {
     mode: machine.mode,
     send,
-    view: () => viewLineComment(machine.mode()),
+    view: () => {
+      const mode = machine.mode()
+      // Hide the selection, draft and gutter target together without discarding the draft on a view change.
+      if (mode.status !== "idle" && props.isSelectionVisible?.(mode.range) === false)
+        return viewLineComment(IDLE_LINE_COMMENT_MODE)
+
+      return viewLineComment(mode)
+    },
     focusComment: (id: string, range: SelectedLineRange) => send({ type: "comment.focused", id, range }),
     clearPassive: () => send({ type: "passive.cleared" }),
     reset: () => send({ type: "reset" }),

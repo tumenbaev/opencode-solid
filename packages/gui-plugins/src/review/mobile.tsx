@@ -6,39 +6,29 @@ import type Review from "./index"
 import type { ReviewModel } from "./model"
 import { ReviewEmpty, ReviewTitle } from "./parts"
 
-/** The narrow-screen review: every changed file as one scrollable list. */
-export default function SessionMobileReview(props: { review: ReviewModel; session: MountedSession }) {
-  const ctx = usePlugin<typeof Review>()
-  const links = ctx.links
-  const mobileDiff = ctx.stores.mobileDiff
+type MobileReviewProps = { review: ReviewModel; session: MountedSession }
 
+/** The narrow-screen review: every changed file as one scrollable list. */
+export default function SessionMobileReview(props: MobileReviewProps) {
   return (
     <div class="relative h-full overflow-hidden">
       <Show when={props.review.mobileReady()}>
-        <SessionReviewTab
-          review={props.review}
-          session={props.session}
-          overflow={mobileDiff.value.wrap ? "wrap" : "scroll"}
-          onViewFile={(file) => void links.open({ href: file, exact: true, session: props.session })}
-        />
+        <SessionReviewTab review={props.review} session={props.session} />
       </Show>
     </div>
   )
 }
 
-function SessionReviewTab(props: {
-  review: ReviewModel
-  session: MountedSession
-  overflow: "wrap" | "scroll"
-  onViewFile: (file: string) => void
-}) {
+function SessionReviewTab(props: MobileReviewProps) {
+  const ctx = usePlugin<typeof Review>()
+  const mobileDiff = ctx.stores.mobileDiff
   const review = props.review
 
   // Restores the stored scroll again when the list or its wrapping changes; the machine waits for the layout.
   createKeyed(
-    () => ({ count: review.diffs().length, overflow: props.overflow }),
+    () => ({ count: review.diffs().length, wrap: mobileDiff.value.wrap }),
     () => review.requestRestore(),
-    { equals: (previous, next) => previous.count === next.count && previous.overflow === next.overflow },
+    { equals: (previous, next) => previous.count === next.count && previous.wrap === next.wrap },
   )
 
   onCleanup(() => review.setScroll(undefined))
@@ -71,11 +61,16 @@ function SessionReviewTab(props: {
         container: "!px-0",
       }}
       diffs={review.diffs()}
-      diffStyle="unified"
+      diffStyle={mobileDiff.value.current ? "current" : "unified"}
+      onToggleCurrent={() => {
+        mobileDiff.update((draft) => {
+          draft.current = !draft.current
+        })
+      }}
       changeSummary
-      overflow={props.overflow}
+      overflow={mobileDiff.value.wrap ? "wrap" : "scroll"}
       disableLineNumbers={false}
-      onViewFile={props.onViewFile}
+      onViewFile={(file) => void ctx.links.open({ href: file, exact: true, session: props.session })}
       focusedFile={review.activeFile()}
       readFile={review.readFile}
       onLineComment={review.comments.add}

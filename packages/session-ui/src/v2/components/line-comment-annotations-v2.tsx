@@ -28,6 +28,7 @@ type LineCommentControllerV2Props<T extends SavedLineComment> = {
   draftKey: Accessor<string>
   label: string
   machine?: LineCommentMachine
+  isSelectionVisible?: (range: SelectedLineRange) => boolean
   onSyncSelected?: (range: SelectedLineRange | null) => void
   getSide: (range: SelectedLineRange) => "additions" | "deletions"
   onSubmit: (input: { comment: string; selection: SelectedLineRange; send: boolean }) => void
