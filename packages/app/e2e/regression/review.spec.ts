@@ -1828,6 +1828,36 @@ test("Current view hides deletions and is remembered separately on desktop and m
   await expect(mobileDiff.locator("[data-line]")).toHaveText(currentLines)
 })
 
+test("Current view keeps an unchanged mobile diff mounted when Git changes refresh", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const diffs = [fileDiff("current.ts")]
+  const workspace = await openSession(page, { name: "ReviewRefresh", vcsDiff: diffs })
+  const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
+  const changes = tabs.getByRole("tab", { name: "Changes", exact: true })
+  await changes.click()
+  const mobile = page.locator('[data-component="session-review"]')
+  await mobile.getByRole("button", { name: "Current view", exact: true }).click()
+  await mobile.getByRole("button", { name: "Expand all", exact: true }).click()
+  const diff = mobile.locator('[data-file="current.ts"] diffs-container')
+  const lines = diff.locator("[data-line]")
+  await expect(lines).toHaveText(["export const value = 'after'"])
+  await tabs.getByRole("tab", { name: "Session", exact: true }).click()
+  await expect(mobile).toBeHidden()
+  await changes.click()
+  await expect(lines).toHaveText(["export const value = 'after'"])
+
+  // The same text comes back after a flash. Check that the viewer itself survived the refresh.
+  const viewer = await diff.elementHandle()
+  diffs.push(fileDiff("second.ts"))
+  await workspace.push([filesystemEvent(workspace.directory, "second.ts", "add")])
+  await expect(mobile.locator('[data-file="second.ts"]')).toBeVisible()
+  expect(await diff.evaluate((node, original) => node === original, viewer)).toBe(true)
+
+  diffs[0] = { ...diffs[0], patch: diffs[0].patch.replace("'after'", "'updated'") }
+  await workspace.push([filesystemEvent(workspace.directory, "current.ts", "change")])
+  await expect(lines).toHaveText(["export const value = 'updated'"])
+})
+
 test("review file navigation focuses the arrow for the keyboard direction", async ({ page }) => {
   await openSession(page, {
     name: "ReviewArrowFocus",

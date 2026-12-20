@@ -1,5 +1,5 @@
 import { getDirectory, getFilename } from "@opencode/util/path"
-import type { SelectedLineRange } from "@pierre/diffs"
+import { areDiffTargetsEqual, type SelectedLineRange } from "@pierre/diffs"
 import { DiffChanges } from "@opencode/ui/diff-changes"
 import { FileIcon } from "@opencode/ui/file-icon"
 import { useFileComponent } from "@opencode/ui/context/file"
@@ -104,7 +104,8 @@ export function SessionReviewFilePreviewV2(props: SessionReviewFilePreviewV2Prop
 
   const diffCanRender = createMemo(() => view().additions !== 0 || view().deletions !== 0)
   const current = () => props.diffStyle === "current"
-  const viewerDiff = createMemo(() => (current() ? currentDiff(view().fileDiff) : view().fileDiff))
+  const fileDiff = createMemo(() => view().fileDiff, undefined, { equals: areDiffTargetsEqual })
+  const viewerDiff = createMemo(() => (current() ? currentDiff(fileDiff()) : fileDiff()))
   const mediaKind = createMemo(() => mediaKindFromPath(props.file))
   const isSelectionVisible = (range: SelectedLineRange) => !current() || isCurrentSelection(range)
   const comments = createMemo(() =>
@@ -182,12 +183,12 @@ export function SessionReviewFilePreviewV2(props: SessionReviewFilePreviewV2Prop
       fileDiff={viewerDiff()}
       preloadedDiff={current() ? undefined : view().preloaded}
       diffStyle={props.diffStyle === "split" ? "split" : "unified"}
-      expandUnchanged={expandUnchanged() && !view().fileDiff.isPartial}
+      expandUnchanged={expandUnchanged() && !fileDiff().isPartial}
       virtualize={shouldVirtualizeReviewDiff({
-        additionLines: view().fileDiff.additionLines.length,
-        deletionLines: view().fileDiff.deletionLines.length,
+        additionLines: fileDiff().additionLines.length,
+        deletionLines: fileDiff().deletionLines.length,
       })}
-      hunkSeparators={view().fileDiff.isPartial ? "simple" : "line-info-basic"}
+      hunkSeparators={fileDiff().isPartial ? "simple" : "line-info-basic"}
       onRendered={focus.poke}
       enableLineSelection={lineCommentsEnabled()}
       enableGutterUtility={lineCommentsEnabled()}

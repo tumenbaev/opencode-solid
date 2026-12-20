@@ -2,6 +2,7 @@ import { sampledChecksum } from "@opencode/util/encode"
 import {
   areOptionsEqual,
   DEFAULT_VIRTUAL_FILE_METRICS,
+  DIFFS_TAG_NAME,
   type DiffLineAnnotation,
   type FileContents,
   type FileDiffMetadata,
@@ -1216,23 +1217,20 @@ function DiffViewer<T>(props: DiffFileProps<T>) {
 
       return forceRender
     },
-    draw: (instance, spec, forceRender) => {
-      if (spec.target.kind === "diff-patch") {
-        instance.render({
-          fileDiff: spec.target.fileDiff,
-          forceRender,
-          lineAnnotations: [],
-          containerWrapper: viewer.container,
-        })
+    draw: (instance, { target, virtualizer }, forceRender) => {
+      if (target.kind !== "diff-patch" && target.kind !== "diff-files") return
 
-        return
-      }
-
-      if (spec.target.kind !== "diff-files") return
+      // Pierre measures a virtualized diff before it appends it to containerWrapper.
+      // Connect the host first so WebKit lays out the shadow grid on the first paint.
+      const fileContainer = virtualizer
+        ? (viewer.getHost() ?? viewer.container.appendChild(document.createElement(DIFFS_TAG_NAME)))
+        : undefined
 
       instance.render({
-        oldFile: spec.target.before,
-        newFile: spec.target.after,
+        ...(target.kind === "diff-patch"
+          ? { fileDiff: target.fileDiff }
+          : { oldFile: target.before, newFile: target.after }),
+        fileContainer,
         forceRender,
         lineAnnotations: [],
         containerWrapper: viewer.container,

@@ -28,7 +28,7 @@ import { Predicate } from "effect"
 import type { FileDiffInfo } from "@opencode/client/promise"
 import type { PresentationFileContent, PresentationFileDiff } from "../file-presentation"
 import { PreloadMultiFileDiffResult } from "@pierre/diffs/ssr"
-import { type SelectedLineRange } from "@pierre/diffs"
+import { areDiffTargetsEqual, type SelectedLineRange } from "@pierre/diffs"
 import { Dynamic } from "solid-js/web"
 import { mediaKindFromPath } from "../pierre/media"
 import { createLineCommentController } from "./line-comment-annotations"
@@ -478,7 +478,9 @@ export const SessionReview = (props: SessionReviewProps) => {
                     const comments = createMemo(() => grouped().get(file) ?? [])
                     const commentedLines = createMemo(() => comments().map((c) => c.selection))
 
-                    const fileDiff = createMemo(() => diff().fileDiff)
+                    // Keep Current's inputs stable when a list refresh returns the same patch.
+                    const fileDiff = createMemo(() => diff().fileDiff, undefined, { equals: areDiffTargetsEqual })
+                    const deletedByStatus = createMemo(() => diff().status === "deleted")
                     const changedLines = () => diff().additions + diff().deletions
                     const mediaKind = createMemo(() => mediaKindFromPath(file))
 
@@ -497,7 +499,7 @@ export const SessionReview = (props: SessionReviewProps) => {
                       (fileDiff().deletionCharacterCount === 0 && fileDiff().additionCharacterCount > 0)
 
                     const isDeleted = () =>
-                      diff().status === "deleted" ||
+                      deletedByStatus() ||
                       (fileDiff().additionCharacterCount === 0 && fileDiff().deletionCharacterCount > 0)
 
                     const viewerDiff = createMemo(() =>
@@ -728,8 +730,8 @@ export const SessionReview = (props: SessionReviewProps) => {
                                     media={{
                                       mode: "auto",
                                       path: file,
-                                      deleted: diff().status === "deleted",
-                                      readFile: diff().status === "deleted" ? undefined : props.readFile,
+                                      deleted: deletedByStatus(),
+                                      readFile: deletedByStatus() ? undefined : props.readFile,
                                     }}
                                   />
                                 </Match>
