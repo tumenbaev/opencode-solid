@@ -107,7 +107,7 @@ function SessionScreenContent(props: {
   const bottomOpen = createMemo(() => bottomTabs() && session.layout.view().bottom.opened())
 
   const drag = createPaneDrag({
-    identity: session.layout.tabKey,
+    identity: session.layout.regionKey,
     shown: (pane) => (pane === "bottom" ? bottomOpen() : region.pane(pane).keys().length > 0),
     drop: (key, target) =>
       batch(() => {
@@ -179,7 +179,7 @@ function SessionScreenContent(props: {
 
   const sideMotion = createPanelMotion({
     open: sideVisible,
-    identity: session.layout.tabKey,
+    identity: session.layout.regionKey,
     // The chat's real width moves the side panel's edge, whose contents keep their open width pinned to it.
     paint: (closed) => {
       paintSideGlyph(closed)
@@ -386,7 +386,7 @@ function SessionScreenContent(props: {
       <ComposerDropzone
         active={composer.drop.active()}
         input={composer.drop.input()}
-        identity={session.layout.tabKey}
+        identity={session.layout.regionKey}
       />
       <Show when={!quote.touch()}>
         <TimelineQuote controller={quote} />

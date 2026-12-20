@@ -14,6 +14,7 @@ import { createScrollPersistence, type SessionScroll } from "./scroll"
 import type { ClosedSideTab } from "@/runtime/plugin/closed-tabs"
 import { SessionStateKey } from "@/runtime/server/scope"
 import { createSessionKeyReader, ensureSessionKey, pruneSessionKeys } from "./helpers"
+import { createSessionRegions } from "./session-regions"
 import { requireServerKey } from "@/shell/routes/session"
 import {
   appendSessionTab,
@@ -58,19 +59,6 @@ const DEFAULT_DOCK_HEIGHT = 280
 export type LocalProject = Partial<Project> & { worktree: string }
 
 export type HomeProjectSelection = typeof layoutSchema.Type.home.selection
-
-export type TabRegions = {
-  sideOpened: Accessor<boolean>
-  setSideOpened(opened: boolean): void
-  bottomOpened: Accessor<boolean>
-  setBottomOpened(opened: boolean): void
-  sessionWidth: Accessor<number | undefined>
-  setSessionWidth(width: number): void
-  bottomHeight: Accessor<number | undefined>
-  setBottomHeight(height: number): void
-  splitRatio: Accessor<number | undefined>
-  setSplitRatio(ratio: number): void
-}
 
 export type LayoutRoute =
   | { type: "home" }
@@ -162,7 +150,7 @@ export const layoutSchema = Persistence.struct({
     workspaces: Persistence.record(Schema.Boolean),
     workspacesDefault: Schema.Boolean,
   }),
-  // The dock and side region state moved to per-tab regions; these fields stay so stored layouts keep decoding.
+  // The dock and side region state moved to window-local regions; these fields stay so stored layouts keep decoding.
   terminal: Persistence.struct({ height: Schema.Finite, opened: Schema.Boolean }),
   review: Persistence.struct({
     panelOpened: Schema.Boolean,
@@ -384,6 +372,7 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
     )
 
     const MAX_SESSION_KEYS = 50
+    const regions = createSessionRegions(MAX_SESSION_KEYS, props.open)
 
     // When each session key was last used.
     const used = new Map<string, number>()
@@ -595,9 +584,12 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
           setStore("mobileSidebar", "opened", (x) => !x)
         },
       },
-      /** The side region of a shell tab, and the session panel width beside it. */
-      view(sessionKey: string | Accessor<string>, regions: TabRegions) {
+      regions,
+      /** Scroll belongs to the routed session; its panel layout is shared with its root. */
+      view(sessionKey: Accessor<string>, regionKey: Accessor<string | undefined>) {
         const key = createSessionKeyReader(sessionKey, ensureKey)
+        const sideOpened = () => regions.opened(regionKey(), "side")
+        const width = createMemo(() => regions.size(regionKey(), "sessionWidth"))
 
         return {
           scroll(tab: string) {
@@ -607,28 +599,28 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
             scroll.setScroll(key(), tab, pos)
           },
           side: {
-            opened: regions.sideOpened,
+            opened: sideOpened,
             toggle() {
-              regions.setSideOpened(!regions.sideOpened())
+              regions.setOpened(regionKey(), "side", !sideOpened())
             },
           },
           /** The pane under the session and the side region, shown while it holds tabs and the user has not hidden it. */
           bottom: {
-            opened: regions.bottomOpened,
-            setOpened: regions.setBottomOpened,
-            height: createMemo(() => regions.bottomHeight() ?? DEFAULT_DOCK_HEIGHT),
-            resize: regions.setBottomHeight,
+            opened: () => regions.opened(regionKey(), "bottom"),
+            setOpened: (opened: boolean) => regions.setOpened(regionKey(), "bottom", opened),
+            height: createMemo(() => regions.size(regionKey(), "bottomHeight") ?? DEFAULT_DOCK_HEIGHT),
+            resize: (height: number) => regions.resize(regionKey(), "bottomHeight", height),
           },
           /** The share of the side region's height the side pane takes while a pane is split below it. */
           split: {
-            ratio: createMemo(() => regions.splitRatio() ?? 0.5),
-            resize: regions.setSplitRatio,
+            ratio: createMemo(() => regions.size(regionKey(), "splitRatio") ?? 0.5),
+            resize: (ratio: number) => regions.resize(regionKey(), "splitRatio", ratio),
           },
           session: {
-            width: createMemo(() => regions.sessionWidth() ?? DEFAULT_SESSION_WIDTH),
+            width: createMemo(() => width() ?? DEFAULT_SESSION_WIDTH),
             /** The user has dragged the divider, so the width is theirs rather than the default. */
-            resized: createMemo(() => regions.sessionWidth() !== undefined),
-            resize: regions.setSessionWidth,
+            resized: createMemo(() => width() !== undefined),
+            resize: (value: number) => regions.resize(regionKey(), "sessionWidth", value),
           },
         }
       },

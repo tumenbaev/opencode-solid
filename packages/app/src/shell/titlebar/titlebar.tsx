@@ -170,6 +170,7 @@ export function Titlebar(props: { sidebarMount?: HTMLElement }) {
     const detail = readSessionTabsRemovedDetail(event)
 
     if (!detail) return
+    layout.regions.remove(detail.server, detail.sessionIDs)
     tabs.removeSessions(detail)
   })
 

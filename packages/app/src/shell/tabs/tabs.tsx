@@ -18,10 +18,9 @@ import {
 import type { NewSessionStartView } from "@/new-session/machine"
 import { useLocation, useNavigate } from "@solidjs/router"
 import { usePlatform } from "@/runtime/platform/platform"
-import { useSettings } from "@/settings/model"
 import { uuid } from "@opencode/util/uuid"
 import { SessionTabsRemovedDetail } from "@/shell/titlebar/session-events"
-import { sessionHref } from "@/shell/routes/session"
+import { sessionHref, sessionWindowKey } from "@/shell/routes/session"
 import { createTabMemory } from "./memory"
 import { createSessionPreview } from "./preview"
 import {
@@ -75,17 +74,13 @@ export type PendingSession = {
 
 export type TabInfo = typeof TabStorage.Info.Type
 
-export type TabRegion = "side" | "bottom"
-
-export type TabRegionSize = "sessionWidth" | "bottomHeight" | "splitRatio"
-
 export const draftHref = (draftID: string) => `/new-session?draftId=${encodeURIComponent(draftID)}`
 
 export const tabHref = (tab: Tab) =>
   tab.type === "draft" ? draftHref(tab.draftID) : sessionHref(tab.server, tab.routeSessionId ?? tab.sessionId)
 
 export const tabKey = (tab: Tab) =>
-  tab.type === "draft" ? `draft:${tab.draftID}` : `${tab.server}\n${sessionHref(tab.server, tab.sessionId)}`
+  tab.type === "draft" ? `draft:${tab.draftID}` : sessionWindowKey(tab.server, tab.sessionId)
 
 export function sessionHasOpenTab(tabs: Tab[], server: ServerConnection.Key, session: SessionInfo) {
   return sessionIDHasOpenTab(tabs, server, session.id)
@@ -118,7 +113,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
     const servers = useServers()
     const pluginServers = usePluginServers()
     const platform = usePlatform()
-    const settings = useSettings()
     const [store, setStore, _, ready] = persisted(Persist.window("tabs"), TabStorage.Tabs, [])
 
     const [recent, setRecent, , recentReady] = persisted(Persist.window("tabs.recent"), TabStorage.Recent, {
@@ -126,11 +120,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
     })
 
     const [info, setInfo] = persisted(Persist.window("tabs.info"), TabStorage.Infos, {})
-    const [regions, setRegions, , regionsReady] = persisted(Persist.window("tabs.panes"), TabStorage.Regions, {})
-    // Whether the side region is open in every tab while the shared side panel setting is on.
-    const [sharedSide, setSharedSide] = persisted(Persist.window("tabs.panes.shared"), TabStorage.SharedSide, {})
-
-    const shared = (region: TabRegion) => region === "side" && settings.general.sharedSidePanel()
 
     const [closed, setClosed, , closedReady] = persisted(Persist.window("tabs.closed"), TabStorage.Closed, [])
     const [promotion, setPromotion] = createSignal(INITIAL_TAB_PROMOTION_STATE)
@@ -220,15 +209,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       )
     }
 
-    const removeRegions = (key: string) => {
-      if (!regions[key]) return
-      setRegions(
-        produce((draft) => {
-          delete draft[key]
-        }),
-      )
-    }
-
     const dispatchPromotion = (event: Exclude<TabPromotionEvent, TabPromotionCommit>) => {
       const previous = untrack(promotion)
       const result = transitionTabPromotion(previous, event)
@@ -306,7 +286,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         updateClosed((stack) => removeClosedTabs(stack, effect.session.server, [effect.session.sessionId]))
         memory.remove(effect.key)
         removeInfo(effect.key)
-        removeRegions(effect.key)
 
         return
       }
@@ -336,7 +315,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
             const key = tabKey(tab)
             memory.remove(key)
             removeInfo(key)
-            removeRegions(key)
           }
         }
 
@@ -352,12 +330,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
       for (const key of Object.keys(info)) {
         if (!keys.has(key)) removeInfo(key)
-      }
-
-      if (!regionsReady()) return
-
-      for (const key of Object.keys(regions)) {
-        if (!keys.has(key)) removeRegions(key)
       }
     })
 
@@ -431,7 +403,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
       memory.remove(key)
       removeInfo(key)
-      removeRegions(key)
 
       if (tab.type === "draft") removeDraftPersisted(tab.draftID)
     }
@@ -1016,51 +987,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       stateValue<T>(tab: Tab, name: string) {
         return memory.get<T>(tabKey(tab), name)
       },
-      region(tab: Tab | undefined, region: TabRegion, fallback = false) {
-        if (!tab) return fallback
-
-        if (shared(region)) return sharedSide.opened ?? fallback
-
-        return regions[tabKey(tab)]?.[region] ?? fallback
-      },
-      setRegion(tab: Tab | undefined, region: TabRegion, opened: boolean) {
-        if (!tab) return
-
-        if (shared(region)) return setSharedSide("opened", opened)
-
-        const key = tabKey(tab)
-        const current = regions[key]
-
-        if (current?.[region] === opened) return
-
-        if (!current) {
-          setRegions(key, { [region]: opened })
-
-          return
-        }
-
-        setRegions(key, region, opened)
-      },
-      regionSize(tab: Tab | undefined, size: TabRegionSize) {
-        if (!tab) return
-
-        return regions[tabKey(tab)]?.[size]
-      },
-      setRegionSize(tab: Tab | undefined, size: TabRegionSize, value: number) {
-        if (!tab) return
-        const key = tabKey(tab)
-        const current = regions[key]
-
-        if (current?.[size] === value) return
-
-        if (!current) {
-          setRegions(key, { [size]: value })
-
-          return
-        }
-
-        setRegions(key, size, value)
-      },
     }
 
     return {
@@ -1074,7 +1000,6 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       ready,
       recentKey,
       closedReady,
-      regionsReady,
     }
   },
 })

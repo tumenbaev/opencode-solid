@@ -7,7 +7,6 @@ import {
   PROJECT_REQUEST_TTL_MS,
   selectMobileView,
   selectPanelState,
-  selectSideRegionSession,
   transitionMobileView,
   transitionProjectRequest,
   transitionSideRegion,
@@ -40,6 +39,7 @@ function fold<S, E, X>(transition: (state: S, event: E) => { state: S; effects: 
 const side = () => fold<SideRegionState, SideRegionEvent, unknown>(transitionSideRegion, createSideRegionState())
 
 const toggled = { type: "panel.opened", session: s, key: "context:main", via: "toggle", placement: "open" } as const
+const closed = { type: "panel.closed", session: s, key: "context:main", empty: true } as const
 
 // Before, `Layout.open` never cleared the toggle's ownership, so toggling the first panel off shut the region over the
 // panel opened after it.
@@ -47,7 +47,6 @@ test("a panel opened into a region a toggle opened makes the region the user's",
   const run = side()
 
   run.dispatch({ ...toggled, wasOpen: false, nowOpen: true })
-  expect(selectSideRegionSession(run.machine.state, s)).toEqual({ status: "open-for-panel", key: "context:main" })
 
   run.dispatch({
     type: "panel.opened",
@@ -58,9 +57,7 @@ test("a panel opened into a region a toggle opened makes the region the user's",
     wasOpen: true,
     nowOpen: true,
   })
-  run.dispatch({ type: "panel.closed", session: s, key: "context:main", empty: true })
-
-  expect(selectSideRegionSession(run.machine.state, s)).toEqual({ status: "open-user" })
+  run.dispatch(closed)
   expect(run.effects).toEqual([])
 })
 
@@ -73,13 +70,13 @@ test("a sync that still lists the open region keeps its owner, and only a close 
   const owned = run.machine.state
 
   expect(run.dispatch({ type: "sync", opened: new Set([s]) }).state).toBe(owned)
-  run.dispatch({ type: "panel.closed", session: s, key: "context:main", empty: true })
+  run.dispatch(closed)
   expect(run.effects).toEqual([{ type: "close.side", session: s }])
 
   run.dispatch({ ...toggled, wasOpen: false, nowOpen: true })
   run.dispatch({ type: "sync", opened: new Set() })
   run.dispatch({ type: "sync", opened: new Set([s]) })
-  expect(selectSideRegionSession(run.machine.state, s)).toEqual({ status: "open-user" })
+  expect(run.dispatch(closed).effects).toEqual([])
 })
 
 test("a quiet append, or reopening the owner panel, keeps the region the panel's", () => {
@@ -109,7 +106,7 @@ test("a quiet append, or reopening the owner panel, keeps the region the panel's
   expect(run.machine.state).toBe(owned)
 
   run.dispatch({ ...toggled, wasOpen: true, nowOpen: true })
-  expect(selectSideRegionSession(run.machine.state, s)).toEqual({ status: "open-user" })
+  expect(run.dispatch(closed).effects).toEqual([])
 })
 
 const mobile = () => fold<MobileViewState, MobileViewEvent, unknown>(transitionMobileView, createMobileViewState())

@@ -190,7 +190,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
   )
   createEffect(
     on(
-      () => [actions.session.layout.tabKey(), actions.session.layout.view().side.opened()] as const,
+      () => [actions.session.layout.regionKey(), actions.session.layout.view().side.opened()] as const,
       ([tabKey, sideOpened]) => dispatchCloseGuard({ type: "layout.synced", tabKey, sideOpened }),
       { defer: true },
     ),
@@ -730,7 +730,7 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
           dispatchCloseGuard({
             type: "close.completed",
             keybind: source === "keybind",
-            tabKey: actions.session.layout.tabKey(),
+            tabKey: actions.session.layout.regionKey(),
             sideOpened: actions.session.layout.view().side.opened(),
           })
         },

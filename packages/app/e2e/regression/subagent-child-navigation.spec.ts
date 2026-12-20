@@ -105,6 +105,7 @@ test("shows the parent session's side panel tabs in a subagent", async ({ page }
     fileList: () => [],
     fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
     seed: {
+      tabs: [],
       panes: { [parentID]: { review: true } },
       storage: {
         "opencode.global.dat:layout": {

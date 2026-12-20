@@ -203,7 +203,7 @@ test("the New terminal shortcut creates the next numbered terminal", async ({ pa
 
 // Closing the palette returns focus to the composer while the terminal is still being created.
 test("New terminal from the command palette opens the terminal focused", async ({ page }) => {
-  const { persistentPty, editor } = await openSession(page, { name: "Terminals", persistentPty: {} })
+  const { persistentPty, editor } = await openSession(page, { name: "Terminals", persistentPty: {}, seed: { tabs: [] } })
 
   await editor.click()
   await page.keyboard.press("Control+Shift+P")

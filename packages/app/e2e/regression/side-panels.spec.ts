@@ -18,7 +18,8 @@ test("review content stays aligned with the side region in both directions", asy
     ),
   ]
 
-  await openSession(page, { name: "SideStack", vcsDiff: diffs })
+  // Direct visits from Sessions have no shell tab. The toggle and the restored panel must still work.
+  await openSession(page, { name: "SideStack", vcsDiff: diffs, seed: { tabs: [] } })
   const toggle = page.getByRole("button", { name: "Toggle review" })
   await toggle.click()
   await openReviewLauncher(page.locator("#review-panel"))
@@ -277,7 +278,8 @@ test("a session open in a shell tab keeps its side tabs when the layout forgets 
   const directory = "C:/OpenCode/KeepOpenStrip"
   const key = (session: string) => `local\u0000${base64Encode(directory)}/${session}`
   // Fifty-one sessions whose shell tabs are closed, oldest first, then the one open in a background shell tab.
-  const closed = Array.from({ length: 51 }, (_, index) => key(`ses_closed_${String(index).padStart(2, "0")}`))
+  const ids = Array.from({ length: 51 }, (_, index) => `ses_closed_${String(index).padStart(2, "0")}`)
+  const closed = ids.map(key)
   const strip = { all: ["file://notes.md"], active: "file://notes.md" }
 
   await openSession(page, {
@@ -289,7 +291,11 @@ test("a session open in a shell tab keeps its side tabs when the layout forgets 
     fileList: () => [fileNode(directory, "long.txt")],
     fileContent: (path) => ({ type: "text", content: path === "long.txt" ? Array.from({ length: 400 }, (_, index) => `line ${index + 1}`).join("\n") : `contents:${path}` }),
     seed: {
-      panes: { ses_background: { review: true } },
+      // Make the background session the oldest of 50 layouts. Opening the 51st must not hide its panel.
+      panes: {
+        ses_background: { review: true },
+        ...Object.fromEntries(ids.slice(0, 49).map((id) => [id, { review: true }])),
+      },
       storage: {
         "opencode.global.dat:layout": {
           sessionTabs: Object.fromEntries([...closed.map((item) => [item, strip]), [key("ses_background"), strip]]),

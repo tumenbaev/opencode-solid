@@ -11,8 +11,7 @@ export const useSessionLayout = () => {
   return {
     params,
     sessionKey: createMemo(() => params.id ?? ""),
-    workspaceKey: createMemo(() => ""),
-    tabKey: createMemo(() => undefined),
+    regionKey: createMemo(() => undefined),
     tabs: createMemo(() => layout.tabs()),
     view: createMemo(() => layout.view()),
   }

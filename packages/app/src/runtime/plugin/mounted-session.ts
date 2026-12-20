@@ -370,12 +370,12 @@ export function createMountedSession(session: SessionModel) {
 
   onCleanup(() => root.dispose?.())
 
-  // A new object for each routed session, and for the same session once it moves to another directory or its shell tab
+  // A new object for each routed session, and for the same session once it moves to another directory or its root
   // is known: its fields never change. A moment without an id keeps the last one. A move is the same routing visit.
   const mounted = createMemo<MountedSession>((previous) => {
     const id = session.identity.sessionID() ?? ""
     const directory = session.workspace.directory()
-    const tab = session.layout.tabKey() ?? ""
+    const tab = session.layout.regionKey() ?? ""
 
     if (previous && !id) return previous
 

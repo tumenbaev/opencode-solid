@@ -90,7 +90,6 @@ export function useSessionModel() {
       params: layout.params,
       sessionID,
       sessionKey: layout.sessionKey,
-      workspaceKey: layout.workspaceKey,
     },
     data: {
       info,
@@ -114,8 +113,7 @@ export function useSessionModel() {
     layout: {
       tabs: layout.tabs,
       view: layout.view,
-      tabKey: layout.tabKey,
-      sessionKey: layout.sessionKey,
+      regionKey: layout.regionKey,
     },
   }
 }

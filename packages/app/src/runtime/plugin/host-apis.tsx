@@ -50,12 +50,13 @@ import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { isServerIncompatible } from "@/runtime/server/health-machine"
 import { useDirectoryPicker } from "@/workspaces/selection/picker"
 import { SessionRouteKey, SessionStateKey, type ServerScope } from "@/runtime/server/scope"
-import { findSessionTab, tabKey, useTabs, type Tab } from "@/shell/tabs/tabs"
+import { findSessionTab, tabKey, useTabs } from "@/shell/tabs/tabs"
+import { sessionWindowKey } from "@/shell/routes/session"
 import { openNotificationSession } from "@/shell/notifications/notification"
 import { playSoundById } from "@/shell/notifications/sound"
 import { showToast } from "@/shell/notifications/toast"
 import { useCurrentRoute, useLayout } from "@/shell/state/layout"
-import { sessionPaneTab, sessionTabPane, type SessionPane } from "@/shell/state/session-tabs"
+import { sessionPaneTab, sessionTabPane } from "@/shell/state/session-tabs"
 import { terminalFontFamily, useSettings } from "@/settings/model"
 import { useSettingsSurface } from "@/settings/surface"
 import { fitsSidePane } from "@/session/session-panel-width"
@@ -643,15 +644,12 @@ export function createPluginAttachment(apis: HostApis) {
     return servers.scope(ServerConnection.Key.make(id))
   }
 
-  // The ref outlives the route that made it, so its root comes from the tab that owns it rather than its routed ID.
-  const panelSessionID = (session: SessionRef) => {
-    const tab = tabs.store.find((item) => tabKey(item) === session.tab)
-
-    return tab?.type === "session" ? tab.sessionId : session.id
-  }
+  const panelSessionID = (session: SessionRef) => session.server.data.session.root(session.id)
+  const regionKey = (session: SessionRef) =>
+    sessionWindowKey(ServerConnection.Key.make(session.server.id), panelSessionID(session))
 
   // The registry's scope is pure: an unlisted server's sessions (e.g. a stopped WSL server, whose tabs stay open) keep
-  // their key, and no server controller starts for it. A child session the tab routes to shares its root session's
+  // their key, and no server controller starts for it. A child session shares its root session's
   // panels, so both go by the root's key.
   const stateKey = (session: SessionRef) => {
     const location = session.location
@@ -664,86 +662,47 @@ export function createPluginAttachment(apis: HostApis) {
     )
   }
 
-  // Each session's layout key, kept while its location is unknown (e.g. after the server re-authenticates).
-  const stateKeys = createMemo<ReadonlyMap<string, string>>(
-    (previous) =>
-      new Map(
-        sessions().flatMap((session) => {
-          const value = stateKey(session) ?? previous.get(session.key)
+  // Keep the strip's original directory until storage loads, and the latest known one through re-authentication.
+  // A move copies the strip synchronously before any region renders the new key.
+  type StripLocation = { from: string; to: string }
+  createComputed((previous: Map<string, StripLocation>) => {
+    const view = current()
+    const next = new Map<string, StripLocation>()
+    for (const session of view ? [...sessions(), view] : sessions()) {
+      // Learning a child's root is not a directory move: never copy its old strip over the parent's.
+      const key = regionKey(session)
+      const last = next.get(key) ?? previous.get(key)
+      const to = stateKey(session) ?? last?.to
+      if (to) next.set(key, { from: last?.from ?? to, to })
+    }
 
-          return value ? [[session.key, value] as const] : []
-        }),
-      ),
-    new Map(),
-  )
+    if (!layout.ready()) return next
+    for (const strip of next.values()) {
+      if (strip.from === strip.to) continue
+      untrack(() => layout.panel.copy(strip.from, strip.to))
+      strip.from = strip.to
+    }
+    return next
+  }, new Map())
 
-  // The strip is stored per directory, so a session that moves copies its strip to its new key: its tabs look the same
-  // before and after the move. Synchronous, so no region renders the new key before the copy lands. A layout write
-  // before desktop layout storage loads would stop it loading, so `lastKeys` keeps each session's first key until then.
-  const lastKeys = new Map<string, string>()
-  createComputed(() => {
-    const next = stateKeys()
-    Array.from(lastKeys.keys()).forEach((key) => {
-      if (!next.has(key)) lastKeys.delete(key)
-    })
-    next.forEach((to, key) => {
-      if (!lastKeys.has(key)) lastKeys.set(key, to)
-    })
-
-    if (!layout.ready()) return
-    next.forEach((to, key) => {
-      const from = lastKeys.get(key)
-
-      if (!from || from === to) return
-      layout.panel.copy(from, to)
-      lastKeys.set(key, to)
-    })
-  })
-
-  const shellTab = (session: SessionRef) =>
-    findSessionTab(tabs.store, ServerConnection.Key.make(session.server.id), session.id)
-
-  const sideOpened = (session: SessionRef) => !!tabs.region(shellTab(session), "side")
-
-  // The side and split panes show with the side region; the bottom pane until the user hides it.
-  const paneOpened = (session: SessionRef, pane: SessionPane) =>
-    pane === "bottom" ? tabs.region(shellTab(session), "bottom", true) : sideOpened(session)
+  const sideOpened = (session: SessionRef) => layout.regions.opened(regionKey(session), "side")
 
   // Shows the pane a stored tab landed in.
   const reveal = (session: SessionRef, value: string, key: string) =>
-    tabs.setRegion(
-      shellTab(session),
-      sessionTabPane(layout.panel.state(value), key) === "bottom" ? "bottom" : "side",
-      true,
-    )
+    layout.regions.setOpened(regionKey(session), sessionTabPane(layout.panel.state(value), key), true)
 
-  // The keys a session tab's sessions go by: the session it shows and the one it routes.
-  const tabSessions = (tab: Tab) =>
-    tab.type === "session"
-      ? [`${tab.server}\n${tab.sessionId}`, `${tab.server}\n${tab.routeSessionId ?? tab.sessionId}`]
-      : []
-
-  // Who each open side region belongs to: the panel whose `Layout.toggle` opened it, or the user. Read straight from
-  // the shell tabs, so a session missing from `sessions()` (e.g. while its server signs in again) keeps its owner.
-  const sideRegion = { state: createSideRegionState() }
+  // Track the regions opened through the panel API, independently of navigation and server availability.
+  const [sideRegion, setSideRegion] = createSignal(createSideRegionState())
 
   const dispatchSide = (event: SideRegionEvent) => {
-    const next = transitionSideRegion(sideRegion.state, event)
-
-    sideRegion.state = next.state
-    next.effects.forEach((effect) =>
-      tabs.setRegion(
-        tabs.store.find((tab) => tabSessions(tab).includes(effect.session)),
-        "side",
-        false,
-      ),
-    )
+    const next = transitionSideRegion(untrack(sideRegion), event)
+    setSideRegion(next.state)
+    next.effects.forEach((effect) => layout.regions.setOpened(effect.session, "side", false))
   }
 
   createComputed(() => {
-    const opened = new Set(tabs.store.flatMap((tab) => (tabs.region(tab, "side") ? tabSessions(tab) : [])))
-
-    untrack(() => dispatchSide({ type: "sync", opened }))
+    const opened = new Set([...sideRegion().keys()].filter((key) => layout.regions.opened(key, "side")))
+    dispatchSide({ type: "sync", opened })
   })
 
   // Keys are `${plugin}:${tab id}`.
@@ -851,7 +810,7 @@ export function createPluginAttachment(apis: HostApis) {
       place(key, session, value, options)
       dispatchSide({
         type: "panel.opened",
-        session: session.key,
+        session: regionKey(session),
         key,
         via,
         placement: options?.tab ?? "open",
@@ -929,7 +888,7 @@ export function createPluginAttachment(apis: HostApis) {
       layout.panel.close(value, key)
 
       // Closing the last tab closes the side region, which opens with a new tab next time.
-      if (all.length === 1 && all[0] === key) tabs.setRegion(shellTab(session), "side", false)
+      if (all.length === 1 && all[0] === key) layout.regions.setOpened(regionKey(session), "side", false)
     })
 
     if (view && tab && currentScreen) item?.value.close?.({ tab, session: view, screen: currentScreen })
@@ -961,7 +920,7 @@ export function createPluginAttachment(apis: HostApis) {
       stored: panel.all.includes(key),
       selected: shown === key,
       covered: !!mounted?.newTab(pane),
-      paneOpen: paneOpened(session, pane),
+      paneOpen: layout.regions.opened(regionKey(session), pane),
     })
   }
 
@@ -969,7 +928,7 @@ export function createPluginAttachment(apis: HostApis) {
     withLocated(session, (value) => {
       if (state(key, session) !== "visible") return
       const pane = mountedSession(session) ? region()?.paneOf(key) : sessionTabPane(layout.panel.state(value), key)
-      tabs.setRegion(shellTab(session), pane === "bottom" ? "bottom" : "side", false)
+      layout.regions.setOpened(regionKey(session), pane ?? "side", false)
     })
 
   // An open-project request waits until its server is listed (e.g. an SSH server that just connected), for at most
@@ -1032,7 +991,7 @@ export function createPluginAttachment(apis: HostApis) {
         closeAt(key, session, value)
         dispatchSide({
           type: "panel.closed",
-          session: session.key,
+          session: regionKey(session),
           key,
           empty: layout.panel.state(value).all.length === 0,
         })
@@ -1214,7 +1173,7 @@ export function createPluginAttachment(apis: HostApis) {
       },
       side: {
         opened: sideOpened,
-        toggle: (session) => tabs.setRegion(shellTab(session), "side", !sideOpened(session)),
+        toggle: (session) => layout.regions.setOpened(regionKey(session), "side", !sideOpened(session)),
         menu,
         width: layout.panelWidth.get,
         resize: layout.panelWidth.set,

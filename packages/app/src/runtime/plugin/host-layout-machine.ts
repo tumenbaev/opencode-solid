@@ -25,18 +25,11 @@ export const MOBILE_VIEW_PENDING_TTL_MS = 5_000
 /** An open-project request waits this long for its server to be listed (e.g. an SSH server connecting). */
 export const PROJECT_REQUEST_TTL_MS = 30_000
 
-/** Who an open side region belongs to: the panel whose toggle opened it, or the user. */
-export type OpenSideRegion =
-  | { readonly status: "open-for-panel"; readonly key: string }
-  | { readonly status: "open-user" }
-
-export type SideRegionSessionState = { readonly status: "closed" } | OpenSideRegion
-
-/** Each session's open side region, by session key; a session that is absent has its side region closed. */
-export type SideRegionState = ReadonlyMap<string, OpenSideRegion>
+/** The panel whose toggle may close each region. Visibility itself belongs to the window layout. */
+export type SideRegionState = ReadonlyMap<string, string>
 
 export type SideRegionEvent =
-  /** The sessions whose side region is open now, read from the shell tabs. */
+  /** The tracked sessions whose side region is still open. */
   | { readonly type: "sync"; readonly opened: ReadonlySet<string> }
   | {
       readonly type: "panel.opened"
@@ -60,52 +53,31 @@ export function createSideRegionState(): SideRegionState {
 
 export function transitionSideRegion(state: SideRegionState, event: SideRegionEvent): SideRegionTransition {
   if (event.type === "sync") {
-    if (state.size === event.opened.size && Array.from(event.opened).every((key) => state.has(key)))
-      return { state, effects: [] }
-
-    // A region that closed, however it closed, forgets its panel; one opened any other way is the user's.
-    return {
-      state: new Map(Array.from(event.opened, (key) => [key, state.get(key) ?? { status: "open-user" }] as const)),
-      effects: [],
+    let next: Map<string, string> | undefined
+    for (const session of state.keys()) {
+      if (event.opened.has(session)) continue
+      next ??= new Map(state)
+      next.delete(session)
     }
+    return { state: next ?? state, effects: [] }
   }
 
-  const current = state.get(event.session)
+  const owner = state.get(event.session)
 
   if (event.type === "panel.closed") {
-    if (!event.empty || current?.status !== "open-for-panel" || current.key !== event.key) return { state, effects: [] }
+    if (!event.empty || owner !== event.key) return { state, effects: [] }
 
-    // Closing the last panel the region was opened for also closes the region.
     return { state: without(state, event.session), effects: [{ type: "close.side", session: event.session }] }
   }
 
-  if (!event.nowOpen) return { state: current ? without(state, event.session) : state, effects: [] }
+  if (event.nowOpen && !event.wasOpen && event.via === "toggle")
+    return { state: new Map(state).set(event.session, event.key), effects: [] }
 
-  if (!event.wasOpen)
-    return {
-      state: new Map(state).set(
-        event.session,
-        event.via === "toggle" ? { status: "open-for-panel", key: event.key } : { status: "open-user" },
-      ),
-      effects: [],
-    }
+  // Only a quiet append or reopening the owner preserves its claim on an already open region.
+  const preserve = event.via === "open" && (event.placement === "append" || owner === event.key)
+  if (!owner || (event.wasOpen && event.nowOpen && preserve)) return { state, effects: [] }
 
-  // A quiet append, or opening the panel the region belongs to, keeps it; any other panel opened into the open region
-  // makes it the user's.
-  if (current?.status === "open-user") return { state, effects: [] }
-
-  if (
-    current?.status === "open-for-panel" &&
-    event.via === "open" &&
-    (event.placement === "append" || current.key === event.key)
-  )
-    return { state, effects: [] }
-
-  return { state: new Map(state).set(event.session, { status: "open-user" }), effects: [] }
-}
-
-export function selectSideRegionSession(state: SideRegionState, session: string): SideRegionSessionState {
-  return state.get(session) ?? { status: "closed" }
+  return { state: without(state, event.session), effects: [] }
 }
 
 function without(state: SideRegionState, session: string) {

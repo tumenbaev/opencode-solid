@@ -6,6 +6,11 @@ export function sessionHref(server: ServerConnection.Key, sessionID: string) {
   return `/server/${base64Encode(server)}/session/${sessionID}`
 }
 
+/** Stable across directory moves. Keep the key already used by saved window layouts. */
+export function sessionWindowKey(server: ServerConnection.Key, sessionID: string) {
+  return `${server}\n${sessionHref(server, sessionID)}`
+}
+
 export function requireServerKey(segment: string | undefined) {
   const key = decode64(segment)
 
