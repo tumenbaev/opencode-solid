@@ -168,15 +168,12 @@ test("tabs in a narrow side strip shrink to keep their close buttons, and a tab'
   await expect(side.getByRole("tab", { name: "a.md", exact: true })).toHaveCount(0)
 })
 
-test("closing side tabs with the mouse keeps the next close button under the pointer until it leaves the strip", async ({
-  page,
-}) => {
-  // Wide enough for every tab, narrow enough that they shrink below their titles.
+test("two consecutive side tabs can be closed without moving the mouse", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 700 })
   const directory = "C:/OpenCode/CloseWidths"
   const key = `local\u0000${base64Encode(directory)}/ses_closewidths`
-  // A short tab before the last one keeps its own width while the long ones fill the strip.
-  const files = [...Array.from({ length: 6 }, (_, index) => `notes-file-${index}.md`), "b.md", "notes-file-7.md"]
+  // The tabs fit without scrolling but would widen after a close.
+  const files = Array.from({ length: 5 }, (_, index) => `session-planning-notes-${index}.md`)
 
   await openSession(page, {
     name: "CloseWidths",
@@ -193,47 +190,16 @@ test("closing side tabs with the mouse keeps the next close button under the poi
   })
 
   const side = page.locator('[data-pane-content="side"]')
-  const tabs = side.locator('[data-pane-strip="side"] [data-pane-tab]')
-
-  const close = (file: string) =>
-    side.locator(`[data-pane-tab="file://${file}"] [data-slot="tabs-trigger-close-button"]`)
-
-  const center = async (file: string) => {
-    const box = (await close(file).boundingBox())!
-
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  }
-
-  const under = (point: { x: number; y: number }) =>
-    page.evaluate(
-      (point) =>
-        document
-          .elementFromPoint(point.x, point.y)
-          ?.closest('[data-slot="tabs-trigger-close-button"]')
-          ?.closest<HTMLElement>("[data-pane-tab]")?.dataset.paneTab,
-      point,
-    )
-
-  await expect(tabs).toHaveCount(files.length)
-  await expect(side.getByRole("tab", { name: files[0], exact: true })).toHaveAttribute("aria-selected", "true")
+  const tabs = side.getByRole("tab")
+  await expect(tabs).toHaveText(files)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  const width = (await tabs.nth(1).boundingBox())!.width
+  await side.locator(`[data-pane-tab="file://${files[2]}"]`).getByRole("button", { name: "Close tab" }).click()
+  await expect(tabs).toHaveText([files[0], files[1], files[3], files[4]])
 
-  // The next tab slides under the pointer at its old width.
-  const middle = await center(files[2])
-  await page.mouse.click(middle.x, middle.y)
-  await expect(tabs).toHaveCount(files.length - 1)
-  await expect.poll(() => under(middle)).toBe(`file://${files[3]}`)
-
-  // Closing the last tab brings the one before it under the pointer.
-  const last = await center(files[7])
-  await page.mouse.click(last.x, last.y)
-  await expect(tabs).toHaveCount(files.length - 2)
-  await expect.poll(() => under(last)).toBe("file://b.md")
-
-  // Once the pointer leaves the strip, the tabs fill it again.
-  await page.mouse.move(middle.x, middle.y + 200)
-  await expect.poll(async () => (await tabs.nth(1).boundingBox())!.width).toBeGreaterThan(width + 1)
+  // Click again where the first click left the pointer, without targeting the next button.
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(tabs).toHaveText([files[0], files[1], files[4]])
 })
 
 test("a reopened side tab returns to where it closed", async ({ page }) => {

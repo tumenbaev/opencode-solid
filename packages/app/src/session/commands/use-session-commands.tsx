@@ -650,7 +650,6 @@ export const useSessionCommands = (actions: SessionCommandContext) => {
     sessionCommand({
       id: "session.trim",
       title: language.t("command.session.trim"),
-      description: language.t("command.session.trim.description"),
       slash: "trim",
       disabled: !actions.session.identity.params.id || !hasMessages(),
       onSelect: trim,
