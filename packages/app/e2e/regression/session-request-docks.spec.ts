@@ -399,10 +399,13 @@ test("shows a pending permission dock", async ({ page }) => {
   await expect(permission.locator('[data-slot="permission-footer-actions"] button')).toHaveCount(3)
   await expect(page.locator('[data-component="composer"]')).toHaveCount(0)
 
-  const reply = page.waitForResponse((response) => response.request().method() === "POST")
+  const reply = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === `/api/session/${sessionID}/permission/permission-request/reply`,
+  )
   await permission.getByRole("button", { name: "Allow once" }).click()
   const response = await reply
-  expect(new URL(response.url()).pathname).toBe(`/api/session/${sessionID}/permission/permission-request/reply`)
   expect(response.request().postDataJSON()).toEqual({ decision: "once" })
   expect(response.status()).toBe(204)
   expect(replies).toEqual([{ sessionID, permissionID: "permission-request", body: { decision: "once" } }])

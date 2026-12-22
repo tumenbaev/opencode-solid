@@ -397,6 +397,7 @@ export const fixture = {
     targetMessageIDs: targetMessages.filter((message) => message.type === "user").map((message) => message.id),
     childMessageIDs: childMessages.filter((message) => message.type === "user").map((message) => message.id),
     targetPartIDs: targetMessages.flatMap((message) => {
+      if (message.type === "user") return [`${message.id}:text:0`]
       if (message.type !== "assistant") return []
       const ordinals = { text: 0, reasoning: 0 }
 

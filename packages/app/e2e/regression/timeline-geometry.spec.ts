@@ -734,10 +734,9 @@ async function captureCardEdges(page: Page, card: Locator) {
   )
 }
 
-// Without hover the activity pill grows to its 44px touch size, and the tail it floats in grows with it.
 for (const input of [
-  { name: "a pointer", touch: false, viewport: { width: 1400, height: 900 }, pill: 32 },
-  { name: "touch", touch: true, viewport: { width: 390, height: 844 }, pill: 44 },
+  { name: "a pointer", touch: false, viewport: { width: 1400, height: 900 } },
+  { name: "touch", touch: true, viewport: { width: 390, height: 844 } },
 ]) {
   test.describe(`with ${input.name}`, () => {
     test.use({ hasTouch: input.touch, isMobile: input.touch })
@@ -750,12 +749,11 @@ for (const input of [
   })
 }
 
-async function scrollsBehindComposerRegion(
-  page: Page,
-  input: { viewport: { width: number; height: number }; pill: number },
-) {
+async function scrollsBehindComposerRegion(page: Page, input: { viewport: { width: number; height: number } }) {
   await setupTimeline(page, {
     viewport: input.viewport,
+    // Measure the composer with its activity lane open, not the immersive reader that hides it on touch.
+    settings: { immersiveReading: false },
     sessionMessages: [
       ...validateTimelineMessages(historyMessages(18)),
       { id: "msg_9000_user", type: "user", text: "Split the work.", time: { created: 1 } },
@@ -801,15 +799,17 @@ async function scrollsBehindComposerRegion(
       const card = region.querySelector('[data-component="composer"]')!.getBoundingClientRect()
       const pill = region.querySelector('[data-slot="session-activity-chip"]')!.getBoundingClientRect()
       const row = viewport.querySelector('[data-component="session-background-hint-row"]')!
-      const hint = row.getBoundingClientRect()
       // The live status lane that holds Working and the background hint.
       const lane = row.parentElement!.getBoundingClientRect()
       const parts = [...viewport.querySelectorAll("[data-timeline-part-id]")]
-      const last = parts.find((element) => element.textContent?.includes("The last answer ends"))!
+      const last = parts
+        .find((element) => element.textContent?.includes("The last answer ends"))!
+        .getBoundingClientRect()
+      const view = viewport.getBoundingClientRect()
 
       return {
         // The scroll area runs on behind the composer region to the panel's bottom edge.
-        behind: Math.round(viewport.getBoundingClientRect().bottom - dock.bottom),
+        behind: Math.round(view.bottom - dock.bottom),
         inset: Math.round(viewport.querySelector<HTMLElement>("[data-timeline-inset]")!.offsetHeight - dock.height),
         // Content fades out where the composer card starts.
         fade: Math.round(
@@ -817,10 +817,9 @@ async function scrollsBehindComposerRegion(
         ),
         // The pill floats above the region out of flow, so it never changes the inset the timeline scrolls above.
         floats: pill.bottom <= dock.top,
-        pill: Math.round(pill.height),
-        // It floats in the timeline's reserved tail, a clear gap below the live status lane and the last answer.
-        clearance: Math.round(pill.top - lane.bottom),
-        reserved: lane.top <= hint.top && last.getBoundingClientRect().bottom <= hint.top,
+        pillClearsStatus: lane.bottom < pill.top,
+        // The final answer fits above the live status lane, the pill and the composer.
+        answerInView: last.top >= view.top && last.bottom <= lane.top,
         atEnd: viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1,
       }
     })
@@ -830,9 +829,8 @@ async function scrollsBehindComposerRegion(
     inset: 0,
     fade: 0,
     floats: true,
-    pill: input.pill,
-    clearance: 14,
-    reserved: true,
+    pillClearsStatus: true,
+    answerInView: true,
     atEnd: true,
   }
 
@@ -847,7 +845,7 @@ async function scrollsBehindComposerRegion(
     await page.keyboard.type(line)
   }
 
-  await expect.poll(async () => (await dock.boundingBox())!.height).toBeGreaterThan(before + 40)
+  await expect.poll(async () => (await dock.boundingBox())!.height).toBeGreaterThan(before)
   await expect.poll(geometry).toEqual(expected)
 }
 

@@ -100,6 +100,24 @@ test("keeps a removed session hidden after its deletion event, for lists cached 
   expect(mutation.apply([session])).toEqual([])
 })
 
+test("a rolled-back create with a lost response is still cleaned up, but only after the request settles", async () => {
+  const creating = Promise.withResolvers<SessionInfo>()
+  const calls: string[] = []
+  const mutation = createSessionMutations(async (id) => {
+    calls.push(id)
+  })
+
+  const removed = mutation.remove(session.id, creating.promise)
+  expect(mutation.apply([session])).toEqual([])
+  await Promise.resolve()
+  expect(calls).toEqual([])
+
+  creating.reject(new Error("Response lost"))
+  await removed
+  expect(calls).toEqual([session.id])
+  expect(mutation.apply([session])).toEqual([])
+})
+
 test("hides a session another client deleted", () => {
   const mutation = createSessionMutations(async () => {})
   mutation.deleted(session.id)

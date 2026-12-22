@@ -138,8 +138,8 @@ export function createDesktopData(input: { data: Data; remove: (sessionID: strin
         recency.acceptSend(sessionID, session(sessionID), Date.now())
         changed()
       },
-      remove: (sessionID: string) =>
-        mutation.remove(sessionID).then(() => {
+      remove: (sessionID: string, afterCreate?: Promise<SessionInfo>) =>
+        mutation.remove(sessionID, afterCreate).then(() => {
           recency.forget(sessionID)
           changed()
           input.data.session.forget(sessionID)
@@ -306,18 +306,21 @@ export function createSessionMutations(remove: (sessionID: string) => Promise<vo
 
       return removed.size === 0 ? [...sessions] : sessions.filter((session) => !removed.has(session.id))
     },
-    remove(sessionID: string) {
+    async remove(sessionID: string, afterCreate?: Promise<SessionInfo>) {
       const mutation = { id: uuid(), type: "remove" as const, sessionID }
       setStore("session", (current) => append(current, mutation))
 
-      return Promise.resolve()
-        .then(() => remove(sessionID))
-        .catch((error) => {
-          if (isSessionNotFoundError(error)) return
+      // Hide a rolled-back draft's optimistic session now, but don't let DELETE
+      // race ahead of POST. Even a failed response can leave a session on the server.
+      await afterCreate?.catch(() => undefined)
+      try {
+        await remove(sessionID)
+      } catch (error) {
+        if (isSessionNotFoundError(error)) return
 
-          clear(mutation.id)
-          throw error
-        })
+        clear(mutation.id)
+        throw error
+      }
     },
     // Keep the deleted session hidden: cached lists such as the Home index still hold it until they refetch.
     deleted(sessionID: string) {

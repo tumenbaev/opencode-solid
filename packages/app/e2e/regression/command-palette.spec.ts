@@ -348,7 +348,13 @@ test("quick search keeps recent order stable across agent steps", async ({ page 
     time: { created: 1700000001000, updated: 1700000001000 },
   }
 
+  // Home paints its index before prefetching the top sessions. Give both
+  // cached records their original timestamps before the server advances one.
+  const prefetched = [busy, fresh].map((session) =>
+    page.waitForResponse((response) => new URL(response.url()).pathname === `/api/session/${session.id}`),
+  )
   const mock = await openPaletteWorkspace(page, true, [busy, fresh])
+  await Promise.all(prefetched)
   // A step bumps the busy session's time on the server, but only a finished run reorders recent sessions.
   busy.time.updated = 1700000002000
   // SAFETY: a step in a session whose transcript is not open; only its session ID and time matter here.

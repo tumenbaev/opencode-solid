@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { base64Encode } from "@opencode/util/encode"
+import { holdRetriesAfterFailure, sessionHref } from "../utils/app"
 import { fixture } from "../utils/session-fixture"
 import { mockOpenCodeServer } from "../utils/mock-server"
 import { installSseTransport } from "../utils/sse-transport"
@@ -20,44 +21,24 @@ for (const endpoint of ["/api/location", "/api/agent"]) {
           items: [{ id: "msg_saved", type: "user", text: "Keep working in this worktree", time: { created: 1 } }],
         }),
       })
-      let requests = 0
-      await page.route("**/api/**", (route) => {
-        const url = new URL(route.request().url())
+      const matches = (url: URL) =>
+        url.pathname === endpoint && url.searchParams.get("location[directory]") === directory
+      // The model picker can retry the agent catalog independently of the location sync.
+      const retries = await holdRetriesAfterFailure(page, matches, recover)
+      const failure = page.waitForResponse((response) => matches(new URL(response.url())) && response.status() === 500)
 
-        if (url.pathname !== endpoint || url.searchParams.get("location[directory]") !== directory)
-          return route.fallback()
-        requests++
-
-        if (recover && requests > 1) return route.fallback()
-
-        return route.fulfill({ status: 500, body: "", headers: { "access-control-allow-origin": "*" } })
-      })
-
-      const failure = page.waitForResponse(
-        (response) => new URL(response.url()).pathname === endpoint && response.status() === 500,
-      )
-
-      const settled = page.waitForResponse((response) => {
-        const url = new URL(response.url())
-
-        return (
-          url.pathname === endpoint &&
-          url.searchParams.get("location[directory]") === directory &&
-          (recover ? response.ok() : requests === 3 && response.status() === 500)
-        )
-      })
-
-      await page.goto(`/server/${base64Encode(fixture.serverKey)}/session/${sessionID}`)
+      await page.goto(sessionHref(sessionID, fixture.serverKey))
       await failure
       await expect(page.getByText("Keep working in this worktree", { exact: true })).toBeVisible()
       const prompt = page.getByRole("textbox", { name: "Prompt", exact: true })
       await expect(prompt).toBeEditable()
       await prompt.fill("Continue after reconnecting")
       await expect(prompt).toHaveText("Continue after reconnecting")
-      await settled
+      const retry = await retries.arrived
+      retries.release()
+      expect((await retry.response())?.status()).toBe(recover ? 200 : 500)
       await expect(prompt).toBeEditable()
       await expect(prompt).toHaveText("Continue after reconnecting")
-      expect(requests).toBe(recover ? 2 : 3)
       await expect(page.getByText("Session location unavailable", { exact: true })).toHaveCount(0)
       await expect(page.getByRole("button", { name: "Choose directory", exact: true })).toHaveCount(0)
       expect(recovery).toEqual([])

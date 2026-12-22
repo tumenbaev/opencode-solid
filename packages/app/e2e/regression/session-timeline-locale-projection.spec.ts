@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { assistantMessage, setupTimeline, toolPart, userMessage } from "../utils/timeline"
 
 for (const locale of ["de", "ar"] as const) {
-  test(`projects localized tool names with an English fallback in ${locale}`, async ({ page }) => {
+  test(`projects a localized exploration summary in ${locale}`, async ({ page }) => {
     const ids = [`prt_locale_${locale}_01_read`, `prt_locale_${locale}_02_glob`]
     await setupTimeline(page, {
       messages: [
@@ -16,9 +16,8 @@ for (const locale of ["de", "ar"] as const) {
     })
 
     const group = page.locator(`[data-timeline-part-ids="${ids.join(",")}"]`)
-    const label = locale === "de" ? "2 Lesen und Glob verwendet" : "استُخدمت 2 أداتان: \u2068قراءة وGlob\u2069"
+    const label = locale === "de" ? "Erkundet 1 Datei, 1 Suche" : "استكشف 1 ملف, 1 عملية بحث"
     await expect(group.getByRole("button")).toHaveAccessibleName(label)
-    await expect(group.locator('[data-component="context-tool-group-trigger"]')).toHaveAttribute("aria-label", label)
     await expect(page.locator("html")).toHaveAttribute("lang", locale)
   })
 }

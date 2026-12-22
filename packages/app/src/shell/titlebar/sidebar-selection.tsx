@@ -187,12 +187,11 @@ export function createSidebarMultiSelectEnabled() {
 
   createEffect(() => {
     contexts().forEach(({ data }) => {
-      // The server resolves the empty default directory to its own path. Flags are indexed by
-      // that canonical path, so resolve the alias before reading them.
-      const ref = data.location.default()
+      // Resolve the default itself, not an explicit empty path. Other default-location
+      // readers share this request and need its canonical directory too.
       void data.location
-        .syncInfo(ref)
-        .then(() => data.location.flags.sync(ref))
+        .syncInfo()
+        .then(() => data.location.flags.sync())
         .catch(() => undefined)
     })
   })

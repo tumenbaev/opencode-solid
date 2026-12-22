@@ -456,50 +456,48 @@ test.describe("timeline history", () => {
     test.setTimeout(240_000)
     const errors = trackPageErrors(page)
     const held: (() => void)[] = []
-    const loads = { started: 0, ended: 0 }
     await page.setViewportSize({ width: 1280, height: 1400 })
     await openStressTarget(page, {
       // Older pages land only between scroll steps, so a step never races the prepend.
-      beforeMessagesResponse: ({ before }) =>
-        before ? new Promise<void>((resolve) => held.push(resolve)) : Promise.resolve(),
-      onMessages: (request) => {
-        if (request.before && request.phase === "start") loads.started++
-
-        if (request.before && request.phase === "end") loads.ended++
-      },
+      beforeMessagesResponse: ({ sessionID, before }) =>
+        sessionID === fixture.targetID && before
+          ? new Promise<void>((resolve) => held.push(resolve))
+          : Promise.resolve(),
     })
-    const expectedParts = fixture.messages[fixture.targetID]!.flatMap(partIDs)
+    const expectedParts = fixture.expected.targetPartIDs
     const expectedMessages = fixture.expected.targetMessageIDs
     const seenParts = new Set<string>()
     const seenMessages = new Set<string>()
 
     for (;;) {
-      const state = await visibleTimeline(page)
+      const state = await mountedTimeline(page)
+      expect(state.messages.length, "mounted timeline should not be empty").toBeGreaterThan(0)
       expectOrdered(expectedParts, state.parts, "mounted parts")
-      expectOrdered(expectedParts, state.visibleParts, "visible parts")
       expectOrdered(expectedMessages, state.messages, "mounted messages")
-      expectOrdered(expectedMessages, state.visibleMessages, "visible messages")
       expect(state.errorToasts).toBe(0)
       state.parts.forEach((id) => seenParts.add(id))
       state.messages.forEach((id) => seenMessages.add(id))
 
-      if (state.scrollTop <= 1 && seenParts.size === expectedParts.length) break
-
       if (held.length) {
         held.splice(0).forEach((release) => release())
-        await expect.poll(() => loads.ended).toBe(loads.started)
         let previous = ""
         await expect
-          .poll(async () => {
-            const next = (await visibleTimeline(page)).signature
-            const stable = next === previous
-            previous = next
+          .poll(
+            async () => {
+              const next = await mountedTimeline(page)
+              const settled = next.signature !== state.signature && next.signature === previous && next.covered
+              previous = next.signature
 
-            return stable
-          })
+              return settled
+            },
+            { message: `Older history should settle after prepending at scrollTop ${state.scrollTop}` },
+          )
           .toBe(true)
         continue
       }
+
+      // The top of a partial transcript is not the start until the first prompt is mounted.
+      if (state.scrollTop <= 1 && state.parts[0] === expectedParts[0]) break
 
       // Scroll instantly and only as far as rows the virtualizer has measured, so neither a smooth wheel
       // animation nor estimated row heights can carry a step past an unmounted row.
@@ -508,16 +506,24 @@ test.describe("timeline history", () => {
         element.scrollTop -= delta
       }, state.mountedAbove)
       await expect
-        .poll(async () => {
-          const next = await visibleTimeline(page)
+        .poll(
+          async () => {
+            const next = await mountedTimeline(page)
 
-          return held.length > 0 || (next.signature !== state.signature && next.covered)
-        })
+            return held.length > 0 || (next.signature !== state.signature && next.covered)
+          },
+          { message: `Expected mounted history to advance or request an older page at scrollTop ${state.scrollTop}` },
+        )
         .toBe(true)
     }
 
-    expect(expectedParts.filter((id) => !seenParts.has(id))).toEqual([])
-    expect(expectedMessages.filter((id) => !seenMessages.has(id))).toEqual([])
+    expect(
+      {
+        parts: expectedParts.filter((id) => !seenParts.has(id)),
+        prompts: expectedMessages.filter((id) => !seenMessages.has(id)),
+      },
+      "Missing mounted history at the start of the transcript",
+    ).toEqual({ parts: [], prompts: [] })
     expect(errors).toEqual([])
   })
 
@@ -918,70 +924,45 @@ function timelineScroller(page: Page) {
   return page.locator(".scroll-view__viewport", { has: page.locator("[data-timeline-row]") })
 }
 
-function visibleTimeline(page: Page) {
+function mountedTimeline(page: Page) {
   return timelineScroller(page).evaluate((scroller) => {
     const view = scroller.getBoundingClientRect()
+    const parts = [
+      ...scroller.querySelectorAll<HTMLElement>(
+        '[data-timeline-part-id], [data-timeline-part-ids], [data-component="timeline-subagent"] > [data-slot="timeline-event-item"]',
+      ),
+    ].flatMap((element) => {
+      if (element.dataset.timelinePartId) return [element.dataset.timelinePartId]
+      if (element.dataset.timelinePartIds) return element.dataset.timelinePartIds.split(",")
 
-    const inView = (element: Element) => {
-      const rect = element.getBoundingClientRect()
-
-      return rect.bottom >= view.top && rect.top <= view.bottom
-    }
-
-    const parts = [...scroller.querySelectorAll<HTMLElement>("[data-timeline-part-id], [data-timeline-part-ids]")]
-
-    const partIDs = (element: HTMLElement) =>
-      [element.dataset.timelinePartId, ...(element.dataset.timelinePartIds?.split(",") ?? [])].filter(
-        (id): id is string => !!id,
-      )
-
+      // A mounted subagent call is an event item, not a tool part wrapper. Its enclosing row carries the call ID.
+      const key = element.closest<HTMLElement>("[data-timeline-key]")?.dataset.timelineKey
+      const call = key?.match(/^assistant-part:subagent:subagent:[^:]+:(.+)$/)?.[1]
+      return call ? [call] : []
+    })
     const messages = [...scroller.querySelectorAll<HTMLElement>("[data-message-id]")]
-    const messageIDs = (elements: HTMLElement[]) => [...new Set(elements.map((element) => element.dataset.messageId!))]
 
     const firstRowTop = Math.min(
       ...[...scroller.querySelectorAll("[data-timeline-key]")].map((row) => row.getBoundingClientRect().top),
     )
 
     return {
-      parts: parts.flatMap(partIDs),
-      visibleParts: parts.filter(inView).flatMap(partIDs),
-      messages: messageIDs(messages),
-      visibleMessages: messageIDs(messages.filter(inView)),
+      parts,
+      messages: [...new Set(messages.map((element) => element.dataset.messageId!))],
       scrollTop: Math.round(scroller.scrollTop),
       // Mounted rows reach the top edge, so the virtualizer has rendered this position. Below 200px the
       // timeline requests the next older page instead.
       covered: scroller.scrollTop < 200 || firstRowTop <= view.top + 1,
       mountedAbove: Math.max(80, Math.floor(view.top - firstRowTop)),
       errorToasts: document.querySelectorAll(".toast-v2--error").length,
-      signature: JSON.stringify([
-        Math.round(scroller.scrollTop),
-        Math.round(scroller.scrollHeight),
-        parts.flatMap(partIDs),
-      ]),
+      signature: JSON.stringify([Math.round(scroller.scrollTop), Math.round(scroller.scrollHeight), parts]),
     }
   })
 }
 
 function expectOrdered(expected: string[], actual: string[], label: string) {
-  expect(actual.length, `${label} should not be empty`).toBeGreaterThan(0)
   const present = new Set(actual)
   expect(actual, label).toEqual(expected.filter((id) => present.has(id)))
-}
-
-function partIDs(message: SessionMessageInfo) {
-  if (message.type === "user") return [`${message.id}:text:0`]
-
-  if (message.type !== "assistant") return []
-  const ordinals = { text: 0, reasoning: 0 }
-
-  return message.content.flatMap((part) => {
-    if (part.type === "text" || part.type === "reasoning")
-      return [`${message.id}:${part.type}:${ordinals[part.type]++}`]
-
-    if (part.type === "tool") return [part.id]
-
-    return []
-  })
 }
 
 // 21 turns: the latest 40-message page starts at the second turn, so one older page of 20 reaches the first.

@@ -23,7 +23,8 @@ for (const reducedMotion of [false, true]) {
       await expect(toggle).toHaveAttribute("aria-expanded", String(opened))
       const presence = page.locator('[data-slot="session-side-panel-presence"]')
 
-      if (opened) await expect(presence).toHaveCSS("transform", "none")
+      // The header toggle hands off to the panel's toggle only when opening finishes.
+      if (opened) await expect(presence.getByRole("button", { name: "Toggle review", exact: true })).toBeVisible()
 
       // A settled close keeps the side region mounted and skips its contents.
       if (!opened) await expect(presence).toHaveCSS("content-visibility", "hidden")

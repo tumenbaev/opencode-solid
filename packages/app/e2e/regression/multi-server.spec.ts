@@ -217,22 +217,31 @@ test("one stalled server does not hide the other server's Sessions rows", async 
 })
 
 test("an open session stays visible while its server stops answering", async ({ page }) => {
-  const late = session({ id: "ses_server_a_late", directory: directoryA, title: "Late session" })
-  await setup(page, { tabs: [sessionA.id, late.id], a: { sessions: [sessionA] } })
-  await holdRoute(page, new RegExp(`/api/session/${late.id}(\\?|$)`), { method: "GET" })
+  await setup(page, { tabs: [sessionA.id] })
+  const uncached = "ses_server_a_late"
+  await holdRoute(page, new RegExp(`/api/session/${uncached}(\\?|$)`), { method: "GET" })
   await page.clock.install()
   await page.goto(sessionHref(sessionA.id))
   await expectSessionTitle(page, sessionA.title)
 
   await page.route(`${SERVER}/api/info`, (route) => route.fulfill({ status: 503, body: "" }))
+  const failed = page.waitForResponse(
+    (response) => response.url() === `${SERVER}/api/info` && response.status() === 503,
+  )
   await page.clock.fastForward(SERVER_HEALTH_POLL_MS)
+  await failed
+  await expectSessionTitle(page, sessionA.title)
   const unreachable = page.getByText("Can't reach this server", { exact: true })
 
-  // An uncached session on the same server proves the app now considers the server down.
-  await page.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(late.id)}"])`).click()
+  // Visit an uncached deep link without reloading the client or seeding a sidebar row.
+  // Its error proves the same server has been marked unreachable.
+  await page.evaluate((href) => {
+    history.pushState(null, "", href)
+    window.dispatchEvent(new PopStateEvent("popstate"))
+  }, sessionHref(uncached))
   await expect(unreachable).toBeVisible()
 
-  await page.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(sessionA.id)}"])`).click()
+  await page.goBack()
   await expectSessionTitle(page, sessionA.title)
   await expect(unreachable).toHaveCount(0)
 })

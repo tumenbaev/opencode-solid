@@ -1200,7 +1200,7 @@ test("a new session's first prompt stays once its missed admission echo resyncs 
       data: { sessionID, agent: "plan" },
     },
   ])
-  await expect(page.locator('[data-slot="session-timeline-notice"]')).toHaveText([/^Agent changed\s*Build → Plan$/])
+  await expect(page.locator('[data-slot="session-timeline-notice"]')).toHaveText(["Switched to Plan"])
   await expect(prompt).toHaveText([text])
 })
 

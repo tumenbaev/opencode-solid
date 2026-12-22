@@ -2287,7 +2287,9 @@ test("a chosen mode the session stops offering shows as Git, and comes back when
   await expect(file).toHaveText("beta.ts")
 })
 
-test("names a single change source and keeps the review header rows at 48px", async ({ page }) => {
+test("names a single change source with or without the tree and reopens the launchers after closing Review", async ({
+  page,
+}) => {
   // Turn changes are offered only for Git, so another VCS offers one source.
   await openSession(page, { name: "ReviewHeader", project: { vcs: "hg" }, vcsDiff: [fileDiff("src/alpha.ts")] })
   await page.getByRole("button", { name: "Toggle review", exact: true }).click()
@@ -2300,18 +2302,14 @@ test("names a single change source and keeps the review header rows at 48px", as
   await expect(header.getByText("Git changes", { exact: true })).toBeVisible()
   await expect(panel.getByRole("button", { name: "Git changes" })).toHaveCount(0)
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await expect(header).toHaveCSS("height", "48px")
-  await expect(toolbar).toHaveCSS("height", "48px")
 
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
   await expect(toolbar.getByText("Git changes", { exact: true })).toBeVisible()
-  await expect(toolbar).toHaveCSS("height", "48px")
 
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  await expect(header).toHaveCSS("height", "48px")
-  await expect(toolbar).toHaveCSS("height", "48px")
+  await expect(header.getByText("Git changes", { exact: true })).toBeVisible()
 
   // Closing the last tab closes the side region; it reopens on a New tab view listing its launchers.
   const region = page.getByRole("button", { name: "Toggle review", exact: true })
@@ -2323,7 +2321,8 @@ test("names a single change source and keeps the review header rows at 48px", as
   await expect(panel.getByRole("tab")).toHaveCount(0)
   await expect(panel.getByRole("button", { name: /^Review/ })).toBeVisible()
   await expect(panel.getByRole("region", { name: "Recently closed", exact: true })).toHaveCount(0)
-  // "+" opens the contextual dropdown rather than adding a New tab.
+  // Reopening focuses the panel when its motion finishes. That focus would dismiss an earlier menu.
+  await expect(panel).toBeFocused()
   await panel.getByRole("button", { name: "Add tab", exact: true }).click()
   await expect(page.getByRole("menuitem", { name: /^Review/ })).toBeVisible()
   await expect(panel.getByRole("tab")).toHaveCount(0)

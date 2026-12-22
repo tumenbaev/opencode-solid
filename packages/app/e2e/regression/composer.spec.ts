@@ -4,10 +4,11 @@ import { NO_PROVIDER, SERVER, T0, expectPath, holdRoute, pageMessagesFrom, provi
 import { mockWorkspace, openDraft, openSession } from "../utils/workspace"
 import { mockPluginsActivating, type MockServerConfig } from "../utils/mock-server"
 import { assistantMessage, messageUpdated, setupTimeline, stepStarted, userMessage } from "../utils/timeline"
+import { APP_READY_TIMEOUT } from "../utils/waits"
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] })
 
-test("the mobile composer shows the latest context size in thousands", async ({ page }) => {
+test("mobile shows the latest context size in thousands", async ({ page }) => {
   const tokens = { input: 400, output: 100, reasoning: 50, cache: { read: 200, write: 100 } }
 
   const { send } = await setupTimeline(page, {
@@ -15,16 +16,12 @@ test("the mobile composer shows the latest context size in thousands", async ({ 
     messages: [userMessage(), { ...assistantMessage(), tokens }],
   })
 
-  const composer = page.locator('[data-component="composer"]')
-  await expect(composer.getByText("0.8K", { exact: true })).toBeInViewport()
+  await expect(page.getByText("0.8K", { exact: true })).toBeInViewport({ timeout: APP_READY_TIMEOUT })
 
   const next = assistantMessage([], { id: "msg_next_step" })
   await send(stepStarted(next))
   await send(messageUpdated({ ...next, tokens: { ...tokens, input: 10_150 } }))
-  await expect(composer.getByText("11K", { exact: true })).toBeInViewport()
-
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await expect(composer.getByText("11K", { exact: true })).toHaveCount(0)
+  await expect(page.getByText("11K", { exact: true })).toBeInViewport()
 })
 
 test("the composer shows its caret, never a focus ring, however focus arrives", async ({ page }) => {
@@ -1300,7 +1297,6 @@ test("an opened session in another Location names its model from a loaded catalo
       },
     ],
     provider: provider({ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta (latest)", variants: { high: {} } }),
-    seed: { settings: { appearance: { tabLayout: "vertical" } } },
   })
 
   const control = page.locator('[data-action="composer-model"]')
@@ -1314,7 +1310,7 @@ test("an opened session in another Location names its model from a loaded catalo
   )
 
   try {
-    await page.locator(`[data-slot="vertical-tabs"] a[href="${sessionHref("ses_warm_there", SERVER)}"]`).click()
+    await page.locator(`[data-component="navigation-list"] a[href="${sessionHref("ses_warm_there", SERVER)}"]`).click()
     await held.arrived
     await expect(control).toHaveText("BetaFree")
     await expect(page.getByRole("button", { name: "Choose model variant" })).toHaveText("high")

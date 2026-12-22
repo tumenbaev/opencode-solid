@@ -503,13 +503,11 @@ export function createTimelineVirtualizer(input: Input) {
 
   onCleanup(() => pendingSizes.clear())
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
-    // Prepended rows can resize more than once as deferred content mounts. Keep
-    // compensating while they remain entirely above the visible content fold.
-    const first = instance.range?.startIndex
-
-    return addedKeys.has(String(item.key))
-      ? item.end <= (instance.scrollOffset ?? 0) + instance.options.scrollMargin
-      : first !== undefined && item.index < first
+    // Use the same reading edge as position restoration. The virtual range
+    // can start on an earlier row whose trailing gap reaches into the viewport.
+    // Compensate only if the row ends before that edge, not if it spans it.
+    const edge = (instance.scrollOffset ?? 0) + instance.options.scrollMargin
+    return item.end <= edge
   }
 
   // Scrolls to a tool call, named by its ID or by the shell ID a backgrounded shell call reports, and expands it and

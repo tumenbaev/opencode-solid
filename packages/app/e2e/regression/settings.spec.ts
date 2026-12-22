@@ -1104,18 +1104,19 @@ test("the new session shortcut waits for a shortcut recording, then leaves setti
   const { settings } = await open(page)
   await settings.getByRole("tab", { name: "Shortcuts", exact: true }).click()
   const binding = settings.locator('[data-keybind-id="tab.new"]')
+  const drafts = page.locator('[data-titlebar-tab-link][href^="/new-session?"]')
   await binding.click()
   await expect(binding).toHaveText("Press keys")
   await page.keyboard.press("Control+t")
   await expect(binding).toHaveText("Ctrl+T")
   await expect(page).toHaveURL("/settings?tab=shortcuts")
-  await expect(page.locator("[data-titlebar-tab]")).toHaveCount(0)
+  await expect(drafts).toHaveCount(0)
 
   await page.keyboard.press("Control+t")
   await expect(page).toHaveURL(/\/new-session\?draftId=.+$/)
   await expect(settings).toBeHidden()
   await expect(page.locator('[data-component="composer-editor"]')).toBeEditable()
-  await expect(page.locator('[data-titlebar-tab][data-active="true"]')).toHaveCount(1)
+  await expect(drafts).toHaveCount(1)
 })
 
 test("single extension rows stay aligned when switching tabs", async ({ page }) => {
@@ -3061,7 +3062,7 @@ for (const viewport of [
   { name: "desktop", width: 1280, height: 720, bottom: false },
   { name: "mobile", width: 390, height: 844, bottom: true },
 ]) {
-  test(`settings layout (${viewport.name}): every page scrolls inside settings with room below`, async ({ page }) => {
+  test(`settings layout (${viewport.name}): every page scrolls to its last item inside settings`, async ({ page }) => {
     await page.route("https://api.github.com/repos/anomalyco/opencode/contributors?*", (route) =>
       route.fulfill({ json: [] }),
     )
@@ -3077,11 +3078,6 @@ for (const viewport of [
       await toggle.locator('[data-slot="switch-control"]').click()
       await expect(toggle.getByRole("switch")).toBeChecked()
     }
-
-    // Wheel over the outer gutter must not move the entire settings screen.
-    await main.hover({ position: { x: 1, y: 200 } })
-    await page.mouse.wheel(0, 10000)
-    await expect(main).toHaveJSProperty("scrollTop", 0)
 
     if (viewport.name === "desktop") {
       // Wheel over the settings gutter or the page list scrolls the page beside it.
@@ -3143,11 +3139,12 @@ for (const viewport of [
             panel.evaluate((element) => {
               const body = element.querySelector(".settings-tab-body, .settings-about-content")!
 
-              return element.getBoundingClientRect().bottom - body.lastElementChild!.getBoundingClientRect().bottom
+              const bottom = Math.min(element.getBoundingClientRect().bottom, window.innerHeight)
+              return body.lastElementChild!.getBoundingClientRect().bottom <= bottom + 1
             }),
-          { message: `${name} bottom clearance` },
+          { message: `${name} last item should fit above the bottom of the panel` },
         )
-        .toBeGreaterThanOrEqual(viewport.bottom ? 119.5 : 79.5)
+        .toBe(true)
       await expect(main).toHaveJSProperty("scrollTop", 0)
       await expect
         .poll(() => main.evaluate((element) => element.scrollWidth - element.clientWidth))

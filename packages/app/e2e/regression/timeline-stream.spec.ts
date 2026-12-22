@@ -19,6 +19,7 @@ import {
   partUpdated,
   reasoningPart,
   renderedPartID,
+  retryAt,
   session,
   sessionID,
   setupTimeline,
@@ -932,7 +933,8 @@ test.describe("live status", () => {
     await expect(working).toBeVisible()
     await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
 
-    await timeline.send(stepStarted(assistant))
+    // A retry reuses the assistant ID, but not the failed attempt's start time.
+    await timeline.send(stepStarted({ ...assistant, time: { created: retryAt } }))
     await expect(retry).toHaveCount(0)
     await expect(page.locator('[data-timeline-row="Thinking"]')).toHaveCount(0)
     await expect(working).toBeVisible()
@@ -1414,16 +1416,17 @@ test.describe("background work", () => {
         .locator(':scope > [data-component="collapsible"] > [data-slot="collapsible-trigger"]')
 
       const call = page.locator('[data-timeline-part-id="prt_far_call"]')
+      const trigger = call.locator('[data-slot="collapsible-trigger"]')
 
-      // The stuck header reserves an extra 6px below its button for the nested call.
+      // The entire click target, including its padding, should sit just below the stuck header.
       const aligned = () =>
         expect
           .poll(async () => {
-            const [header, row] = await Promise.all([group.boundingBox(), call.boundingBox()])
+            const [header, button] = await Promise.all([group.boundingBox(), trigger.boundingBox()])
 
-            return header && row ? Math.round(row.y - (header.y + header.height)) : undefined
+            return header && button ? Math.round(button.y - (header.y + header.height)) : undefined
           })
-          .toBe(6)
+          .toBe(0)
 
       const outcome = page.getByRole("button", { name: "Finished 1 shell", exact: true })
       await expect(outcome).toBeInViewport()
@@ -1433,7 +1436,6 @@ test.describe("background work", () => {
       await notice.click()
 
       await expect(group).toHaveAttribute("aria-expanded", "true")
-      const trigger = call.locator('[data-slot="collapsible-trigger"]')
       await expect(trigger).toHaveAttribute("aria-expanded", "true")
       await expect(trigger).toBeInViewport()
 

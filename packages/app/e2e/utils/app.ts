@@ -1,4 +1,4 @@
-import { expect, type Page, type Request } from "@playwright/test"
+import { expect, type Page, type Request, type Route } from "@playwright/test"
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import { base64Encode, checksum } from "@opencode/util/encode"
 
@@ -224,4 +224,16 @@ export async function holdRoute(
   })
 
   return { requests, arrived: arrived.promise, release: () => released.resolve() }
+}
+
+export async function holdRetriesAfterFailure(page: Page, matches: (url: URL) => boolean, recover: boolean) {
+  const fail = (route: Route) =>
+    route.fulfill({ status: 500, body: "", headers: { "access-control-allow-origin": "*" } })
+
+  // Playwright runs the newest route first. Only the initial failure bypasses the hold.
+  if (!recover) await page.route(matches, fail)
+  const retries = await holdRoute(page, matches)
+  await page.route(matches, fail, { times: 1 })
+
+  return retries
 }

@@ -72,9 +72,10 @@ test("creates a session in a new project and selects its model", async ({ page }
   })
 
   await page.goto("/")
-  const addProject = page.locator('[data-action="home-add-project-row"]')
-  await expectAppVisible(addProject)
-  await addProject.click()
+  const projectsTab = page.getByRole("button", { name: "Projects", exact: true })
+  await expectAppVisible(projectsTab)
+  await projectsTab.click()
+  await page.getByRole("button", { name: "Add project", exact: true }).click()
   const picker = page.getByRole("dialog", { name: "Open project", exact: true })
   await expect(picker.getByRole("combobox")).toHaveValue("")
 

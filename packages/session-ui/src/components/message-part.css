@@ -1532,6 +1532,7 @@
 
   > [data-component="collapsible"].tool-collapsible {
     --tool-content-gap: 8px;
+    --context-group-header-height: calc(28px + var(--tool-content-gap));
     gap: 0px;
 
     > [data-slot="collapsible-trigger"][aria-expanded="true"] {
@@ -1539,14 +1540,14 @@
       top: var(--context-group-sticky-top);
       /* Above nested file headers as they scroll out under this row. */
       z-index: 21;
-      height: calc(28px + var(--tool-content-gap));
+      height: var(--context-group-header-height);
       padding-bottom: var(--tool-content-gap);
       background-color: var(--v2-background-bg-base);
     }
 
     /* Nested sticky file headers stop below the open group header. */
     > [data-slot="collapsible-content"] {
-      --sticky-accordion-top: calc(var(--context-group-sticky-top) + 28px + var(--tool-content-gap));
+      --sticky-accordion-top: calc(var(--context-group-sticky-top) + var(--context-group-header-height));
       position: relative;
       margin-inline-start: 12px;
       padding-inline-start: 12px;

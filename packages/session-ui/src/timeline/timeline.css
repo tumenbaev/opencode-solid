@@ -411,6 +411,7 @@
 
   [data-component="collapsed-tool-group"] > [data-component="collapsible"].tool-collapsible {
     --tool-content-gap: var(--timeline-gap-s);
+    --context-group-header-height: calc(var(--line-height-compact) + 6px + var(--tool-content-gap));
     row-gap: 0;
 
     > [data-slot="collapsible-trigger"] {
@@ -420,7 +421,7 @@
     }
 
     > [data-slot="collapsible-trigger"][aria-expanded="true"] {
-      height: calc(var(--line-height-compact) + 6px + var(--timeline-gap-s));
+      height: var(--context-group-header-height);
       padding-bottom: var(--timeline-gap-s);
       margin-bottom: 0;
     }
@@ -490,12 +491,16 @@
 
   [data-component="context-tool-group-list"]
     [data-slot="context-tool-group-item"]
-    > [data-component="tool-part-wrapper"]
-    > [data-component="collapsible"]
-    > [data-slot="collapsible-trigger"] {
-    height: calc(var(--line-height-compact) + 12px);
-    padding-block: 6px;
-    margin-block: -6px;
+    > [data-component="tool-part-wrapper"] {
+    /* Reveal the whole click target. Its top extends above the wrapper, unlike a sticky file header. */
+    --tool-trigger-inset: 6px;
+    scroll-margin-top: calc(var(--sticky-accordion-top, 0px) + var(--tool-trigger-inset));
+
+    > [data-component="collapsible"] > [data-slot="collapsible-trigger"] {
+      height: calc(var(--line-height-compact) + 2 * var(--tool-trigger-inset));
+      padding-block: var(--tool-trigger-inset);
+      margin-block: calc(-1 * var(--tool-trigger-inset));
+    }
   }
 
   /* An open row's nested content starts the small gap below its header. */

@@ -195,38 +195,26 @@ export function createNewSessionComposerAdapter(props: {
             if (effect.type === "session.create") {
               if (ended.signal.aborted) return
 
-              // The attempt ended first, so the prompt was never sent. The request may have reached the server
-              // before the client gave up on it, leaving an empty Session behind; removing one it never made is
-              // harmless.
-              const discard = () => {
-                if (ended.signal.aborted) void data.session.remove(effect.sessionID).catch(() => undefined)
-              }
-
-              props.start.dispatch(
-                await data.session
-                  .create({
-                    id: effect.sessionID,
-                    agent: selection.agent,
-                    model: {
-                      id: selection.model.modelID,
-                      providerID: selection.model.providerID,
-                      variant: selection.variant,
-                    },
-                    location: { directory: effect.directory },
-                  })
-                  .request.then(
-                    () => {
-                      discard()
-
-                      return { type: "session.created", attempt } as const
-                    },
-                    (error) => {
-                      discard()
-
-                      return { type: "session.failed", attempt, message: errorMessage(language, error) } as const
-                    },
-                  ),
+              const { request } = data.session.create({
+                id: effect.sessionID,
+                agent: selection.agent,
+                model: {
+                  id: selection.model.modelID,
+                  providerID: selection.model.providerID,
+                  variant: selection.variant,
+                },
+                location: { directory: effect.directory },
+              })
+              // Only an attempt that ends while the create is pending needs late cleanup.
+              // Detach before dispatch: successful promotion also ends the attempt.
+              const discard = () => void data.session.remove(effect.sessionID, request).catch(() => undefined)
+              ended.signal.addEventListener("abort", discard, { once: true })
+              const result = await request.then(
+                () => ({ type: "session.created", attempt }) as const,
+                (error) => ({ type: "session.failed", attempt, message: errorMessage(language, error) }) as const,
               )
+              ended.signal.removeEventListener("abort", discard)
+              props.start.dispatch(result)
 
               return
             }

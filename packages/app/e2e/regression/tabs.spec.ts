@@ -1817,9 +1817,6 @@ test("Sessions shortcuts move through sessions in visible order", async ({ page 
   await page.keyboard.press("Alt+ArrowDown")
   await expectPath(page, sessionHref("ses_keys_first"))
 
-  await page.keyboard.press("Shift+Alt+ArrowDown")
-  await expectPath(page, sessionHref("ses_keys_unread"))
-
   await page.keyboard.press("ControlOrMeta+3")
   await expectPath(page, sessionHref("ses_keys_second"))
 

@@ -28,6 +28,8 @@ export const userID = "msg_1000_timeline_user"
 
 export const assistantID = "msg_1001_timeline_assistant"
 
+export const retryAt = 1700000010000
+
 export const title = "Timeline visual stability"
 
 export const model = { providerID: "opencode", modelID: "claude-opus-4-6", variant: "max" }
@@ -609,7 +611,7 @@ export function status(type: SessionStatus["type"], attempt = 1, id = sessionID)
     sessionID: id,
     assistantMessageID: assistantID,
     attempt,
-    at: 1700000010000,
+    at: retryAt,
     error: { type: "provider.error", message: "Rate limited" },
   })
 }
