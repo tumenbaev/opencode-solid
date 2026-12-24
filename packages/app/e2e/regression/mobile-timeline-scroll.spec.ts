@@ -870,7 +870,7 @@ for (const device of ["Pixel 7"]) {
                   ? Array.from({ length: 80 }, (_, index) =>
                       textPart(
                         `prt_lifecycle_${index}`,
-                        `Part ${index}.${index === 46 ? `\n\n![Delayed image](${url})` : ""}`,
+                        `Part ${index}.${index === 36 ? `\n\n![Delayed image](${url})` : ""}`,
                       ),
                     )
                   : [
@@ -934,8 +934,8 @@ for (const device of ["Pixel 7"]) {
               timestamp: restingTimestamp(),
             })
 
-            // Bring the delayed image into the overscan but keep it entirely above the viewport.
-            for (let step = 1; step <= 22; step++)
+            // Drag beyond the ten trailing rows while keeping the delayed image in the leading buffer.
+            for (let step = 1; step <= 32; step++)
               await devtools.send("Input.dispatchTouchEvent", {
                 type: "touchMove",
                 touchPoints: [{ x: point.x, y: point.y + step * 30 }],
@@ -974,7 +974,7 @@ for (const device of ["Pixel 7"]) {
           await expect(anchor).toBeInViewport()
           const before = await anchor.evaluate((element) => element.getBoundingClientRect().top)
           if (detach === "scroll") {
-            const earlier = page.getByText("Part 46.", { exact: true })
+            const earlier = page.getByText("Part 36.", { exact: true })
             await expect(earlier).toBeAttached()
             await expect(earlier).not.toBeInViewport()
           }
