@@ -7,7 +7,8 @@
 [data-slot="model-presets-bolts"] {
   display: inline-flex;
 
-  > * + * {
+  /* A universal sibling selector here makes Chromium restyle unrelated timeline rows on insert/remove. */
+  > :where(:not(:first-child)) {
     margin-inline-start: -5px;
   }
 }
