@@ -4,7 +4,7 @@ import { Keybind } from "@opencode/ui/keybind"
 import { Slash } from "@opencode/ui/slash"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { SessionProgressIndicatorV2 } from "@opencode/session-ui/v2/session-progress-indicator-v2"
-import { createEffect, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js"
+import { createEffect, createSignal, For, Match, onCleanup, Show, Switch, type JSX } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createMobile } from "@/runtime/platform/layout"
 import { formatKeybind } from "@/shell/commands/command"
@@ -13,10 +13,11 @@ import { formatElapsed } from "./activity-chips"
 export type SubagentStatus = "running" | "succeeded" | "failed" | "interrupted"
 
 // A subagent session takes no prompts, so its composer slot is one quiet status line on the timeline's own surface:
-// the run's state and duration, the agent, model and variant, and the way back.
+// the run's state and duration, the agent, model and variant, desktop controls, and the way back.
 export function SubagentBar(props: {
   agent?: string
   model?: { provider?: string; name: string; variant?: string }
+  desktopControls?: JSX.Element
   status?: SubagentStatus
   started: number
   ended?: number
@@ -112,6 +113,12 @@ export function SubagentBar(props: {
             </>
           )}
         </For>
+        <Show when={!mobile()}>
+          <span aria-hidden="true" class="first:hidden last:hidden">
+            ·
+          </span>
+          {props.desktopControls}
+        </Show>
       </div>
       <Button type="button" variant="ghost-faint" size="small" class="shrink-0 gap-1.5 px-1.5" onClick={props.onBack}>
         {language.t("session.child.backToParent")}

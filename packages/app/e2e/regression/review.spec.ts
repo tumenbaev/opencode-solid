@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 import { base64Encode } from "@opencode/util/encode"
 import { SERVER, holdRoute, project, provider } from "../utils/app"
 import { browseFiles, openFileLauncher } from "../utils/side-panel"
+import { assistantMessage, pageMessagesWithUsage, textPart } from "../utils/timeline"
 import { fileDiff, fileNode, openSession } from "../utils/workspace"
 import { expectSessionTitle } from "../utils/waits"
 import { readFile } from "node:fs/promises"
@@ -259,6 +260,7 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
 
   const workspace = await openSession(page, {
     name: "ReviewOpenFile",
+    pageMessages: pageMessagesWithUsage,
     vcsDiff: [fileDiff("src/changed.ts")],
     fileList: (path) =>
       path
@@ -445,6 +447,7 @@ test("context closes the side region only when its button opened it", async ({ p
   // Neither a legacy /btw tab nor Review saved before pinning should keep the region open.
   await openSession(page, {
     name: "ReviewContextOpener",
+    pageMessages: pageMessagesWithUsage,
     seed: {
       storage: {
         "opencode.global.dat:layout": {
@@ -484,112 +487,69 @@ test("context closes the side region only when its button opened it", async ({ p
   await expect(panel.locator("#session-side-panel-review-tab")).toHaveAttribute("aria-selected", "true")
 })
 
-test("context hides zero cost for Go and free models but keeps paid-model cost", async ({ page }) => {
+test("composer context toggle shows usage only when available and opens the usage panel", async ({ page }) => {
   const cases = [
-    { id: "ses_context_free", title: "Free model", model: "free", cost: 0, usage: false, text: "0" },
-    { id: "ses_context_paid", title: "Paid model", model: "paid", cost: 0, usage: false, text: "0·$0.00" },
-    { id: "ses_context_used", title: "Paid usage", model: "paid", cost: 1.25, usage: true, text: "2k·$1.25" },
-    { id: "ses_context_free_used", title: "Free usage", model: "free", cost: 0, usage: true, text: "2k" },
-    { id: "ses_context_mixed", title: "Previously paid", model: "free", cost: 1.25, usage: true, text: "2k·$1.25" },
-    { id: "ses_context_unknown", title: "Unknown pricing", model: "missing", cost: 0, usage: false, text: "0·$0.00" },
-    { id: "ses_context_output", title: "Output pricing", model: "output", cost: 0, usage: false, text: "0·$0.00" },
-    {
-      id: "ses_context_go",
-      title: "Covered by Go",
-      providerID: "opencode-go",
-      model: "paid",
-      cost: 0,
-      usage: true,
-      text: "2k",
-    },
-    {
-      id: "ses_context_go_spend",
-      title: "Go with charges",
-      providerID: "opencode-go",
-      model: "paid",
-      cost: 0.38,
-      usage: true,
-      text: "2k·$0.38",
-    },
-    // The root's model is free, but its subagent spent on a paid model: the family total shows.
-    { id: "ses_context_family", title: "Paid subagent", model: "free", cost: 0, usage: true, text: "2k·$1.25" },
-    // A completed compaction resets the context until the next reply reports usage, as in the TUI.
-    { id: "ses_context_compacted", title: "Compacted", model: "paid", cost: 1.25, usage: true, text: "0·$1.25" },
+    { id: "ses_context_go", title: "Covered by Go", total: 9999, cost: 0, text: "9.9K" },
+    { id: "ses_context_go_spend", title: "Go with charges", total: 15500, cost: 0.38, text: "16K" },
+    { id: "ses_context_empty", title: "No usage", total: 0, cost: 0, text: "" },
+    { id: "ses_context_compacted", title: "Compacted", total: 2000, cost: 1.25, text: "" },
   ]
-
-  const catalog = provider(
-    { id: "free", name: "Free", cost: { input: 0, output: 0 } },
-    { id: "paid", name: "Paid", cost: { input: 1, output: 3 } },
-    { id: "output", name: "Output", cost: { input: 0, output: 1 } },
-  )
+  const catalog = provider({ id: "paid", name: "Paid", cost: { input: 1, output: 3 } })
+  const model = { id: "paid", providerID: "opencode-go" }
 
   await openSession(page, {
-    name: "ContextPricing",
+    name: "ContextUsage",
     provider: {
       ...catalog,
-      all: [...catalog.all, { ...catalog.all[0], id: "opencode-go", name: "OpenCode Go" }],
-      connected: [...catalog.connected, "opencode-go"],
+      all: [...catalog.all, { ...catalog.all[0], id: model.providerID, name: "OpenCode Go" }],
+      connected: [...catalog.connected, model.providerID],
     },
-    sessions: [
-      ...cases.map((item) => ({
-        id: item.id,
-        title: item.title,
-        model: { id: item.model, providerID: item.providerID ?? "opencode" },
-        cost: item.cost,
-      })),
-      {
-        id: "ses_context_family_child",
-        parentID: "ses_context_family",
-        title: "Subagent run",
-        model: { id: "paid", providerID: "opencode" },
-        cost: 1.25,
-      },
-    ],
-    pageMessages: (id) => ({
-      items: cases.flatMap((item): SessionMessageInfo[] =>
-        item.id === id && item.usage
-          ? [
-              {
-                id: `msg_${item.id}`,
-                type: "assistant",
-                agent: "build",
-                model: { id: item.model, providerID: item.providerID ?? "opencode" },
-                tokens: { input: 1500, output: 500, reasoning: 0, cache: { read: 0, write: 0 } },
-                content: [{ type: "text", text: "Done." }],
-                time: { created: 1, completed: 2 },
-              },
-              ...(item.id === "ses_context_compacted"
-                ? [
-                    {
-                      id: `msg_${item.id}_compaction`,
-                      type: "compaction" as const,
-                      status: "completed" as const,
-                      reason: "manual" as const,
-                      summary: "Current state",
-                      time: { created: 3 },
-                    },
-                  ]
-                : []),
-            ]
-          : [],
-      ),
-    }),
+    sessions: cases.map(({ id, title, cost }) => ({ id, title, cost, model })),
+    pageMessages: (id) => {
+      const item = cases.find((entry) => entry.id === id)
+      if (!item) return { items: [] }
+      const items: SessionMessageInfo[] = [
+        {
+          ...assistantMessage([textPart(`prt_${id}`, `Reply: ${item.title}`)], { id: `msg_${id}`, created: 1 }),
+          model,
+          tokens: item.total
+            ? { input: item.total - 500, output: 500, reasoning: 0, cache: { read: 0, write: 0 } }
+            : undefined,
+        },
+      ]
+      if (id === "ses_context_compacted")
+        items.push({
+          id: `msg_${id}_compaction`,
+          type: "compaction",
+          status: "completed",
+          reason: "manual",
+          summary: "Current state",
+          time: { created: 2000 },
+        })
+      return { items }
+    },
   })
-  const button = page.getByRole("button", { name: "Toggle session context", exact: true })
+  const controls = page.locator('[data-slot="composer-controls"]')
+  const button = controls.getByRole("button", { name: "Toggle session context", exact: true })
 
   for (const item of cases) {
     await page.locator("[data-titlebar-tab-slot]", { hasText: item.title }).click()
     await expectSessionTitle(page, item.title)
-    await expect(button).toHaveText(item.text)
-
-    if (item.providerID === "opencode-go") {
-      await button.click()
-      const panel = page.locator('[data-slot="session-usage-content"]')
-
-      await expect(panel.getByText("OpenCode Go", { exact: true })).toBeVisible()
-      await expect(panel.getByText("Total Cost", { exact: true })).toBeVisible({ visible: item.cost > 0 })
-      await button.click()
+    await expect(page.getByText(`Reply: ${item.title}`, { exact: true })).toBeVisible()
+    if (!item.text) {
+      await expect(button).toHaveCount(0)
+      continue
     }
+    await expect(button).toHaveText(item.text)
+    await expect(button).toHaveAttribute("aria-expanded", "false")
+    await button.click()
+    await expect(button).toHaveAttribute("aria-expanded", "true")
+    const panel = page.locator('[data-slot="session-usage-content"]')
+    await expect(page.getByRole("tab", { name: "Context", exact: true })).toHaveAttribute("aria-selected", "true")
+    await expect(panel.getByText("OpenCode Go", { exact: true })).toBeVisible()
+    await expect(panel.getByText("Total Cost", { exact: true })).toBeVisible({ visible: item.cost > 0 })
+    await button.click()
+    await expect(button).toHaveAttribute("aria-expanded", "false")
   }
 })
 
@@ -830,6 +790,7 @@ test("rereads a file each time an artifact link opens it", async ({ page }) => {
       type: "assistant",
       agent: "build",
       model: { id: "test", providerID: "opencode" },
+      tokens: { input: 1500, output: 500, reasoning: 0, cache: { read: 0, write: 0 } },
       content: [{ type: "text", text: "Updated [shopping.txt](shopping.txt)." }],
       time: { created: 2, completed: 3 },
     },
@@ -1867,6 +1828,7 @@ test("restores review state and the side-panel tab per session", async ({ page }
   await openSession(page, {
     name: "ReviewState",
     sessions,
+    pageMessages: pageMessagesWithUsage,
     vcs: { current: "feature", default: "dev" },
     vcsDiff: ({ mode }) =>
       mode === "branch"

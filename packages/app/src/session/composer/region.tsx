@@ -15,6 +15,7 @@ import { setCursorPosition } from "@/composer/editor/dom"
 import { promptLength } from "@/composer/prompt-parts"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
+import { PluginSlot } from "@/runtime/plugin/render"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { showToast } from "@/shell/notifications/toast"
@@ -450,7 +451,7 @@ export type ActiveSessionRegionModel = ReturnType<typeof createActiveSessionRegi
 
 export function ActiveSessionComposerRegion(props: {
   session: SessionModel
-  /** The routed session as plugins see it, for their composer pills. */
+  /** The routed session as plugins see it, for their composer pills and controls. */
   view: Accessor<MountedSession>
   screen: SessionScreen
   model: SessionComposerController
@@ -650,6 +651,19 @@ export function ActiveSessionComposerRegion(props: {
 
   const freeLimit = useFreeLimit(() => props.model.composer.model.paid)
 
+  const desktopControls = (placement: "composer" | "subagent") => (
+    <PluginSlot
+      at="session.composer.controls"
+      input={{
+        placement,
+        screen: props.screen,
+        get session() {
+          return props.view()
+        },
+      }}
+    />
+  )
+
   return (
     <SessionComposerRegion
       controller={props.model.region}
@@ -659,6 +673,7 @@ export function ActiveSessionComposerRegion(props: {
             <SubagentBar
               agent={info().agent}
               model={subagentModel()}
+              desktopControls={desktopControls("subagent")}
               status={subagentStatus()}
               started={info().time.created}
               ended={subagentStatus() === "running" ? undefined : (info().time.idle ?? info().time.updated)}
@@ -720,6 +735,7 @@ export function ActiveSessionComposerRegion(props: {
                 <VoiceComposer session={props.session.data.info()}>
                   <Composer
                     model={props.model.composer}
+                    desktopControls={desktopControls("composer")}
                     borderUnderlay
                     readOnly={props.model.queue.undoing()}
                     suggestionBoundary={props.suggestionBoundary}

@@ -1,10 +1,9 @@
 import { createMemo, For, lazy, Show, Suspense, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
-import { lastAssistantWithUsage } from "@opencode/client/solid"
-import { TokenUsage } from "@opencode/schema/token-usage"
 import { Tabs } from "@opencode/ui/tabs"
 import { Icon } from "@opencode/ui/icon"
 import { Panel, type PanelSidebar, type PanelTab, type MountedSession, type SessionScreen } from "@opencode/plugin/gui"
+import { contextUsage } from "@opencode/plugin/gui/builtin"
 import { useLanguage } from "@/runtime/i18n/language"
 import { reserveToastSpace } from "@/shell/notifications/toast"
 import { usePluginHost } from "./host"
@@ -63,20 +62,7 @@ export function MobileViewTabs(props: {
 }): JSX.Element {
   const language = useLanguage()
 
-  const contextUsage = createMemo(() => {
-    const { id, server } = props.session
-
-    if (!id) return
-
-    const data = server.data.session
-    const message = lastAssistantWithUsage(data.message.list(id), data.get(id)?.revert?.messageID)
-
-    if (!message) return
-
-    const total = TokenUsage.total(message.tokens)
-
-    return total < 10_000 ? `${(Math.floor(total / 100) / 10).toFixed(1)}K` : `${Math.round(total / 1_000)}K`
-  })
+  const usage = createMemo(() => contextUsage(props.session))
 
   const [store, setStore] = createStore<{
     open: boolean
@@ -126,7 +112,7 @@ export function MobileViewTabs(props: {
             onClick={() => props.onSelect("session")}
           >
             <bdi dir="ltr" class="font-mono text-[13px] font-normal leading-[var(--line-height-compact)]">
-              {contextUsage() ?? language.t("session.tab.usagePlaceholder")}
+              {usage() ?? language.t("session.tab.usagePlaceholder")}
             </bdi>
           </Tabs.Trigger>
           <For each={props.views.tabs()}>

@@ -575,7 +575,7 @@ function MessageTimelineView(
                   </Show>
                 </>
               }
-              actions={(fit) => (
+              actions={
                 <Show when={sessionID()} keyed>
                   {(_id) => (
                     <>
@@ -592,9 +592,6 @@ function MessageTimelineView(
                           get active() {
                             return props.active !== false
                           },
-                          get compact() {
-                            return fit.compact
-                          },
                         }}
                       />
                       <SessionHeaderSpacer visible={props.reserveReviewToggle} />
@@ -602,7 +599,7 @@ function MessageTimelineView(
                     </>
                   )}
                 </Show>
-              )}
+              }
             >
               <Show when={parentID() && childTitle()}>
                 {(value) => (

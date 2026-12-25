@@ -16,9 +16,9 @@ const location = (session: MountedSession) => (session.directory ? { directory: 
 /**
  * Loads the provider and model catalogs of the routed session's location. A detached view loads nothing; once
  * selected again it loads if its target changed, the server reconnected, or the last load failed. A cold Location's
- * 503 retries with backoff. `retry` loads a failed catalog again, for when the user opens the context view.
+ * 503 retries with backoff.
  */
-export function syncCatalog(session: Accessor<MountedSession>, active: Accessor<boolean> = () => true) {
+export function syncCatalog(session: Accessor<MountedSession>, active: Accessor<boolean>) {
   const machine = { state: createCatalogState<Data>() }
   // Cancels an attempt's load (its timeout, and the lists after `syncInfo`) or its retry timer.
   const pending = new Map<number, () => void>()
@@ -95,8 +95,6 @@ export function syncCatalog(session: Accessor<MountedSession>, active: Accessor<
     },
   )
   onCleanup(() => dispatch({ type: "disposed" }))
-
-  return { retry: () => dispatch({ type: "retry.requested" }) }
 }
 
 function lists(data: Data, ref: { directory: string }) {

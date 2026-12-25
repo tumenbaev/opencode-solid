@@ -715,6 +715,10 @@ export function assistantMessage(
   return message
 }
 
+export function pageMessagesWithUsage(id: string) {
+  return { items: [assistantMessage([], { id: `msg_${id}` })] }
+}
+
 export function userText(text: string, input: Partial<Omit<TextSeed, "type" | "text">> = {}): TextSeed {
   return { id: "prt_user_text", type: "text", text, ...input }
 }

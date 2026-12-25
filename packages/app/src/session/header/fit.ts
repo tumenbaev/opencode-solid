@@ -1,13 +1,7 @@
 import { createSignal, onCleanup, onMount, untrack } from "solid-js"
-import {
-  headerFitCollapse,
-  headerFitCompact,
-  INITIAL_HEADER_FIT_STATE,
-  transitionHeaderFit,
-  type HeaderFitState,
-} from "./fit-machine"
+import { headerFitCollapse, INITIAL_HEADER_FIT_STATE, transitionHeaderFit, type HeaderFitState } from "./fit-machine"
 
-/** Fits the location names, then the actions' details, before allowing the session title to truncate. */
+/** Fits the location names before allowing the session title to truncate. */
 export function createSessionHeaderFit() {
   const [state, setState] = createSignal<HeaderFitState>(INITIAL_HEADER_FIT_STATE)
   let root!: HTMLDivElement
@@ -17,23 +11,19 @@ export function createSessionHeaderFit() {
     const measured = {
       type: "measured" as const,
       locationWidth: 0,
+      triggerWidth: 0,
       titleBoxWidth: 0,
       titleWidth: 0,
       projectWidth: 0,
       worktreeWidth: 0,
       hasWorktree: false,
       limit: 0,
-      hasActions: false,
-      actionsWidth: 0,
     }
-
-    const settled = { type: "compact.settled" as const, actionsWidth: 0 }
 
     const fit = () => {
       const location = root.querySelector<HTMLElement>(".session-header-location")
       const title = root.querySelector<HTMLElement>(".session-header-title")
       const measure = root.querySelector<HTMLElement>(".session-header-title-measure > span")
-      const actions = root.querySelector<HTMLElement>(".session-header-actions")
       const trigger = root.querySelector<HTMLElement>('[data-slot="session-location-trigger"]')
       const project = trigger?.querySelector<HTMLElement>('[data-slot="session-location-project"]')
       const worktree = trigger?.querySelector<HTMLElement>('[data-slot="session-location-worktree"]')
@@ -45,6 +35,7 @@ export function createSessionHeaderFit() {
       const max = getComputedStyle(location).maxInlineSize
 
       measured.locationWidth = location.getBoundingClientRect().width
+      measured.triggerWidth = trigger.getBoundingClientRect().width
       measured.titleBoxWidth = title.getBoundingClientRect().width
       measured.titleWidth = measureTitleWidth(title, measure)
       measured.projectWidth = project.getBoundingClientRect().width + gap
@@ -54,20 +45,12 @@ export function createSessionHeaderFit() {
         max === "none"
           ? Number.POSITIVE_INFINITY
           : Number.parseFloat(max) * (max.endsWith("%") ? root.getBoundingClientRect().width / 100 : 1)
-      measured.hasActions = !!actions
-      measured.actionsWidth = actions?.getBoundingClientRect().width ?? 0
 
       const current = untrack(state)
       const next = transitionHeaderFit(current, measured)
 
       if (next === current) return
-      // Compact actions render synchronously, so measuring them now records what compacting freed, even when no
-      // observer would fire again.
       setState(next)
-
-      if (next.status !== "compact" || next.expandedWidth === undefined) return
-      settled.actionsWidth = actions?.getBoundingClientRect().width ?? 0
-      setState(transitionHeaderFit(next, settled))
     }
 
     const resize = new ResizeObserver(fit)
@@ -97,10 +80,6 @@ export function createSessionHeaderFit() {
     ref: (element: HTMLDivElement) => (root = element),
     get collapse() {
       return headerFitCollapse(state())
-    },
-    /** The title does not fit even with the location collapsed, so the actions show without their details. */
-    get compact() {
-      return headerFitCompact(state())
     },
   }
 }

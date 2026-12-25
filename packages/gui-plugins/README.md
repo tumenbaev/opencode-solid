@@ -96,6 +96,8 @@ export default setup
 
 Composer notes can reference subjects outside workspace lines: an empty `comment` attaches only the subject; optional `title` and `subtitle` affect display, not the subject. For selected text, check `screen.composer.quotable()` and call `screen.composer.quote(text)` during the click. It appends editable `> ` lines and focuses the prompt on the next line.
 
+Use `BuiltinSlot` at `session.composer.controls` for desktop controls after the model selectors (`placement: "composer"`) or the model in a subagent's status line (`placement: "subagent"`). Read `input.session` where you use it so the control follows the route. The `contextUsage(input.session)` helper from `@opencode/plugin/gui/builtin` returns the same compact token count as the mobile session tab, or `undefined` when no usage is available.
+
 ## Stored state
 
 Declare `Store.global` or `Store.session` in the definition. Global stores load before setup; session stores and runtime-key `ctx.storage.store` values can be undefined until loaded. Updates wait for loading and apply in call order. `update` mutates a draft and returns nothing; use `set` to replace it.

@@ -69,7 +69,7 @@ describe("catalog sync", () => {
     expect(last.effects).toEqual([])
   })
 
-  test("a failed catalog loads again when the view is selected again or the user asks", () => {
+  test("a failed catalog loads again when the context panel is reopened", () => {
     const failed = play(
       createCatalogState(),
       { type: "input.changed", active: true, target: repo },
@@ -86,11 +86,6 @@ describe("catalog sync", () => {
     )
 
     expect(loads(reselected.effects)).toEqual(["2:/repo"])
-
-    const retried = play(failed.state, { type: "retry.requested" })
-
-    expect(loads(retried.effects)).toEqual(["2:/repo"])
-    expect(play(retried.state, { type: "retry.requested" }).state).toBe(retried.state)
   })
 
   test("a superseded target cancels its load and ignores the late result", () => {

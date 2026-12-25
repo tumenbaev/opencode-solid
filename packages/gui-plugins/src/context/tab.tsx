@@ -12,7 +12,8 @@ import { useI18n } from "@opencode/ui/context/i18n"
 import { File } from "@opencode/session-ui/file"
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import { lastAssistantWithUsage } from "@opencode/client/solid"
-import { createKeyed, usePlugin, type MountedSession } from "@opencode/plugin/gui"
+import { TokenUsage } from "@opencode/schema/token-usage"
+import { createKeyed, usePanel, usePlugin, type MountedSession } from "@opencode/plugin/gui"
 import { catalogModel, syncCatalog } from "./catalog"
 import { fetchSessionExport, sessionExportFilename } from "./export"
 import { createSessionContextFormatter } from "./format"
@@ -90,7 +91,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
   const system = ctx.system
   const i18n = useI18n()
   const data = () => props.session.server.data
-  syncCatalog(() => props.session)
+  syncCatalog(() => props.session, usePanel().visible)
 
   const info = createMemo(() => (props.session.id ? data().session.get(props.session.id) : undefined))
 
@@ -114,19 +115,14 @@ export default function SessionContextTab(props: { session: MountedSession }) {
       }),
   )
 
-  // Same step as the TUI and the header button: after the last completed compaction and before an undo boundary.
+  // Same step as the TUI and the composer: after the last completed compaction and before an undo boundary.
   const context = createMemo(() => {
     const message = lastAssistantWithUsage(messages(), info()?.revert?.messageID)
 
     if (!message) return
     const entry = catalogModel(props.session, message.model)
 
-    const total =
-      message.tokens.input +
-      message.tokens.output +
-      message.tokens.reasoning +
-      message.tokens.cache.read +
-      message.tokens.cache.write
+    const total = TokenUsage.total(message.tokens)
 
     return {
       message,

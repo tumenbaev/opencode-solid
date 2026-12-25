@@ -37,8 +37,6 @@ export type CatalogEvent<Data> =
   /** The load hung past `CATALOG_LOAD_TIMEOUT_MS`. The data layer joins a load in flight, so retrying would wait on it. */
   | { readonly type: "load.timed-out"; readonly attempt: number }
   | { readonly type: "retry.due"; readonly attempt: number }
-  /** The user opened the context view; a failed catalog loads again. */
-  | { readonly type: "retry.requested" }
   | { readonly type: "disposed" }
 
 export type CatalogEffect<Data> =
@@ -84,19 +82,13 @@ export function transitionCatalog<Data>(state: CatalogState<Data>, event: Catalo
     }
   }
 
-  if (event.type === "retry.due") {
-    if (state.phase.kind !== "retrying" || state.phase.attempt !== event.attempt || !state.target)
-      return { state, effects: [] }
+  if (state.phase.kind !== "retrying" || state.phase.attempt !== event.attempt || !state.target)
+    return { state, effects: [] }
 
-    return {
-      state: { ...state, phase: { kind: "loading", attempt: event.attempt, retries: state.phase.retries } },
-      effects: [{ type: "load", attempt: event.attempt, target: state.target }],
-    }
+  return {
+    state: { ...state, phase: { kind: "loading", attempt: event.attempt, retries: state.phase.retries } },
+    effects: [{ type: "load", attempt: event.attempt, target: state.target }],
   }
-
-  if (state.phase.kind !== "failed" || !state.target) return { state, effects: [] }
-
-  return load(state, state.target)
 }
 
 function inputChanged<Data>(

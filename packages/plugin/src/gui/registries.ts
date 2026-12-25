@@ -893,12 +893,6 @@ export interface SlotMap {
     readonly session: MountedSession
     /** The timeline is the one on screen. */
     readonly active: boolean
-    /**
-     * The title does not fit beside the actions, even with the location collapsed. Show the compact form of what you
-     * render, without its details (for example an icon that opens them in a menu), so the title keeps the room. The
-     * header returns to false once the title fits beside your expanded content again.
-     */
-    readonly compact: boolean
   }
   /**
    * Items in the project/location menu, after its location details. Omitted on loading headers without a screen.
@@ -1077,8 +1071,8 @@ export const CodeBlockAction = Registry.define<CodeBlockAction>("code-block-acti
  * The registry of content for the host's slots (`SlotMap`).
  *
  * @example
- * ```ts
- * ctx.add(Slot, { at: "session.header", render: (input) => <Usage session={input.session} /> })
+ * ```tsx
+ * ctx.add(Slot, { at: "session.header", render: (input) => <span>{input.session.id}</span> })
  * ```
  */
 export const Slot = Registry.define<Slot>("slot")

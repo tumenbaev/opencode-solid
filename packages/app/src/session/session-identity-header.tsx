@@ -78,8 +78,7 @@ export function SessionHeaderLayout(
   props: ParentProps<{
     title: string | undefined
     location: JSX.Element
-    /** Receives the fit: `compact` while the title needs the room the actions' details take. */
-    actions?: (fit: { readonly compact: boolean }) => JSX.Element
+    actions?: JSX.Element
   }>,
 ) {
   const fit = createSessionHeaderFit()
@@ -94,7 +93,7 @@ export function SessionHeaderLayout(
           </span>
           {props.children}
         </div>
-        <Show when={props.actions}>{(actions) => <div class="session-header-actions">{actions()(fit)}</div>}</Show>
+        <Show when={props.actions}>{(actions) => <div class="session-header-actions">{actions()}</div>}</Show>
       </div>
     </SessionHeaderCollapse.Provider>
   )

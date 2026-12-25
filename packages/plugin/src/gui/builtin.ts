@@ -1,6 +1,8 @@
 // The parts of the SDK only the app's built-in plugins use, for workspace imports only: `tsconfig.build.json` leaves it
 // out of `dist`, and `script/pack.ts` exports it as `null`. Public SDK modules never import it.
 
+import { lastAssistantWithUsage } from "@opencode/client/solid"
+import { TokenUsage } from "@opencode/schema/token-usage"
 import type { Schema } from "effect"
 import type { Context } from "./context.js"
 import {
@@ -13,7 +15,16 @@ import {
   type StoreDeclaration,
   type StoreFrom,
 } from "./core.js"
-import type { Desktop, Layout, Locale, OpenOptions, SessionRef, StorageScope, StoreOptions } from "./host-apis.js"
+import type {
+  Desktop,
+  Layout,
+  Locale,
+  MountedSession,
+  OpenOptions,
+  SessionRef,
+  StorageScope,
+  StoreOptions,
+} from "./host-apis.js"
 import type { Command, IconName, Panel, PanelTab, SlotMap } from "./registries.js"
 import { type JSX } from "solid-js"
 
@@ -136,8 +147,37 @@ export interface BuiltinPanel extends Panel {
  */
 export const BuiltinPanel = Registry.define<BuiltinPanel>("panel")
 
+/**
+ * The compact token count shared by the mobile session tab and desktop context toggle.
+ * Read it in a memo or a `Show` so the transcript is only tracked while the control is mounted.
+ *
+ * @param session - The routed session, read from the current render input.
+ * @returns The formatted count, or `undefined` when no assistant step reports usage in the current context.
+ *
+ * @example
+ * ```ts
+ * const usage = createMemo(() => contextUsage(input.session))
+ * ```
+ */
+export function contextUsage(session: MountedSession) {
+  const { id, server } = session
+  if (!id) return
+
+  const data = server.data.session
+  const message = lastAssistantWithUsage(data.message.list(id), data.get(id)?.revert?.messageID)
+  if (!message) return
+
+  const total = TokenUsage.total(message.tokens)
+  return total < 10_000 ? `${(Math.floor(total / 100) / 10).toFixed(1)}K` : `${Math.round(total / 1_000)}K`
+}
+
 /** The slots of `SlotMap`, and those only built-ins fill. */
 export interface BuiltinSlotMap extends SlotMap {
+  /** Desktop controls after the model selectors or in the status line that replaces the composer. */
+  readonly "session.composer.controls": SlotMap["session.panel.end"] & {
+    /** `composer` for the prompt toolbar, `subagent` for the compact, read-only status line. */
+    readonly placement: "composer" | "subagent"
+  }
   /** Items after Copy branch name in the branch submenu. Only rendered for a named branch with an owning screen. */
   readonly "session.location.branch.menu": SlotMap["session.location.menu"]
   /** Items after the host's copy and reveal actions in the session directory's path submenu. Requires an owning screen. */

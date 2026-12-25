@@ -1,16 +1,15 @@
 import { lazy, onCleanup, Show, Suspense } from "solid-js"
-import { Slot, usePanel, type Plugin } from "@opencode/plugin/gui"
-import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
+import { usePanel, type Plugin } from "@opencode/plugin/gui"
+import { BuiltinPanel, BuiltinSlot, contextUsage, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
+import { Button } from "@opencode/ui/button"
 import type definition from "./index"
-import { SessionContextUsage } from "./indicator"
 
 const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const SessionContextTab = lazy(() => import("./tab"))
   // Compile the tab while the app idles, so the first open renders at once.
   onCleanup(onIdle(() => void SessionContextTab.preload()))
 
-  // One tab object for every session, so neither strip updates nor a session switch remount its trigger; the label
-  // reads the routed session from its state.
+  // One tab object for every session, so neither strip updates nor a session switch remount its trigger.
   const tab: BuiltinPanelTab = {
     id: "main",
     get title() {
@@ -19,20 +18,37 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     draggable: false,
     first: true,
     fallback: true,
-    label: (state) => (
-      <div class="flex items-center gap-2">
-        <SessionContextUsage session={state.session} variant="indicator" />
-        <div>{ctx.t("tab.title")}</div>
-      </div>
-    ),
   }
 
-  ctx.add(Slot, {
-    at: "session.header",
-    order: 10,
-    render: (input) => (
-      <SessionContextUsage session={input.session} active={input.active} placement="bottom" compact={input.compact} />
-    ),
+  ctx.add(BuiltinSlot, {
+    at: "session.composer.controls",
+    render: (input) => {
+      const subagent = input.placement === "subagent"
+      const key = `${ctx.id}:main`
+
+      return (
+        <Show when={contextUsage(input.session)}>
+          {(tokens) => (
+            <Button
+              type="button"
+              variant={subagent ? "ghost-faint" : "ghost-muted"}
+              size={subagent ? "small" : "normal"}
+              flush={subagent ? "start" : undefined}
+              class="shrink-0 ![font-weight:440]"
+              classList={{ "text-[12px] [--button-v2-inset:6px]": subagent }}
+              aria-label={ctx.t("usage.toggle")}
+              aria-description={tokens()}
+              aria-expanded={ctx.layout.state(key, input.session) === "visible"}
+              onClick={() => ctx.layout.toggle(key, input.session)}
+            >
+              <bdi dir="ltr" class="font-sans">
+                {tokens()}
+              </bdi>
+            </Button>
+          )}
+        </Show>
+      )
+    },
   })
 
   ctx.add(

@@ -109,6 +109,7 @@ export type ComposerEditorProps = {
   /** The model control sets the variant and speed itself, so their own selects stay out of the composer. */
   modelControlTunes?: boolean
   mobileControls?: JSX.Element
+  desktopControls?: JSX.Element
   attachKeybind?: string[]
   attachShortcut?: string
   alternateKeybind?: string[]
@@ -661,6 +662,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   )}
                 </Show>
               </Show>
+              {props.desktopControls}
             </div>
           </div>
           <Show when={touchStop()}>

@@ -16,6 +16,7 @@ import {
 import { openFileLauncher } from "../utils/side-panel"
 import { mockServers } from "../utils/mock-server"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
+import { pageMessagesWithUsage } from "../utils/timeline"
 import { fileNode, mockWorkspace, openSession } from "../utils/workspace"
 import { expectSessionTitle } from "../utils/waits"
 
@@ -1499,7 +1500,11 @@ test("⌘W in a focused Context tab closes it, then the panel, and keeps the ses
   await page.setViewportSize({ width: 1440, height: 900 })
   const alpha = { id: "ses_side_context_alpha", title: "Side context alpha" }
   const beta = { id: "ses_side_context_beta", title: "Side context beta" }
-  await openSession(page, { name: "SideCloseContext", sessions: [alpha, beta] })
+  await openSession(page, {
+    name: "SideCloseContext",
+    sessions: [alpha, beta],
+    pageMessages: pageMessagesWithUsage,
+  })
 
   const panel = page.locator("#review-panel")
   const toggle = page.getByRole("button", { name: "Toggle review", exact: true })

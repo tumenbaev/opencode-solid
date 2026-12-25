@@ -120,28 +120,52 @@ test("shows the parent session's side panel tabs in a subagent", async ({ page }
   const side = page.locator('[data-pane-content="side"]')
   const strip = side.getByRole("tab")
 
-  const expectParentStrip = async () => {
-    await expect(strip).toHaveText(["README.md", "notes.md"])
-    await expect(side.getByRole("tab", { name: "notes.md", exact: true })).toHaveAttribute("aria-selected", "true")
+  const expectParentStrip = async (selected: string) => {
+    await expect(strip).toHaveText(["Review", "README.md", "notes.md"])
+    await expect(side.getByRole("tab", { name: selected, exact: true })).toHaveAttribute("aria-selected", "true")
   }
 
   await page.goto(sessionHref(parentID))
   await expectSessionTitle(page, parentTitle)
-  await expectParentStrip()
+  await expectParentStrip("notes.md")
 
   await page.locator(`a[href="${sessionHref(childID)}"]`).click()
   await expectSessionTitle(page, taskDescription)
-  await expectParentStrip()
+  await expectParentStrip("notes.md")
 
   // A tab picked in the subagent is the parent's too.
   await side.getByRole("tab", { name: "README.md", exact: true }).click()
-  await expect(side.getByRole("tab", { name: "README.md", exact: true })).toHaveAttribute("aria-selected", "true")
+  await expectParentStrip("README.md")
   await page.locator('[data-slot="session-title-parent"]').click()
   await expectSessionTitle(page, parentTitle)
-  await expect(side.getByRole("tab", { name: "README.md", exact: true })).toHaveAttribute("aria-selected", "true")
-  await expect(strip).toHaveText(["README.md", "notes.md"])
+  await expectParentStrip("README.md")
 
   expect(await storedStrips(page)).toEqual([parentStrip])
+})
+
+test("the subagent status line opens the child's context in the shared side panel", async ({ page }) => {
+  const reply = {
+    ...assistantMessage([], { id: "msg_child" }),
+    tokens: { input: 2100, output: 400, reasoning: 0, cache: { read: 0, write: 0 } },
+  }
+  await setup(page, undefined, 0, {
+    pageMessages: (id) => ({ items: id === childID ? [reply] : parentMessages() }),
+  })
+  await openChildFromParent(page)
+
+  const bar = page.locator('[data-component="subagent-bar"]')
+  const toggle = bar.getByRole("button", { name: "Toggle session context", exact: true })
+  await expect(toggle).toHaveText("2.5K")
+  await toggle.click()
+
+  const panel = page.locator('[data-slot="session-usage-content"]')
+  await expect(panel.getByText(childTitle, { exact: true })).toBeVisible()
+  await toggle.click()
+  await expect(panel).toBeHidden()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(bar).toBeVisible()
+  await expect(toggle).toHaveCount(0)
 })
 
 test("navigates from a running subagent card without a background control", async ({ page }) => {

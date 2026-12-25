@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
+import { Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMobile } from "@/runtime/platform/layout"
 import { usePlatform } from "@/runtime/platform/platform"
@@ -36,6 +36,7 @@ import {
 export function Composer(props: {
   class?: string
   model: ComposerModel
+  desktopControls?: JSX.Element
   borderUnderlay?: boolean
   readOnly?: boolean
   suggestionBoundary?: () => HTMLElement | undefined
@@ -97,6 +98,7 @@ export function Composer(props: {
         class={props.class}
         modelControlsVisible={!props.model.model.loading || !!props.model.model.preview}
         modelControlTunes={presetMenu()}
+        desktopControls={<Show when={!mobile()}>{props.desktopControls}</Show>}
         mobileControls={
           <Show when={platform.platform === "web" && mobile()}>
             <Button
