@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { SERVER, holdRoute } from "../utils/app"
+import { openFileLauncher } from "../utils/side-panel"
 import { installSseTransport } from "../utils/sse-transport"
 import { terminalScreen, terminalText } from "../utils/terminal"
 import { openSession } from "../utils/workspace"
@@ -133,7 +134,7 @@ test("a terminal another client creates joins the strip without taking it over",
   const { persistentPty } = await openSession(page, { name: "Terminals", persistentPty: {} })
 
   await openSide(page)
-  await side(page).getByRole("button", { name: /^Open file/ }).click()
+  await openFileLauncher(side(page))
   await expect(side(page).getByRole("tab", { name: "Open file", exact: true })).toHaveAttribute("aria-selected", "true")
   persistentPty.add({ id: "pty_remote", sessionID: SESSION, title: "Remote shell", output: "from-elsewhere\r\n" })
 
@@ -150,9 +151,8 @@ test("a new terminal opens focused, takes control, and streams input and output"
   const { persistentPty } = await openSession(page, { name: "Terminals", persistentPty: {} })
 
   await openSide(page)
-  await side(page)
-    .getByRole("button", { name: /^Terminal/ })
-    .click()
+  await side(page).getByRole("button", { name: "Add tab", exact: true }).click()
+  await page.getByRole("menuitem", { name: /^Terminal/ }).click()
 
   await expect(side(page).getByRole("tab", { name: "Terminal 1", exact: true })).toHaveAttribute(
     "aria-selected",
@@ -203,7 +203,11 @@ test("the New terminal shortcut creates the next numbered terminal", async ({ pa
 
 // Closing the palette returns focus to the composer while the terminal is still being created.
 test("New terminal from the command palette opens the terminal focused", async ({ page }) => {
-  const { persistentPty, editor } = await openSession(page, { name: "Terminals", persistentPty: {}, seed: { tabs: [] } })
+  const { persistentPty, editor } = await openSession(page, {
+    name: "Terminals",
+    persistentPty: {},
+    seed: { tabs: [] },
+  })
 
   await editor.click()
   await page.keyboard.press("Control+Shift+P")
@@ -461,9 +465,10 @@ test("a server without persistent terminals offers no terminal commands", async 
   const { editor } = await openSession(page, { name: "Terminals", persistentPty: { capability: false } })
 
   await openSide(page)
-  const launchers = side(page)
-  await expect(launchers.getByRole("button", { name: /^Open file/ })).toBeVisible()
-  await expect(launchers.getByRole("button", { name: /^Terminal/ })).toHaveCount(0)
+  await side(page).getByRole("button", { name: "Add tab", exact: true }).click()
+  await expect(page.getByRole("menuitem", { name: /^Open file/ })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: /^Terminal/ })).toHaveCount(0)
+  await page.keyboard.press("Escape")
 
   await editor.click()
   await page.keyboard.type("/")

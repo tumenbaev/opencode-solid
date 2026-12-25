@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import { fileDiff, fileNode, openSession } from "../utils/workspace"
-import { openReviewLauncher, storedStrips } from "../utils/side-panel"
+import { openFileLauncher, storedStrips } from "../utils/side-panel"
 import { expectSessionTitle } from "../utils/waits"
 import { base64Encode } from "@opencode/util/encode"
 
@@ -22,7 +22,6 @@ test("review content stays aligned with the side region in both directions", asy
   await openSession(page, { name: "SideStack", vcsDiff: diffs, seed: { tabs: [] } })
   const toggle = page.getByRole("button", { name: "Toggle review" })
   await toggle.click()
-  await openReviewLauncher(page.locator("#review-panel"))
   await expectTreeSentinel(page)
 
   for (const direction of ["ltr", "rtl"] as const) {
@@ -69,11 +68,13 @@ test("clicking + opens the contextual launcher dropdown in the targeted pane wit
   await expect(split.getByRole("tab", { name: "notes.md", exact: true })).toHaveAttribute("aria-selected", "true")
 
   await side.getByRole("button", { name: "Add tab", exact: true }).click()
-  await page.getByRole("menuitem", { name: /^Review/ }).click()
-  await expect(side.getByRole("tab", { name: /^Review/ })).toHaveAttribute("aria-selected", "true")
+  await expect(page.getByRole("menuitem", { name: /^Open file/ })).toBeVisible()
+  await expect(page.getByRole("menuitem", { name: /^Review/ })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(side.getByRole("tab", { name: "README.md", exact: true })).toHaveAttribute("aria-selected", "true")
   await expect(side.getByRole("tab", { name: "New tab", exact: true })).toHaveCount(0)
 
-  // Already-open Review is hidden in the "+" menu; right-click also opens the menu.
+  // Review is pinned in the side pane; right-click also opens the split pane's menu.
   await split.getByRole("button", { name: "Add tab", exact: true }).click({ button: "right" })
   await expect(page.getByRole("menuitem", { name: /^Review/ })).toHaveCount(0)
   await page.getByRole("menuitem", { name: /^Open file/ }).click()
@@ -81,9 +82,8 @@ test("clicking + opens the contextual launcher dropdown in the targeted pane wit
   await expect(split.getByRole("tab", { name: "New tab", exact: true })).toHaveCount(0)
 
   // Mod+T inside the side panel (including on the region root when no pane child holds focus) opens the "+" dropdown.
-  const mod = (await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? "Meta" : "Control"
   await page.locator("#review-panel").focus()
-  await page.keyboard.press(`${mod}+t`)
+  await page.keyboard.press("ControlOrMeta+t")
   await expect(page.getByRole("menuitem", { name: /^Open file/ })).toBeVisible()
   await expect(side.getByRole("tab", { name: "New tab", exact: true })).toHaveCount(0)
   await expect(split.getByRole("tab", { name: "New tab", exact: true })).toHaveCount(0)
@@ -91,34 +91,42 @@ test("clicking + opens the contextual launcher dropdown in the targeted pane wit
   await expect(page.getByRole("menuitem", { name: /^Open file/ })).toHaveCount(0)
 })
 
-test("empty 0-tab side region shows flat launcher cards without a New tab pill and closes on Mod+W", async ({
-  page,
-}) => {
+test("the side panel keeps Review first and returns to it after closing the last other tab", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSession(page, { name: "EmptySide", seed: { panes: { ses_emptyside: { review: true } } } })
 
   const panel = page.locator("#review-panel")
   const toggle = page.getByRole("button", { name: "Toggle review", exact: true })
-  const mod = (await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? "Meta" : "Control"
+  const tabs = panel.getByRole("tab")
+  const review = panel.getByRole("tab", { name: "Review", exact: true })
+  const file = panel.getByRole("tab", { name: "Open file", exact: true })
 
-  await expect(panel.getByRole("tab")).toHaveCount(0)
-  await expect(panel.getByRole("button", { name: /^Review/ })).toBeVisible()
-  await expect(panel.getByRole("button", { name: /^Open file/ })).toBeVisible()
-  await expect(panel.getByRole("region", { name: "Recently closed", exact: true })).toHaveCount(0)
+  await expect(tabs).toHaveText(["Review"])
+  await expect(review).toHaveAttribute("aria-selected", "true")
+  await review.hover()
+  await expect(panel.getByRole("button", { name: "Close tab", exact: true })).toHaveCount(0)
 
-  await panel.focus()
-  await page.keyboard.press(`${mod}+w`)
-  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await openFileLauncher(panel)
+  await expect(file).toHaveAttribute("aria-selected", "true")
+  await expect(tabs).toHaveText(["Review", "Open file"])
 
   await toggle.click()
-  await expect(panel.getByRole("tab")).toHaveCount(0)
-  await expect(panel.getByRole("button", { name: /^Review/ })).toBeVisible()
+  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expect(file).toHaveAttribute("aria-selected", "true")
+
+  await panel.getByRole("button", { name: "Close tab", exact: true }).click()
+  await expect(tabs).toHaveText(["Review"])
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expect(review).toHaveAttribute("aria-selected", "true")
 })
 
 test("tabs in a narrow side strip shrink to keep their close buttons, and a tab's menu closes the others or those to its right", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1000, height: 700 })
+  // Leave room for four minimum-width tabs (pinned Review and three files), but not their full titles.
+  await page.setViewportSize({ width: 1320, height: 700 })
   const directory = "C:/OpenCode/NarrowStrip"
   const key = `local\u0000${base64Encode(directory)}/ses_narrowstrip`
   const files = ["a.md", "a-file-name-long-enough-to-overflow-the-side-strip-by-itself.md", "b.md"]
@@ -141,7 +149,7 @@ test("tabs in a narrow side strip shrink to keep their close buttons, and a tab'
   const add = side.getByRole("button", { name: "Add tab", exact: true })
   await expect(side.getByRole("tab", { name: files[1], exact: true })).toHaveAttribute("aria-selected", "true")
 
-  // Every tab's close button stays left of "+", instead of the strip scrolling it away under its edge fade.
+  // Every closable tab's close button stays left of "+", instead of scrolling away under the edge fade.
   const end = (await add.boundingBox())!.x
   const closes = side.locator('[data-pane-strip="side"] [data-slot="tabs-trigger-close-button"]')
   await expect(closes).toHaveCount(files.length)
@@ -153,19 +161,19 @@ test("tabs in a narrow side strip shrink to keep their close buttons, and a tab'
 
   await side.getByRole("tab", { name: files[1], exact: true }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Close tabs to the right", exact: true }).click()
-  await expect(side.getByRole("tab")).toHaveText(["a.md", files[1]])
+  await expect(side.getByRole("tab")).toHaveText(["Review", "a.md", files[1]])
 
   await side.getByRole("tab", { name: "a.md", exact: true }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Close other tabs", exact: true }).click()
-  await expect(side.getByRole("tab")).toHaveCount(1)
+  await expect(side.getByRole("tab")).toHaveText(["Review", "a.md"])
   await expect(side.getByRole("tab", { name: "a.md", exact: true })).toHaveAttribute("aria-selected", "true")
 
-  // With nothing else to close, the menu offers only the tab itself.
+  // With no other closable tabs, the menu offers only the tab itself.
   await side.getByRole("tab", { name: "a.md", exact: true }).click({ button: "right" })
   await expect(page.getByRole("menuitem", { name: "Close other tabs", exact: true })).toBeDisabled()
   await expect(page.getByRole("menuitem", { name: "Close tabs to the right", exact: true })).toBeDisabled()
   await page.getByRole("menuitem", { name: "Close tab", exact: true }).click()
-  await expect(side.getByRole("tab", { name: "a.md", exact: true })).toHaveCount(0)
+  await expect(side.getByRole("tab")).toHaveText(["Review"])
 })
 
 test("two consecutive side tabs can be closed without moving the mouse", async ({ page }) => {
@@ -191,15 +199,15 @@ test("two consecutive side tabs can be closed without moving the mouse", async (
 
   const side = page.locator('[data-pane-content="side"]')
   const tabs = side.getByRole("tab")
-  await expect(tabs).toHaveText(files)
+  await expect(tabs).toHaveText(["Review", ...files])
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await side.locator(`[data-pane-tab="file://${files[2]}"]`).getByRole("button", { name: "Close tab" }).click()
-  await expect(tabs).toHaveText([files[0], files[1], files[3], files[4]])
+  await expect(tabs).toHaveText(["Review", files[0], files[1], files[3], files[4]])
 
   // Click again where the first click left the pointer, without targeting the next button.
   await page.mouse.down()
   await page.mouse.up()
-  await expect(tabs).toHaveText([files[0], files[1], files[4]])
+  await expect(tabs).toHaveText(["Review", files[0], files[1], files[4]])
 })
 
 test("a reopened side tab returns to where it closed", async ({ page }) => {
@@ -227,10 +235,10 @@ test("a reopened side tab returns to where it closed", async ({ page }) => {
 
   await page.getByRole("textbox", { name: "Prompt", exact: true }).click()
   await page.keyboard.press("ControlOrMeta+w")
-  await expect(side.getByRole("tab")).toHaveText(["a.md", "c.md"])
+  await expect(side.getByRole("tab")).toHaveText(["Review", "a.md", "c.md"])
 
   await page.keyboard.press("ControlOrMeta+Shift+t")
-  await expect(side.getByRole("tab")).toHaveText(["a.md", "b.md", "c.md"])
+  await expect(side.getByRole("tab")).toHaveText(["Review", "a.md", "b.md", "c.md"])
   await expect(side.getByRole("tab", { name: "b.md", exact: true })).toHaveAttribute("aria-selected", "true")
 })
 
@@ -255,7 +263,13 @@ test("a session open in a shell tab keeps its side tabs when the layout forgets 
       { id: "ses_background", title: "In the background" },
     ],
     fileList: () => [fileNode(directory, "long.txt")],
-    fileContent: (path) => ({ type: "text", content: path === "long.txt" ? Array.from({ length: 400 }, (_, index) => `line ${index + 1}`).join("\n") : `contents:${path}` }),
+    fileContent: (path) => ({
+      type: "text",
+      content:
+        path === "long.txt"
+          ? Array.from({ length: 400 }, (_, index) => `line ${index + 1}`).join("\n")
+          : `contents:${path}`,
+    }),
     seed: {
       // Make the background session the oldest of 50 layouts. Opening the 51st must not hide its panel.
       panes: {
@@ -276,7 +290,7 @@ test("a session open in a shell tab keeps its side tabs when the layout forgets 
   // The person opens a file in the session on screen and scrolls it, which stores a 51st session and prunes again.
   const panel = page.locator("#review-panel")
   await page.getByRole("button", { name: "Toggle review" }).click()
-  await panel.getByRole("button", { name: /^Open file/ }).click()
+  await openFileLauncher(panel)
   await panel.getByRole("treeitem", { name: "long.txt" }).click()
   await expect(panel.getByRole("tab", { name: "long.txt", exact: true })).toHaveAttribute("aria-selected", "true")
   const code = panel.locator("[data-scrollable]", { has: page.locator('[data-component="file"]') })
@@ -309,17 +323,13 @@ function sideContentOffset(page: Page, direction: "ltr" | "rtl") {
   }, direction)
 }
 
-test("recently closed list is hidden from the empty side panel while Mod+Shift+T still reopens closed tabs", async ({
+test("recently closed list is hidden from the side panel while Mod+Shift+T still reopens closed tabs", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const directory = "C:/OpenCode/RecentlyClosed"
   const key = `local\u0000${base64Encode(directory)}/ses_recentlyclosed`
-  const mod = (await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? "Meta" : "Control"
-
-  const closed = [
-    { key: "file://src/closed-00.ts", title: "closed-00.ts", file: "src/closed-00.ts", closed: 1_000 },
-  ]
+  const closed = [{ key: "file://src/closed-00.ts", title: "closed-00.ts", file: "src/closed-00.ts", closed: 1_000 }]
 
   await openSession(page, {
     name: "RecentlyClosed",
@@ -337,7 +347,7 @@ test("recently closed list is hidden from the empty side panel while Mod+Shift+T
   const panel = page.locator("#review-panel")
   await expect(panel.getByRole("region", { name: "Recently closed", exact: true })).toHaveCount(0)
   await panel.focus()
-  await page.keyboard.press(`${mod}+Shift+t`)
+  await page.keyboard.press("ControlOrMeta+Shift+t")
   await expect(panel.getByRole("tab", { name: "closed-00.ts" })).toHaveAttribute("aria-selected", "true")
 })
 

@@ -2,7 +2,6 @@ import type { SessionMessageInfo } from "@opencode/client/promise"
 import { expect, test, type Page } from "@playwright/test"
 import { REMOTE_SERVER, seed, sessionHref } from "../utils/app"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
-import { reviewTabs } from "../utils/side-panel"
 import {
   assistantMessage,
   chooseUserMessageAction,
@@ -606,12 +605,7 @@ test.describe("location", () => {
 
       const mock = await mockWorkspace(page, {
         ...workspace,
-        seed: {
-          storage: {
-            ...reviewTabs(worktree, "ses_location"),
-            "opencode.global.dat:plugin.file.app": { app: app.id },
-          },
-        },
+        seed: { storage: { "opencode.global.dat:plugin.file.app": { app: app.id } } },
       })
 
       await page.goto(
@@ -650,9 +644,7 @@ test.describe("location", () => {
 
     const mock = await mockWorkspace(page, {
       ...workspace,
-      seed: {
-        storage: { ...reviewTabs(worktree, "ses_location"), "opencode.global.dat:plugin.file.app": { app: "vscode" } },
-      },
+      seed: { storage: { "opencode.global.dat:plugin.file.app": { app: "vscode" } } },
     })
 
     // An editor that does not detach keeps its launch running until the user closes it.

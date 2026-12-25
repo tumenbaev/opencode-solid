@@ -23,7 +23,6 @@ import {
   type SessionRef,
   type MountedSession,
   type Plugin,
-  type ClosedPanelTab,
 } from "@opencode/plugin/gui"
 import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
 import { Changes, type ChangeKind } from "@opencode/plugin/gui/review"
@@ -179,14 +178,16 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
   // One tab object for every session, so a session switch never renders its trigger again.
   const tab: BuiltinPanelTab = {
     id: TAB,
+    pinned: true,
+    fallback: true,
     get title() {
       return count() > 0 ? ctx.plural("tab.count", count()) : ctx.t("tab.title")
     },
     // The same icon as the empty changes view.
     label: () => (
       <div class="flex items-center gap-1.5">
-        <Icon name="review" />
-        <span>{tab.title}</span>
+        <Icon name="review" class="shrink-0" />
+        <span class="truncate">{tab.title}</span>
       </div>
     ),
     // Without focusable content the panel itself joins the tab order.
@@ -218,8 +219,6 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
       icon: "review",
     },
     list: (input) => (!layout.narrow() && input.session.project ? [tab] : []),
-    // Lists as "Review" rather than the tab's change count.
-    closed: (): ClosedPanelTab => ({ title: ctx.t("tab.title"), icon: "review" }),
     render: (props) => {
       const frame = usePanel()
       const id = screenID(props.screen)
@@ -279,11 +278,11 @@ const setup: Plugin.Setup<typeof Review> = (ctx) => {
     },
   })
 
-  // Opens the review tab, the side region with it, unless the session has no changes to review.
+  // Opening a pinned tab selects it without replacing a file preview.
   const show = () => {
     const session = sessions.current()
 
-    if (session?.project && !layout.narrow()) layout.open(KEY, session, { tab: "select" })
+    if (session?.project && !layout.narrow()) layout.open(KEY, session)
   }
 
   const mac = /(Mac|iPhone|iPad)/.test(navigator.platform)

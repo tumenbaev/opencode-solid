@@ -127,7 +127,7 @@ export function createRegion(input: {
   open: (key: string) => void
   /** Whether the side region is open, and the user's toggle for it. */
   side: Accessor<{ opened(): boolean; toggle(): void }>
-  /** Runs when a close leaves no stored tab and no New tab, in the same batch as the close. */
+  /** Runs when a close leaves the strip empty, in the same batch as the close. */
   onEmptied?: () => void
   /** Runs work that forces a layout, like moving focus, once the region's open motion lands. */
   settled?: (run: () => void) => void
@@ -199,14 +199,16 @@ export function createRegion(input: {
     input.tabs().remap(rewrite)
   })
 
-  // Transient panels are not restored: their stored keys leave once the panel stops listing them.
+  // Pinned tabs used to be ordinary stored tabs in some layouts. Keep their selection, not their old position.
+  // Transient panels are not restored once the panel stops listing them.
   createEffect(() => {
-    const listed = new Set(entries().map((entry) => entry.key))
     const transient = providers().flatMap((item) => (item.value.transient ? [`${item.plugin}:`] : []))
-
-    if (transient.length === 0) return
     const all = stored()
-    const next = all.filter((key) => listed.has(key) || !transient.some((prefix) => key.startsWith(prefix)))
+    const next = all.filter((key) => {
+      const entry = byKey().get(key)
+
+      return entry ? !entry.tab.pinned : !transient.some((prefix) => key.startsWith(prefix))
+    })
 
     if (next.length !== all.length) input.tabs().setAll(next)
   })
@@ -247,20 +249,25 @@ export function createRegion(input: {
   // Narrow screens never select a transient tab: a stored one falls back like a missing tab.
   const desktop = createDesktop()
 
+  // Fallback priority is the reverse of the strip's tiers: regular, then first, then pinned.
+  const sideFallback = () => {
+    const eligible = strip().filter(
+      (entry) => paneOf(entry) === "side" && entry.tab.fallback && (desktop() || !entry.tab.transient),
+    )
+
+    return (
+      eligible.find((entry) => !entry.tab.pinned && !entry.tab.first) ??
+      eligible.find((entry) => !entry.tab.pinned) ??
+      eligible[0]
+    )?.key
+  }
+
   const active = createMemo(() => {
     const value = input.tabs().active()
 
     if (value && strip().some((entry) => entry.key === value && (desktop() || !entry.tab.transient))) return value
 
-    const eligible = strip().filter(
-      (entry) => paneOf(entry) === "side" && entry.tab.fallback && (desktop() || !entry.tab.transient),
-    )
-
-    return [
-      ...eligible.filter((entry) => !entry.tab.pinned && !entry.tab.first),
-      ...eligible.filter((entry) => !entry.tab.pinned && entry.tab.first),
-      ...eligible.filter((entry) => entry.tab.pinned),
-    ][0]?.key
+    return sideFallback()
   })
 
   // The effect's own value marks its first run: the selection the region mounts with, stored or fallback.
@@ -293,14 +300,7 @@ export function createRegion(input: {
 
       if (shown && members.some((entry) => entry.key === shown && (desktop() || !entry.tab.transient))) return shown
 
-      if (pane !== "side") return members[0]?.key
-      const eligible = members.filter((entry) => entry.tab.fallback && (desktop() || !entry.tab.transient))
-
-      return [
-        ...eligible.filter((entry) => !entry.tab.pinned && !entry.tab.first),
-        ...eligible.filter((entry) => !entry.tab.pinned && entry.tab.first),
-        ...eligible.filter((entry) => entry.tab.pinned),
-      ][0]?.key
+      return pane === "side" ? sideFallback() : members[0]?.key
     })
 
     return {
@@ -506,7 +506,8 @@ export function createRegion(input: {
     },
     close(key: string) {
       const entry = byKey().get(key)
-      const last = stored().length === 1 && stored()[0] === key
+
+      if (entry?.tab.pinned) return
       const closed = entry && closedEntry(key, entry.provider, panelInput(input.view, input.screen, { tab: entry.tab }))
       const index = stored().indexOf(key)
 
@@ -516,8 +517,7 @@ export function createRegion(input: {
       batch(() => {
         input.tabs().close(key)
 
-        // The strip is empty now, so a split or bottom pane closed and only the side pane's New tabs remain.
-        if (last && selectPaneNewTabs(untrack(newTabsState), "side").length === 0) emptied()
+        if (empty() && selectPaneNewTabs(untrack(newTabsState), "side").length === 0) emptied()
       })
 
       if (entry)

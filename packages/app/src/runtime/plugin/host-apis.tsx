@@ -73,7 +73,7 @@ import {
   transitionHostApiAttach,
   type HostApiAttachEvent,
 } from "./attach-machine"
-import { closedEntry, createClosedTabs } from "./closed-tabs"
+import { createClosedTabs } from "./closed-tabs"
 import {
   createMobileViewState,
   createProjectRequestState,
@@ -718,6 +718,10 @@ export function createPluginAttachment(apis: HostApis) {
     return view?.key === session.key ? view : undefined
   }
 
+  // The routed session's region knows the pinned tabs and fallback selection absent from storage.
+  const [region, setRegion] = createSignal<Region>()
+  const mountedRegion = (session: SessionRef) => (mountedSession(session) ? region() : undefined)
+
   // The narrow-screen view belongs to the routed, mounted session for one routing visit, and reads as the conversation
   // once another visit starts. A view selected for a session that is not routed (e.g. a file link that opens Files on
   // another session) belongs to the next visit only when the navigation that follows routes that session.
@@ -742,13 +746,13 @@ export function createPluginAttachment(apis: HostApis) {
     dispatchMobile({ type: "select", session: session.key, view, routed: untrack(routed) })
 
   // The side tabs a mounted session lists right now, plus `adding` as if it were stored; unmounted sessions have none.
-  const listed = (session: SessionRef, value: string, adding?: string) => {
+  const listed = (session: SessionRef, value: string, adding: string) => {
     const view = mountedSession(session)
     const currentScreen = screen()
 
     if (!view || !currentScreen) return []
     const all = layout.panel.state(value).all
-    const stored = adding && !all.includes(adding) ? [...all, adding] : all
+    const stored = all.includes(adding) ? all : [...all, adding]
 
     return untrack(() =>
       host
@@ -823,9 +827,7 @@ export function createPluginAttachment(apis: HostApis) {
   // Opening the tab a pane already selects changes no selection, so a New tab view over it would stay. The region
   // hears of the open before the write, while the pane's selection is still the one on screen, and replaces that view
   // as a tab that becomes the selection does.
-  const uncover = (session: SessionRef, key: string) => {
-    if (mountedSession(session)) region()?.opening(key)
-  }
+  const uncover = (session: SessionRef, key: string) => mountedRegion(session)?.opening(key)
 
   const place = (key: string, session: SessionRef, value: string, options: BuiltinOpenOptions | undefined) => {
     const item = provider(key)
@@ -845,21 +847,21 @@ export function createPluginAttachment(apis: HostApis) {
     // Lists the opened tab too, so its own fields apply before it is stored. The next preview replaces a transient tab.
     const known = listed(session, value, key)
     const transient = new Set(known.flatMap((entry) => (entry.tab.transient ? [entry.key] : [])))
-    const first = known.some((entry) => entry.key === key && entry.tab.first)
+    const tab = known.find((entry) => entry.key === key)?.tab
     batch(() => {
       if (narrow() && !options?.background) {
         if (item?.value.mobile) selectMobile(session, `${item.plugin}:${item.value.id}`)
 
         // A tab its panel does not list, or a transient one, stays unstored: the open only selects the panel's view.
-        if (mountedSession(session) && !known.some((entry) => entry.key === key && !entry.tab.transient)) return
+        if (mountedSession(session) && (!tab || tab.transient)) return
       }
 
       uncover(session, key)
 
       // Pinned tabs are listed without being stored; opening one only selects it.
-      if (known.some((entry) => entry.key === key && entry.tab.pinned)) layout.panel.focus(value, key)
+      if (tab?.pinned) layout.panel.focus(value, key)
       else if (placement === "preview") layout.panel.preview(value, key, transient)
-      else layout.panel.open(value, key, transient, first)
+      else layout.panel.open(value, key, transient, tab?.first)
 
       // A background open keeps the narrow-screen view, but its tab still shows once the window is wide.
       if (!narrow() || options?.background) reveal(session, value, key)
@@ -870,34 +872,21 @@ export function createPluginAttachment(apis: HostApis) {
     withLocated(session, (value) => openAt(key, session, value, options, "open"))
 
   const closeAt = (key: string, session: SessionRef, value: string) => {
-    const item = provider(key)
-    const tab = listed(session, value).find((entry) => entry.key === key)?.tab
+    const mounted = mountedRegion(session)
+
+    if (mounted) return mounted.close(key)
+    // An unmounted session has only its stored strip.
     const all = layout.panel.state(value).all
-    const view = mountedSession(session)
-    const currentScreen = screen()
 
-    const entry =
-      view &&
-      tab &&
-      currentScreen &&
-      item &&
-      closedEntry(key, item.value, { tab, session: view, screen: currentScreen })
-
-    if (entry) closed.push(session, entry)
     batch(() => {
       layout.panel.close(value, key)
 
-      // Closing the last tab closes the side region, which opens with a new tab next time.
       if (all.length === 1 && all[0] === key) layout.regions.setOpened(regionKey(session), "side", false)
     })
-
-    if (view && tab && currentScreen) item?.value.close?.({ tab, session: view, screen: currentScreen })
   }
 
   const close = (key: string, session: SessionRef) => withLocated(session, (value) => closeAt(key, session, value))
 
-  // The routed session's side region, which knows the fallback selection the stored state lacks.
-  const [region, setRegion] = createSignal<Region>()
   // The session screen's inner sidebar preference, which its side panels share.
   const [sidebar, setSidebar] = createSignal<PanelSidebar>()
 
@@ -912,12 +901,12 @@ export function createPluginAttachment(apis: HostApis) {
 
     if (!value) return "closed"
     const panel = layout.panel.state(value)
-    const mounted = mountedSession(session) ? region() : undefined
+    const mounted = mountedRegion(session)
     const pane = mounted ? mounted.paneOf(key) : sessionTabPane(panel, key)
     const shown = mounted ? mounted.pane(pane).active() : sessionPaneTab(panel, pane)
 
     return selectPanelState({
-      stored: panel.all.includes(key),
+      stored: panel.all.includes(key) || !!mounted?.entry(key)?.tab.pinned,
       selected: shown === key,
       covered: !!mounted?.newTab(pane),
       paneOpen: layout.regions.opened(regionKey(session), pane),
@@ -927,8 +916,8 @@ export function createPluginAttachment(apis: HostApis) {
   const hide = (key: string, session: SessionRef) =>
     withLocated(session, (value) => {
       if (state(key, session) !== "visible") return
-      const pane = mountedSession(session) ? region()?.paneOf(key) : sessionTabPane(layout.panel.state(value), key)
-      layout.regions.setOpened(regionKey(session), pane ?? "side", false)
+      const pane = mountedRegion(session)?.paneOf(key) ?? sessionTabPane(layout.panel.state(value), key)
+      layout.regions.setOpened(regionKey(session), pane, false)
     })
 
   // An open-project request waits until its server is listed (e.g. an SSH server that just connected), for at most

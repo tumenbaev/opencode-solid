@@ -13,7 +13,7 @@ import {
   session,
   sessionHref,
 } from "../utils/app"
-import { openFileLauncher, reviewTabs } from "../utils/side-panel"
+import { openFileLauncher } from "../utils/side-panel"
 import { mockServers } from "../utils/mock-server"
 import { fixture, mockStressTimeline } from "../utils/session-fixture"
 import { fileNode, mockWorkspace, openSession } from "../utils/workspace"
@@ -1128,10 +1128,7 @@ test("tab shortcuts cycle side-panel tabs when the side panel is focused with mu
     sessions: [alpha, beta],
     fileList: (path) => (path ? [] : ["README.md"].map((file) => fileNode(directory, file))),
     fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
-    seed: {
-      panes: { [alpha.id]: { review: true }, [beta.id]: { review: true } },
-      storage: reviewTabs(directory, alpha.id),
-    },
+    seed: { panes: { [alpha.id]: { review: true }, [beta.id]: { review: true } } },
   })
 
   const panel = page.locator("#review-panel")
@@ -1229,7 +1226,7 @@ test("⌘W past the side panel's last tab keeps the session when focus leaves th
   await expectPath(page, sessionHref(alpha.id))
 })
 
-test("⌘W in the side panel closes its empty panel and keeps the session", async ({ page }) => {
+test("⌘W on pinned Review collapses the side panel and keeps the session", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const alpha = { id: "ses_side_new_alpha", title: "Side new alpha" }
   const beta = { id: "ses_side_new_beta", title: "Side new beta" }
@@ -1241,13 +1238,12 @@ test("⌘W in the side panel closes its empty panel and keeps the session", asyn
 
   await composer.click()
   await page.keyboard.press("ControlOrMeta+Shift+R")
-  await expect(panel.getByRole("tab")).toHaveCount(0)
-  await expect(panel.getByRole("button", { name: /^Open file/ })).toBeVisible()
+  const review = panel.getByRole("tab", { name: "Review", exact: true })
+  await expect(review).toHaveAttribute("aria-selected", "true")
   await expect.poll(() => panel.evaluate((element) => element.contains(document.activeElement))).toBe(true)
-  // A launcher row in the empty side panel holds focus as ⌘W closes the panel.
-  await panel.getByRole("button", { name: /^Open file/ }).focus()
+  await review.focus()
 
-  // With zero tabs, ⌘W closes the empty panel and returns focus to the composer.
+  // With no closable tabs, ⌘W collapses the panel and returns focus to the composer.
   await page.keyboard.press("ControlOrMeta+w")
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
   await expect(composer).toBeFocused()
@@ -1514,6 +1510,8 @@ test("⌘W in a focused Context tab closes it, then the panel, and keeps the ses
   await panel.click({ position: { x: 100, y: 300 } })
   await page.keyboard.press("ControlOrMeta+w")
   await expect(context).toHaveCount(0)
+  await expect(panel.getByRole("tab", { name: "Review", exact: true })).toHaveAttribute("aria-selected", "true")
+  await page.keyboard.press("ControlOrMeta+w")
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
   await expectPath(page, sessionHref(alpha.id))
 })
@@ -1528,10 +1526,7 @@ test("with the side panel open, ⌘W closes its tabs from the composer and ⌘�
     sessions: [alpha, beta],
     fileList: (path) => (path ? [] : ["README.md"].map((file) => fileNode(directory, file))),
     fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
-    seed: {
-      panes: { [alpha.id]: { review: true }, [beta.id]: { review: true } },
-      storage: reviewTabs(directory, alpha.id),
-    },
+    seed: { panes: { [alpha.id]: { review: true }, [beta.id]: { review: true } } },
   })
 
   const panel = page.locator("#review-panel")
@@ -1556,7 +1551,7 @@ test("with the side panel open, ⌘W closes its tabs from the composer and ⌘�
 // Stops the clock installed by the menu test until that test advances it.
 const holdClock = (page: Page) => page.evaluate(() => Date.now()).then((now) => page.clock.pauseAt(now + 1_000))
 
-// Closes Alpha's side tabs with ⌘W until the side panel empties and collapses, as an overshooting hand would.
+// Closes Alpha's file and then collapses the panel with ⌘W, as an overshooting hand would.
 async function emptySidePanel(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 })
   const directory = "C:/OpenCode/SideCloseOvershoot"
@@ -1567,10 +1562,7 @@ async function emptySidePanel(page: Page) {
     sessions: [alpha, beta],
     fileList: (path) => (path ? [] : ["README.md"].map((file) => fileNode(directory, file))),
     fileContent: (path) => ({ type: "text", content: `contents:${path}` }),
-    seed: {
-      panes: { [alpha.id]: { review: true }, [beta.id]: { review: true } },
-      storage: reviewTabs(directory, alpha.id),
-    },
+    seed: { panes: { [alpha.id]: { review: true }, [beta.id]: { review: true } } },
   })
 
   const panel = page.locator("#review-panel")

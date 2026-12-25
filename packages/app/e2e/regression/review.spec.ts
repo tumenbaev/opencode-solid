@@ -2,7 +2,7 @@ import type { OpenCodeEvent, SessionMessageInfo } from "@opencode/client/promise
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { base64Encode } from "@opencode/util/encode"
 import { SERVER, holdRoute, project, provider } from "../utils/app"
-import { browseFiles, openFileLauncher, openReviewLauncher, reviewTabs } from "../utils/side-panel"
+import { browseFiles, openFileLauncher } from "../utils/side-panel"
 import { fileDiff, fileNode, openSession } from "../utils/workspace"
 import { expectSessionTitle } from "../utils/waits"
 import { readFile } from "node:fs/promises"
@@ -44,8 +44,6 @@ test("review rings stay visible on the mode trigger and file tree, and none surr
   await page.getByRole("button", { name: "Toggle review", exact: true }).click()
 
   const panel = page.getByRole("complementary", { name: "Review and files" })
-
-  await openReviewLauncher(panel)
 
   const tree = panel.getByRole("button", { name: "Toggle file tree", exact: true })
 
@@ -105,7 +103,6 @@ for (const view of ["desktop", "mobile"] as const) {
 
     const panel = view === "desktop" ? page.locator("#review-panel") : page.locator('[data-component="session-review"]')
 
-    if (view === "desktop") await openReviewLauncher(panel)
     await expect(panel.getByText("Track, review, and undo changes in this project")).toBeVisible()
 
     if (view === "desktop") {
@@ -135,10 +132,7 @@ test("Git initialization belongs to its session and refreshes after a session sw
       { id: "ses_init_a", title: "Initialize Alpha" },
       { id: "ses_init_b", title: "Initialize Beta" },
     ],
-    seed: {
-      panes: { ses_init_a: { review: true }, ses_init_b: { review: true } },
-      storage: reviewTabs("C:/OpenCode/ReviewInitSwitch", "ses_init_a", "ses_init_b"),
-    },
+    seed: { panes: { ses_init_a: { review: true }, ses_init_b: { review: true } } },
   })
 
   // The successful init finishes while another session is routed.
@@ -190,10 +184,7 @@ test("a rejected Git init releases its session's button without showing an error
       { id: "ses_init_failure_a", title: "Initialize Alpha" },
       { id: "ses_init_failure_b", title: "Initialize Beta" },
     ],
-    seed: {
-      panes: { ses_init_failure_a: { review: true }, ses_init_failure_b: { review: true } },
-      storage: reviewTabs("C:/OpenCode/ReviewInitFailure", "ses_init_failure_a", "ses_init_failure_b"),
-    },
+    seed: { panes: { ses_init_failure_a: { review: true }, ses_init_failure_b: { review: true } } },
   })
   const request = await holdRoute(page, (url) => url.pathname === "/api/vcs/init", { method: "POST" })
   const init = page.locator("#review-panel").getByRole("button", { name: "Create Git repository", exact: true })
@@ -219,10 +210,7 @@ test("a created Git repository whose project refresh fails still refreshes the s
     project: { vcs: undefined },
     onVcsInit: () => undefined,
     sessions: [{ id: "ses_init_refresh", title: "Initialize Refresh" }],
-    seed: {
-      panes: { ses_init_refresh: { review: true } },
-      storage: reviewTabs("C:/OpenCode/ReviewInitRefresh", "ses_init_refresh"),
-    },
+    seed: { panes: { ses_init_refresh: { review: true } } },
   })
   const panel = page.locator("#review-panel")
   const init = panel.getByRole("button", { name: "Create Git repository", exact: true })
@@ -288,10 +276,7 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
     },
     seed: {
       panes: { ses_reviewopenfile: { review: true } },
-      storage: {
-        ...reviewTabs("C:/OpenCode/ReviewOpenFile", "ses_reviewopenfile"),
-        "opencode.global.dat:review-panel-v2": { sidebarOpened: false },
-      },
+      storage: { "opencode.global.dat:review-panel-v2": { sidebarOpened: false } },
     },
   })
 
@@ -370,7 +355,7 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
   await expect(tab("Open file")).toHaveCount(0)
   await expect(tab("nested.ts")).toHaveAttribute("aria-selected", "true")
 
-  // The New tab view keeps offering Open file, so several launchers stay open; a pick replaces the selected one.
+  // The menu offers Open file again, so several launchers stay open; a pick replaces the selected one.
   await openFileLauncher(panel)
   await openFileLauncher(panel)
   await expect(tab("Open file")).toHaveCount(2)
@@ -417,7 +402,7 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
   await expect(tab("file-78.ts")).toHaveAttribute("aria-selected", "true")
   await expectSidebarKept()
 
-  // Context opens in front and keeps the preview tab, so closing it selects the first remaining tab.
+  // Context goes before the files. Closing it selects the first file, not the pinned fallback.
   await tab("Context").click({ button: "middle" })
   await expect(tab("Context")).toHaveCount(0)
   await contextButton.click()
@@ -425,7 +410,7 @@ test("open file tab browses, searches, and tracks missing files", async ({ page 
   await expect(tab("file-79.ts")).toHaveCount(1)
   await contextButton.click()
   await expect(tab("Context")).toHaveCount(0)
-  await expect(panel.locator("#session-side-panel-review-tab")).toHaveAttribute("aria-selected", "true")
+  await expect(tab("README.md")).toHaveAttribute("aria-selected", "true")
 })
 
 for (const listed of [false, true]) {
@@ -457,7 +442,7 @@ for (const listed of [false, true]) {
 }
 
 test("context closes the side region only when its button opened it", async ({ page }) => {
-  // A /btw tab saved before plugins must not linger as a hidden tab that keeps the region open.
+  // Neither a legacy /btw tab nor Review saved before pinning should keep the region open.
   await openSession(page, {
     name: "ReviewContextOpener",
     seed: {
@@ -465,8 +450,8 @@ test("context closes the side region only when its button opened it", async ({ p
         "opencode.global.dat:layout": {
           sessionTabs: {
             [`local\u0000${base64Encode("C:/OpenCode/ReviewContextOpener")}/ses_reviewcontextopener`]: {
-              all: ["btw"],
-              active: "btw",
+              all: ["btw", "review:changes"],
+              active: "review:changes",
             },
           },
         },
@@ -485,7 +470,7 @@ test("context closes the side region only when its button opened it", async ({ p
   await expect(context).toHaveCount(0)
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
 
-  // With another tab open, closing Context leaves the region open on it.
+  // Reopening the region manually means closing Context should leave Review visible.
   await contextButton.click()
   await expect(context).toHaveAttribute("aria-selected", "true")
   await toggle.click()
@@ -493,27 +478,6 @@ test("context closes the side region only when its button opened it", async ({ p
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
   await expect(context).toHaveAttribute("aria-selected", "true")
-  // Reopening moves focus into the panel once its motion lands; wait for it so the menu opens after that.
-  await expect(panel).toBeFocused()
-  // "+" opens the contextual launcher menu without adding a New tab; picking Review opens it directly.
-  const newTab = panel.getByRole("tab", { name: "New tab", exact: true })
-  await panel.getByRole("button", { name: "Add tab", exact: true }).click()
-  await page.getByRole("menuitem", { name: /^Review/ }).click()
-  await expect(newTab).toHaveCount(0)
-  await expect(panel.locator("#session-side-panel-review-tab")).toHaveAttribute("aria-selected", "true")
-  // Closing Review returns to Context without adding a New tab.
-  await panel
-    .locator('div[data-value="review:changes"]')
-    .getByRole("button", { name: "Close tab", exact: true })
-    .click()
-  await expect(context).toHaveAttribute("aria-selected", "true")
-  await expect(newTab).toHaveCount(0)
-  // The closed Review is offered again from the "+" menu.
-  await panel.getByRole("button", { name: "Add tab", exact: true }).click()
-  await expect(panel.getByRole("region", { name: "Recently closed", exact: true })).toHaveCount(0)
-  await page.getByRole("menuitem", { name: /^Review/ }).click()
-  await expect(panel.locator("#session-side-panel-review-tab")).toHaveAttribute("aria-selected", "true")
-  await context.click()
   await contextButton.click()
   await expect(context).toHaveCount(0)
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
@@ -824,7 +788,6 @@ test("the file tree follows a folder the review closes and lists a recreated fol
   const folder = panel.getByRole("treeitem", { name: "src" })
   const file = panel.getByRole("treeitem", { name: "a.ts" })
 
-  await openReviewLauncher(panel)
   await expect(file).toBeVisible()
   await openFileLauncher(panel)
   await expect(tab("Open file")).toHaveAttribute("aria-selected", "true")
@@ -1570,7 +1533,6 @@ test("image files load into the review panel and keep it painted while loading",
     },
   })
   await page.getByRole("button", { name: "Toggle review" }).click()
-  await openReviewLauncher(page.locator("#review-panel"))
   await expect(page.locator('#review-panel [data-component="session-review-v2"]')).toBeVisible()
 
   // Records every painted frame from before the click until after the image read completes.
@@ -1753,10 +1715,7 @@ test("Current view hides deletions and is remembered separately on desktop and m
           "diff --git a/current.ts b/current.ts\n--- a/current.ts\n+++ b/current.ts\n@@ -1,3 +1,3 @@\n const context = true\n-const value = 'before'\n+const value = 'after'\n const end = true\n",
       },
     ],
-    seed: {
-      panes: { ses_reviewcurrent: { review: true } },
-      storage: reviewTabs("C:/OpenCode/ReviewCurrent", "ses_reviewcurrent"),
-    },
+    seed: { panes: { ses_reviewcurrent: { review: true } } },
   })
 
   const panel = page.locator("#review-panel")
@@ -1863,10 +1822,7 @@ test("review file navigation focuses the arrow for the keyboard direction", asyn
     vcsDiff: [fileDiff("src/alpha.ts"), fileDiff("src/beta.ts"), fileDiff("src/gamma.ts")],
     seed: {
       panes: { ses_reviewarrowfocus: { review: true } },
-      storage: {
-        ...reviewTabs("C:/OpenCode/ReviewArrowFocus", "ses_reviewarrowfocus"),
-        "opencode.global.dat:review-panel-v2": { sidebarOpened: false },
-      },
+      storage: { "opencode.global.dat:review-panel-v2": { sidebarOpened: false } },
     },
   })
 
@@ -1936,7 +1892,6 @@ test("restores review state and the side-panel tab per session", async ({ page }
 
   // Each session selects a file other than the first, which the review would show without a stored selection.
   await toggle.click()
-  await openReviewLauncher(panel)
   await page.getByRole("treeitem", { name: "gamma.ts" }).click()
   await selectedFile("gamma.ts")
   await openFileLauncher(panel)
@@ -1945,7 +1900,6 @@ test("restores review state and the side-panel tab per session", async ({ page }
 
   await switchSession("Beta review state")
   await toggle.click()
-  await openReviewLauncher(panel)
   await expect(review).toHaveAttribute("aria-selected", "true")
   await page.getByRole("button", { name: "Git changes" }).click()
   await page.getByRole("option", { name: "Branch changes" }).click()
@@ -2014,7 +1968,6 @@ test("shows and restores last turn changes from the session diff", async ({ page
   )
   const panel = page.locator("#review-panel")
   await page.getByRole("button", { name: "Toggle review" }).click()
-  await openReviewLauncher(panel)
   await page.getByRole("button", { name: "Git changes" }).click()
   await page.getByRole("option", { name: "Last turn changes" }).click()
   await expect(page.getByRole("button", { name: "Last turn changes" })).toBeVisible()
@@ -2057,7 +2010,6 @@ test("keeps the review state a session stored before plugins", async ({ page }) 
       .getByRole("button", { name: file, exact: true })
 
   await page.getByRole("button", { name: "Toggle review" }).click()
-  await openReviewLauncher(page.locator("#review-panel"))
   await expect(mode("Branch changes")).toBeVisible()
   await expect(page.locator('[data-slot="session-review-v2-file-name"]')).toHaveText("beta.ts")
   // The narrow review lists every file and expands the ones left open.
@@ -2098,7 +2050,6 @@ test("review restores the session's stored mode before it loads changes", async 
     vcsDiff: ({ mode }) => (mode === "branch" ? [fileDiff("beta.ts")] : [fileDiff("gamma.ts")]),
   })
   await toggle.click()
-  await openReviewLauncher(page.locator("#review-panel"))
   await mode("Git changes").click()
   await page.getByRole("option", { name: "Branch changes" }).click()
   await expect(file).toHaveText("beta.ts")
@@ -2136,7 +2087,6 @@ test("a failed diff request offers a retry instead of a clean working tree", asy
   const failure = panel.getByRole("alert")
 
   await page.getByRole("button", { name: "Toggle review", exact: true }).click()
-  await openReviewLauncher(panel)
   await expect(failure.getByText("Couldn't load changes", { exact: true })).toBeVisible()
   await expect(panel.locator('[data-slot="session-review-v2-empty-changes"]')).toHaveCount(0)
   changes.failing = false
@@ -2163,7 +2113,6 @@ test("a large file whose full diff fails to load says so, and loads on Try again
   const failure = preview.getByRole("alert")
 
   await page.getByRole("button", { name: "Toggle review", exact: true }).click()
-  await openReviewLauncher(panel)
   await expect(panel.locator('[data-slot="session-review-v2-file-name"]')).toHaveText("big.ts")
   // The request runs three times, a second and then two apart, before the preview gives up.
   await expect(failure.getByText("Couldn't load changes", { exact: true })).toBeVisible()
@@ -2228,7 +2177,6 @@ test("an untracked folder that cannot load says so, and loads once it is opened 
   const notes = panel.getByRole("treeitem", { name: "notes.ts" })
 
   await page.getByRole("button", { name: "Toggle review", exact: true }).click()
-  await openReviewLauncher(panel)
   await expect(panel.getByRole("treeitem", { name: "alpha.ts" })).toBeVisible()
   // Retries back off over 1, 2 and 4 seconds; the installed clock follows real time until a fast-forward skips it.
   await page.clock.install()
@@ -2269,7 +2217,6 @@ test("a chosen mode the session stops offering shows as Git, and comes back when
   const file = page.locator('[data-slot="session-review-v2-file-name"]')
 
   await page.getByRole("button", { name: "Toggle review", exact: true }).click()
-  await openReviewLauncher(page.locator("#review-panel"))
   await mode("Git changes").click()
   await page.getByRole("option", { name: "Branch changes" }).click()
   await expect(file).toHaveText("beta.ts")
@@ -2286,14 +2233,11 @@ test("a chosen mode the session stops offering shows as Git, and comes back when
   await expect(file).toHaveText("beta.ts")
 })
 
-test("names a single change source with or without the tree and reopens the launchers after closing Review", async ({
-  page,
-}) => {
+test("names a single change source with or without the tree", async ({ page }) => {
   // Turn changes are offered only for Git, so another VCS offers one source.
   await openSession(page, { name: "ReviewHeader", project: { vcs: "hg" }, vcsDiff: [fileDiff("src/alpha.ts")] })
   await page.getByRole("button", { name: "Toggle review", exact: true }).click()
   const panel = page.locator("#review-panel")
-  await openReviewLauncher(panel)
   const toggle = panel.getByRole("button", { name: "Toggle file tree" })
   const header = panel.locator('[data-slot="session-review-v2-sidebar-header"]')
   const toolbar = panel.locator('[data-slot="session-review-v2-toolbar"]')
@@ -2309,25 +2253,9 @@ test("names a single change source with or without the tree and reopens the laun
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
   await expect(header.getByText("Git changes", { exact: true })).toBeVisible()
-
-  // Closing the last tab closes the side region; it reopens on a New tab view listing its launchers.
-  const region = page.getByRole("button", { name: "Toggle review", exact: true })
-  await panel.locator("#session-side-panel-review-tab").hover()
-  await panel.getByRole("button", { name: "Close tab", exact: true }).click()
-  await expect(region).toHaveAttribute("aria-expanded", "false")
-  await region.click()
-  // True 0-tab empty state shows the flat launcher stack with no "New tab" pill or "Recently closed" section.
-  await expect(panel.getByRole("tab")).toHaveCount(0)
-  await expect(panel.getByRole("button", { name: /^Review/ })).toBeVisible()
-  await expect(panel.getByRole("region", { name: "Recently closed", exact: true })).toHaveCount(0)
-  // Reopening focuses the panel when its motion finishes. That focus would dismiss an earlier menu.
-  await expect(panel).toBeFocused()
-  await panel.getByRole("button", { name: "Add tab", exact: true }).click()
-  await expect(page.getByRole("menuitem", { name: /^Review/ })).toBeVisible()
-  await expect(panel.getByRole("tab")).toHaveCount(0)
 })
 
-test("Review from a new tab keeps the file browser and preview open", async ({ page }) => {
+test("pinned Review keeps the file browser and preview open", async ({ page }) => {
   const directory = "C:/OpenCode/ReviewNewTabFile"
   await openSession(page, {
     name: "ReviewNewTabFile",
@@ -2343,23 +2271,17 @@ test("Review from a new tab keeps the file browser and preview open", async ({ p
 
   await openFileLauncher(panel)
   await expect(tab("Open file")).toHaveAttribute("aria-selected", "true")
-  await panel.getByRole("button", { name: "Add tab", exact: true }).click()
-  await page.getByRole("menuitem", { name: /^Review/ }).click()
+  await tab("Review").click()
   await expect(tab("Review")).toHaveAttribute("aria-selected", "true")
   await expect(tab("Open file")).toHaveAttribute("aria-selected", "false")
-  await tab("Review").hover()
-  await panel
-    .locator('div[data-value="review:changes"]')
-    .getByRole("button", { name: "Close tab", exact: true })
-    .click()
   await tab("Open file").click()
   await panel.getByRole("treeitem", { name: "README.md" }).click()
   await expect(tab("README.md")).toHaveAttribute("aria-selected", "true")
 
-  // Choosing Review also leaves a single-click file preview open beside it.
-  await panel.getByRole("button", { name: "Add tab", exact: true }).click()
-  await page.getByRole("menuitem", { name: /^Review/ }).click()
-  await expect(panel.locator("#session-side-panel-review-tab")).toHaveAttribute("aria-selected", "true")
+  // The Open review command also leaves a single-click file preview open beside it.
+  const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))
+  await page.keyboard.press(mac ? "Control+Meta+R" : "Control+Alt+R")
+  await expect(tab("Review")).toHaveAttribute("aria-selected", "true")
   await expect(tab("README.md")).toHaveCount(1)
 })
 
