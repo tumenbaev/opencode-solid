@@ -692,6 +692,11 @@
    top or bottom by rounding. */
 [data-timeline] [data-slot="basic-tool-tool-info-main"] {
   overflow: clip visible;
+
+  > [data-component="tag"] {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 /* Keyboard focus rings the row's line of text, rounded, inside its click area. The trigger itself also holds that area

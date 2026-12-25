@@ -4,6 +4,21 @@ const consecutive = "current-session-research-agents--consecutive-subagents"
 
 const research = "current-session-research-agents--agent-research"
 
+test("a long shell command leaves the exit badge on one line", async ({ mount, page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  const timeline = await mount("current-session-terminal-work--fixed-and-passed")
+  const badge = timeline.getByText("Exit 1", { exact: true })
+  await badge.click()
+  await expect(timeline.getByText("bun test src/timeline/rows-current.test.ts", { exact: true })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const lines = await badge.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    return range.getClientRects().length
+  })
+  expect(lines).toBe(1)
+})
+
 // Subagents keep their own event rows even where surrounding activity is grouped.
 for (const placement of ["separate", "grouped"] as const) {
   test(`consecutive subagent labels keep the 20px block gap when ${placement}`, async ({ mount }) => {
