@@ -311,3 +311,10 @@
     font-variant-numeric: normal;
   }
 }
+
+/* Select options and autocomplete suggestions reuse the item styles but aren't menu actions. */
+@media (hover: none) and (pointer: coarse) {
+  [data-component="menu-v2-content"] [data-component="menu-v2-item"]:is([role^="menuitem"], [data-row]) {
+    min-height: 36px;
+  }
+}
