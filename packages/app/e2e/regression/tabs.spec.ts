@@ -411,9 +411,7 @@ test("an unread session whose run failed shows the failed dot", async ({ page })
 test("the Sessions menu copies the session ID, title and project ID", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
 
-  const workspace = await mockWorkspace(page, { name: "CopyTabs", sessions: [a, b] })
-
-  await page.goto(sessionHref(a.id))
+  const workspace = await openSession(page, { name: "CopyTabs", sessions: [a, b] })
 
   const link = page.locator(`[data-titlebar-tab-slot]:has(a[href="${sessionHref(b.id)}"]) [data-titlebar-tab-link]`)
 

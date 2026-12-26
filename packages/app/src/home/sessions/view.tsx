@@ -910,14 +910,15 @@ function HomeSessionRow(
         />
         <Menu.Portal>
           <Menu.Content
+            on:touchend={(event: TouchEvent) => {
+              // Selection on pointerup can remove the menu before the release click hits the row underneath.
+              if (event.target instanceof Element && !event.target.isConnected) event.preventDefault()
+            }}
             onInteractOutside={() => props.onRowEvent({ type: "menu.interact-outside", sessionID: sessionID() })}
             // The trigger is an invisible positioning span, so Kobalte's close focus restore has no useful target;
             // closing the menu restores focus to the row instead.
             onCloseAutoFocus={(event) => event.preventDefault()}
           >
-            <Menu.Item onSelect={() => props.onOpenSession(props.record.session)}>
-              {props.language.t("common.open")}
-            </Menu.Item>
             <Menu.Item onSelect={() => props.onOpenSession(props.record.session, { background: true })}>
               {props.language.t("home.sessions.openInBackground")}
             </Menu.Item>

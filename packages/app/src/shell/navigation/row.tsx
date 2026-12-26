@@ -205,8 +205,6 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
 
   const menu = (rename: () => void): JSX.Element => (
     <>
-      <Menu.Item onSelect={() => props.ctx.actions.onOpen(key())}>{language.t("common.open")}</Menu.Item>
-      <Menu.Separator />
       <SessionReadMenuItem server={session().server} session={info()} />
       <Show when={props.ctx.actions.rowMenu}>{(extra) => extra()(props.row, "hideUntilReply")}</Show>
       <Menu.Item onSelect={() => props.ctx.actions.onPin(key(), !props.row.pinned)}>
@@ -331,13 +329,7 @@ export function NavigationSessionRow(props: { ctx: NavigationRowContext; row: Se
             onNavigate={() => props.ctx.actions.onOpen(key())}
             active={props.row.selected}
             orientation="vertical"
-            menu={(rename) =>
-              session().preparing ? (
-                <Menu.Item onSelect={() => props.ctx.actions.onOpen(key())}>{language.t("common.open")}</Menu.Item>
-              ) : (
-                menu(rename)
-              )
-            }
+            menu={menu}
             selection={selection()}
           />
         }

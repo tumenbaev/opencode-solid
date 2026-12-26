@@ -112,6 +112,7 @@ export function TabNavItem(
   const language = useLanguage()
   const sidebarSelection = useSidebarSelection()
   const actions = "onClose" in props ? props : undefined
+  const hasMenu = () => !!actions || !props.preparing
 
   createEffect(() => {
     if (props.orientation !== "vertical" || !sidebarSelection) return
@@ -521,9 +522,9 @@ export function TabNavItem(
       </Show>
       <Menu.Context.Trigger
         as="a"
-        disabled={editing() || props.dragging}
-        aria-haspopup="menu"
-        aria-expanded={selectTabMenuOpen(renameState())}
+        disabled={!hasMenu() || editing() || props.dragging}
+        aria-haspopup={hasMenu() ? "menu" : undefined}
+        aria-expanded={hasMenu() ? selectTabMenuOpen(renameState()) : undefined}
         data-slot="tab-link"
         data-titlebar-tab-link
         aria-current={props.active ? "page" : undefined}
@@ -533,7 +534,8 @@ export function TabNavItem(
           event.preventDefault()
           event.stopPropagation()
         }}
-        onContextMenu={() => {
+        onContextMenu={(event) => {
+          if (!hasMenu()) return event.preventDefault()
           if (props.orientation === "vertical" && props.selection)
             sidebarSelection?.prepareContextMenu(props.selection.key)
         }}

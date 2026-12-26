@@ -148,7 +148,6 @@ test("the session context menu renames, exports, and deletes a Home session", as
   await target.click({ button: "right", position: { x: 48, y: 12 } })
   await expect(page).toHaveURL("/")
   await expect(page.getByRole("menuitem")).toHaveText([
-    "Open",
     "Open in background",
     "Rename",
     "Regenerate title",
@@ -205,13 +204,12 @@ test("the session context menu renames, exports, and deletes a Home session", as
   expect(removed.requests).toHaveLength(1)
 })
 
-test("Open in background and a middle click add a Home session's tab without leaving Home, and Open goes to it", async ({
+test("Open in background and a middle click add tabs without leaving Home until a session row is clicked", async ({
   page,
 }) => {
   const background = { id: "ses_home_open_background", title: "Opened in the background" }
   const middle = { id: "ses_home_open_middle", title: "Opened with a middle click" }
-  const open = { id: "ses_home_open", title: "Opened from the menu" }
-  await mockWorkspace(page, { name: "HomeOpen", sessions: [background, middle, open], seed: { tabs: [] } })
+  await mockWorkspace(page, { name: "HomeOpen", sessions: [background, middle], seed: { tabs: [] } })
   await page.goto("/")
   const list = page.locator('[data-component="navigation-list"]')
   // The bar beside the project avatar marks a session opened in this window.
@@ -230,9 +228,8 @@ test("Open in background and a middle click add a Home session's tab without lea
   await expect(list.getByText(middle.title, { exact: true })).toBeVisible()
   await expect(page).toHaveURL("/")
 
-  await row(page, open.title).click({ button: "right" })
-  await page.getByRole("menuitem", { name: "Open", exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(`/session/${open.id}$`))
+  await row(page, background.title).click()
+  await expect(page).toHaveURL(new RegExp(`/session/${background.id}$`))
 })
 
 test("a failed session list says so and loads again on Try again, instead of showing the empty state", async ({
