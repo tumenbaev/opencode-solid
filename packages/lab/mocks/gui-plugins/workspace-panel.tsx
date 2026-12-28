@@ -90,6 +90,7 @@ export default function WorkspacePanel(props: {
 
   const layout: BuiltinLayout = {
     fitsSide: () => true,
+    reserveKeyboard: () => false,
     narrow: () => false,
     ready: () => true,
     open: (key) => setTab(key.slice(key.indexOf(":") + 1)),

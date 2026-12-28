@@ -17,6 +17,7 @@ import { createStore } from "solid-js/store"
 import { Portal } from "solid-js/web"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { createMobile, createTouchMobile } from "@/runtime/platform/layout"
+import { keepReservedLayout, reserveKeyboard } from "@/runtime/platform/keyboard"
 import { Key } from "@solid-primitives/keyed"
 import { FileIcon } from "@opencode/ui/file-icon"
 import { Icon } from "@opencode/ui/icon"
@@ -536,6 +537,27 @@ export function ComposerEditor(props: ComposerEditorProps) {
               // On click rather than press: the bar raises the composer, and a tap's compatibility mouse events would land
               // on whatever moved under the finger.
               onClick={() => props.controller.setComposing(true)}
+              // WebKit pans the page for a field a tap focuses natively, even one already above the keyboard. Take the
+              // tap over when it opens the keyboard. The layout moves before the click, so this starts writing too.
+              onMouseDown={(event) => {
+                const element = event.currentTarget
+
+                if (event.button !== 0 || !element.isContentEditable) return
+                const caret = document.caretRangeFromPoint?.(event.clientX, event.clientY)
+
+                if (!reserveKeyboard(element)) return
+                event.preventDefault()
+                props.controller.setComposing(true)
+                element.focus({ preventScroll: true })
+
+                if (caret && element.contains(caret.startContainer)) {
+                  const selection = window.getSelection()
+                  selection?.removeAllRanges()
+                  selection?.addRange(caret)
+                  updateCursor()
+                } else props.controller.restoreCaret()
+                keepReservedLayout(element)
+              }}
               onPointerDown={() => {
                 pressed = true
                 clearTimeout(pressTimer)

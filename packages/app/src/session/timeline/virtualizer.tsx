@@ -318,7 +318,12 @@ export function createTimelineVirtualizer(input: Input) {
       }
 
       return observeElementRect(instance, (rect) => {
-        if (active()) reportRect?.(rect)
+        if (!active()) return
+        const shrunk = rect.height < untrack(viewportHeight)
+        reportRect?.(rect)
+
+        // A phone's keyboard shortens the viewport from below, so a follower's end would stay behind the composer.
+        if (shrunk && !isDesktop() && input.follow.following()) virtualizer.scrollToEnd()
       })
     },
     // Route navigation detaches and reattaches the scroll element, which drops its offset.

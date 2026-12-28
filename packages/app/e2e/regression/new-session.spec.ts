@@ -85,6 +85,8 @@ test.describe("mobile draft", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   test("the first prompt and Send stay above an overlay keyboard", async ({ page }) => {
+    // A phone lays itself out for the height its last keyboard left. The very first one pans the page natively.
+    await seed(page, { storage: { "opencode.keyboard.viewport": { width: 390, suggestions: 460 } } })
     const view = await openDraft(page, pendingDraft)
     await view.editor.tap()
     await view.editor.fill("Start a mobile session")

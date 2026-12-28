@@ -34,6 +34,11 @@
 [data-component="composer-scroll"] {
   --composer-scroll-end: calc(min(12px, var(--composer-inset)) - var(--scrollbar-size, 0px));
   scrollbar-gutter: stable;
+
+  /* Reaching the end must not pan the page while the keyboard covers part of it. */
+  @variant max-md {
+    overscroll-behavior-y: contain;
+  }
 }
 
 /* History scrolls text and attachments together, so only the outer viewport applies the mask. */

@@ -234,8 +234,17 @@
   inherits: false;
 }
 
-#root {
-  margin-top: var(--keyboard-top, 0px);
+@variant md {
+  #root {
+    margin-top: var(--keyboard-top, 0px);
+  }
+}
+
+/* Reaching the end of the transcript must not pan the page while the keyboard covers part of it. */
+@variant max-md {
+  [data-slot="session-timeline-scroll"] > .scroll-view__viewport {
+    overscroll-behavior-y: contain;
+  }
 }
 
 @media (display-mode: standalone) {

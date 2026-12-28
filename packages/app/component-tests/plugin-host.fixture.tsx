@@ -83,6 +83,7 @@ export { createComponent, createMemo, createRoot, createSignal, getOwner, onClea
 
 const layout: BuiltinLayout = {
   fitsSide: () => true,
+  reserveKeyboard: () => false,
   narrow: () => false,
   ready: () => true,
   open() {},

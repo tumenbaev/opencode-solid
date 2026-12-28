@@ -7,7 +7,7 @@ import { abort } from "@opencode/util/abort"
 import { createComposerAttachments, type ComposerAttachmentConfig } from "../attachments/attachments"
 import type { Upload } from "../attachments/uploads"
 import { resolveBlobUrl } from "@/runtime/persistence/drafts"
-import { keyboardInset } from "@/runtime/platform/keyboard"
+import { keepReservedLayout, keyboardInset, reserveKeyboard } from "@/runtime/platform/keyboard"
 import { IDLE_WRITING, isWriting, transitionWriting, type WritingEvent } from "./writing-machine"
 import { createComposerEditorActions, type ComposerStateStoreInput } from "./actions"
 import type {
@@ -175,13 +175,8 @@ export function createComposerEditor(input: {
     if (request.composing) setComposing(true)
     editor.focus({ preventScroll: true })
 
-    if (request.selectionEnd !== undefined && request.selectionEnd > request.cursor) {
-      setSelectionRange(editor, request.cursor, request.selectionEnd)
-
-      return
-    }
-
-    setCursorPosition(editor, request.cursor)
+    setSelectionRange(editor, request.cursor, request.selectionEnd ?? request.cursor)
+    keepReservedLayout(editor)
   }
 
   const flushFocus = () => {
@@ -195,8 +190,10 @@ export function createComposerEditor(input: {
     cancelFocus()
     if (document.activeElement === editor) return
     // WebKit only opens the keyboard during the gesture, not after a frame or closing animation.
+    reserveKeyboard(editor)
     editor.focus({ preventScroll: true })
     setCursorPosition(editor, draft.state.cursor ?? promptLength(draft.state.prompt))
+    keepReservedLayout(editor)
   }
 
   const pickerChanged = (open: boolean) => {
@@ -720,6 +717,7 @@ export function createComposerEditor(input: {
     dispatch({ type: "popover.close" })
     const cursor = draft.appendQuote(text, legacy)
     // Focus during the click itself: waiting for a frame loses the keyboard gesture on WebKit.
+    if (editor) reserveKeyboard(editor)
     focusNow({ cursor, composing: true })
     // Only reveal the last line inside the composer, never scroll the quoted passage away.
     const viewport = editor?.closest<HTMLElement>('[data-component="composer-scroll"]')

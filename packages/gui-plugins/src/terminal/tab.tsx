@@ -4,6 +4,7 @@ import type { PersistentPtyInfo } from "@opencode/client"
 import { Tabs } from "@opencode/ui/tabs"
 import { Menu } from "@opencode/ui/menu"
 import { usePlugin } from "@opencode/plugin/gui"
+import { builtinContext } from "@opencode/plugin/gui/builtin"
 import type { TerminalSession } from "./model"
 import { terminalTabLabel } from "./title"
 import { focusTerminalById } from "./focus"
@@ -30,8 +31,12 @@ export function TerminalTab(props: {
     props.session.select(props.terminal.id)
 
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    focusTerminalById(props.terminal.id)
+
     const input = document.getElementById(`terminal-wrapper-${props.terminal.id}`)?.querySelector("textarea")
+
+    // A terminal that is still mounting takes focus later, outside the tap, and opens no keyboard.
+    if (input) builtinContext(plugin).layout.reserveKeyboard(input)
+    focusTerminalById(props.terminal.id)
 
     if (input === document.activeElement) props.session.consumeFocus(props.terminal.id)
   }

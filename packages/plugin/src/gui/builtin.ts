@@ -404,6 +404,16 @@ export interface BuiltinLayout extends Layout {
   /** Whether the current session row can fit a readable conversation beside the minimum side pane. */
   fitsSide(): boolean
   /**
+   * Lays a portrait phone out for the software keyboard before it opens, so the page does not pan. Call it
+   * synchronously in the user's gesture, right before focusing a writing field with `preventScroll`. The host releases
+   * the space on blur, or after a timeout when no keyboard appears.
+   *
+   * @param field - The field about to be focused. Keyboards with and without autocorrection differ in height.
+   * @returns Whether it reserved the space: false when the keyboard is up, its height is not known yet, or on other
+   *   layouts (desktop, iPad, landscape).
+   */
+  reserveKeyboard(field: HTMLElement): boolean
+  /**
    * Runs an app command as the command palette does, e.g. `mcp.toggle` (the `/mcp` dialog). Does nothing when the
    * command is unavailable or disabled. App command ids are the app's own, not a plugin contract.
    *

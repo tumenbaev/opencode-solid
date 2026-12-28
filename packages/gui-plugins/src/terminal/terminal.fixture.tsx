@@ -26,6 +26,7 @@ export function mountTerminal(input: { url: string; ptyID: string }) {
     keybinds: { matches: () => false },
     system: { openExternal() {} },
     desktop: undefined,
+    layout: { reserveKeyboard: () => false },
     t: (key: string) => strings[key] ?? key,
   }
 

@@ -6,6 +6,7 @@ import { createPersistentPtyClient } from "@opencode/client/solid"
 import type { FitAddon, Terminal as Term } from "ghostty-web"
 import { createMemo, createSignal, onCleanup, onMount, Show, untrack } from "solid-js"
 import { createKeyed, usePlugin } from "@opencode/plugin/gui"
+import { builtinContext } from "@opencode/plugin/gui/builtin"
 import { uuid } from "@opencode/util/uuid"
 import { terminalConnection } from "./connection"
 import { isHexColor, terminalPalette } from "./palette"
@@ -294,6 +295,8 @@ export const Terminal = (props: TerminalProps) => {
     }
 
     connection.interact()
+    // On iOS the touch opens the keyboard now; lay out for it first, so the page does not pan.
+    if (t.textarea) builtinContext(plugin).layout.reserveKeyboard(t.textarea)
     focusTerminal(t)
     keys.edit()
   }

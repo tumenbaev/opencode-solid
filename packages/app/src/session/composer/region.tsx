@@ -22,6 +22,7 @@ import { showToast } from "@/shell/notifications/toast"
 import { errorMessage } from "@/shell/layout/helpers"
 import { useLocal } from "@/providers/models/selection"
 import { usePlatform } from "@/runtime/platform/platform"
+import { keepReservedLayout, reserveKeyboard } from "@/runtime/platform/keyboard"
 import type { ComposerDelivery } from "@opencode/plugin/gui"
 import { useWorkspaceLocation } from "@/workspaces/location"
 import { requireServerKey, sessionHref } from "@/shell/routes/session"
@@ -390,9 +391,11 @@ export function createActiveSessionRegion(input: {
   const focusPrompt = () => {
     if (!promptRef?.isConnected) return
     const model = active()
+    reserveKeyboard(promptRef)
     if (model?.reading()) model.composer.setComposing(true)
     promptRef.focus({ preventScroll: true })
     setCursorPosition(promptRef, prompt.cursor() ?? promptLength(prompt.current()))
+    keepReservedLayout(promptRef)
   }
 
   bindReadingTaps({
