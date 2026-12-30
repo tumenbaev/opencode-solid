@@ -23,10 +23,12 @@ import {
 import type { TerminalProps } from "./props"
 import { disposeIfDisposable, getHoveredLinkText, setOptionIfSupported } from "./runtime-adapters"
 import { terminalLinkLabel } from "./hover-label"
-import { consumeTerminalMetaKey, terminalKeyInput, terminalLinkTarget } from "./terminal-key-event"
+import { consumeTerminalMetaKey, terminalKeyInput, terminalLinkTarget, terminalUrlTarget } from "./terminal-key-event"
 import { TerminalQuote } from "./quote"
 import { TerminalPaste } from "./paste"
 import { createTouchBar } from "./touch-bar"
+import { bindTouchGestures } from "./touch-gestures"
+import type { Press } from "./touch-gesture-machine"
 
 type TerminalColors = {
   background: string
@@ -74,7 +76,7 @@ const useTerminalUiBindings = (input: {
   container: HTMLDivElement
   term: Term
   cleanups: VoidFunction[]
-  handlePointerDown: () => void
+  handlePointerDown: (event: PointerEvent) => void
   handleLinkClick: (event: MouseEvent) => void
   handleFocus: () => void
   paste: (text: string) => void
@@ -287,21 +289,39 @@ export const Terminal = (props: TerminalProps) => {
     handles.focusTimer = setTimeout(focus, 0)
   }
 
-  const handlePointerDown = (t: Term) => {
+  // On a phone a tap opens the link under it, or the keyboard near the bottom, or else closes the keyboard.
+  const handleTap = (t: Term, { link, bottom }: Press) => {
+    const target = link && terminalUrlTarget(link.href)
+
+    if (link && target !== "blocked") return void openLink(link.href, target, !link.guessed && link.label === link.href)
+
+    if (bottom) return startTyping(t)
+    clearTimeout(handles.focusTimer)
+
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+
+  const handlePointerDown = (t: Term, event: PointerEvent) => {
+    connection.interact()
+
+    if (event.pointerType === "touch" && keys.mobile()) return
+    startTyping(t)
+  }
+
+  const startTyping = (t: Term) => {
     const activeElement = document.activeElement
 
     if (activeElement instanceof HTMLElement && activeElement !== container && !container.contains(activeElement)) {
       activeElement.blur()
     }
 
-    connection.interact()
     // On iOS the touch opens the keyboard now; lay out for it first, so the page does not pan.
     if (t.textarea) builtinContext(plugin).layout.reserveKeyboard(t.textarea)
     focusTerminal(t)
     keys.edit()
   }
 
-  const handleLinkClick = async (t: Term, event: MouseEvent) => {
+  const handleLinkClick = (t: Term, event: MouseEvent) => {
     const text = getHoveredLinkText(t)
     const target = terminalLinkTarget(event, text)
 
@@ -310,11 +330,16 @@ export const Terminal = (props: TerminalProps) => {
     event.preventDefault()
     event.stopImmediatePropagation()
 
+    void openLink(text, target, terminalLinkLabel(t) === text)
+  }
+
+  // Asks first unless the terminal showed the whole URL. It must not wait otherwise: browsers block windows opened
+  // outside the user's gesture.
+  const openLink = async (text: string, target: ReturnType<typeof terminalLinkTarget>, shown: boolean) => {
     if (!target || target === "blocked") return
     const session = plugin.sessions.current()
-    const label = terminalLinkLabel(t)
 
-    if (label !== text && !await plugin.dialogs.confirm({title:plugin.t("link.confirm"), description:text, confirm:plugin.t("link.open")})) return
+    if (!shown && !await plugin.dialogs.confirm({title:plugin.t("link.confirm"), description:text, confirm:plugin.t("link.open")})) return
 
     if (plugin.signal.aborted || session?.key !== plugin.sessions.current()?.key) return
 
@@ -494,7 +519,7 @@ export const Terminal = (props: TerminalProps) => {
       container,
       term: t,
       cleanups: handles.cleanups,
-      handlePointerDown: () => handlePointerDown(t),
+      handlePointerDown: (event) => handlePointerDown(t, event),
       handleLinkClick: (event) => handleLinkClick(t, event),
       handleFocus: () => connection.interact(),
       paste,
@@ -634,6 +659,7 @@ export const Terminal = (props: TerminalProps) => {
           "background-color": terminalColors().background,
           "caret-color": "transparent",
           "-webkit-touch-callout": keys.mobile() ? "none" : undefined,
+          "touch-action": keys.mobile() ? "pinch-zoom" : undefined,
           "font-family": appearance.font("mono"),
           opacity: revealed() ? 1 : 0,
         }}
@@ -643,8 +669,16 @@ export const Terminal = (props: TerminalProps) => {
           [props.class ?? ""]: !!props.class,
         }}
       />
-      <Show when={keys.mobile() && available()?.textarea} keyed>
-        {(textarea) => <TerminalPaste textarea={textarea} container={container} paste={paste} />}
+      <Show when={keys.mobile() && opened()} keyed>
+        {(term) => {
+          const cancel = bindTouchGestures({ container, term, tap: (press) => handleTap(term, press) })
+
+          return (
+            <Show when={available()}>
+              <TerminalPaste container={container} paste={paste} onHold={cancel} />
+            </Show>
+          )
+        }}
       </Show>
       <Show when={failureText()}>
         {(text) => (

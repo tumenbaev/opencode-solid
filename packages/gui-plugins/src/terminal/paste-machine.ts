@@ -1,3 +1,5 @@
+import { TOUCH_SLOP } from "./touch-gesture-machine"
+
 type Point = { x: number; y: number }
 
 export type PasteState =
@@ -35,5 +37,5 @@ export const pastePress = (state: PasteState) => (state.type === "pressing" ? st
 export function pasteMoved(state: PasteState, x: number, y: number) {
   const point = pastePress(state)?.point
 
-  return !!point && Math.hypot(x - point.x, y - point.y) > 8
+  return !!point && Math.hypot(x - point.x, y - point.y) > TOUCH_SLOP
 }

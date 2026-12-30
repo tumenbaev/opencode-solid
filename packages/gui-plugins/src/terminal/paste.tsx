@@ -6,16 +6,18 @@ import { makeEventListener } from "@solid-primitives/event-listener"
 import { createSignal, getOwner, onCleanup, runWithOwner, Show, untrack } from "solid-js"
 import { Portal } from "solid-js/web"
 import { pasteMenu, pasteMoved, pastePress, transitionPaste, type PasteEvent, type PasteState } from "./paste-machine"
+import { LONG_PRESS_MS } from "./touch-gesture-machine"
 
 async function readClipboard() {
   return navigator.clipboard?.readText?.()
 }
 
-/** A touch-only menu that leaves focus (and the software keyboard) on Ghostty's textarea. */
+/** A touch-only menu that leaves focus, and the software keyboard, as they are. */
 export function TerminalPaste(props: {
-  textarea: HTMLTextAreaElement
   container: HTMLElement
   paste: (text: string) => void
+  /** The menu took over the press, which must not also tap or scroll. */
+  onHold: () => void
 }) {
   const plugin = usePlugin()
   const owner = getOwner()
@@ -32,6 +34,8 @@ export function TerminalPaste(props: {
     clearTimeout(timeout)
     setState(next)
 
+    if (event.type === "held") props.onHold()
+
     return true
   }
 
@@ -43,7 +47,7 @@ export function TerminalPaste(props: {
     if (event.pointerType !== "touch" || !event.isPrimary || !(event.target instanceof HTMLCanvasElement)) return
     const attempt = Symbol()
     dispatch({ type: "down", point: { x: event.clientX, y: event.clientY }, attempt })
-    timeout = setTimeout(() => dispatch({ type: "held", attempt }), 500)
+    timeout = setTimeout(() => dispatch({ type: "held", attempt }), LONG_PRESS_MS)
   })
 
   makeEventListener(props.container, "pointermove", (event) => {
@@ -100,12 +104,14 @@ export function TerminalPaste(props: {
 
   const requestPaste = () => {
     const attempt = Symbol()
+    const focused = document.activeElement
 
     if (!dispatch({ type: "paste", attempt })) return
 
     const finish = (text?: string) => {
       if (plugin.signal.aborted || !dispatch({ type: "read", attempt })) return
-      if (props.textarea !== document.activeElement) return
+      // Without a keyboard nothing had focus, so also check that the terminal still shows.
+      if (document.activeElement !== focused || !props.container.getClientRects().length) return
       if (text) return props.paste(text)
 
       runWithOwner(owner, () =>

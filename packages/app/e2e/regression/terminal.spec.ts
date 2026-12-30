@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { SERVER, holdRoute } from "../utils/app"
 import { openFileLauncher } from "../utils/side-panel"
 import { installSseTransport } from "../utils/sse-transport"
@@ -62,21 +62,8 @@ test("draws terminal characters whose font files arrive after the first paint", 
   await showTerminal(page, "Build", "pty_icons")
   await Promise.all([icons.arrived, rest.arrived])
 
-  // What the first cells of a row show: undefined while they are blank, else a checksum of their pixels.
   const row = (index: number) =>
-    terminalScreen(page, "pty_icons")
-      .locator("canvas")
-      .evaluate(
-        (canvas: HTMLCanvasElement, input) => {
-          const height = Math.round(canvas.height / input.rows)
-          const pixels = canvas.getContext("2d")!.getImageData(0, input.index * height, 80, height).data
-
-          if (pixels.every((value, index) => value === pixels[index % 4])) return
-
-          return pixels.reduce((sum, value) => (sum * 31 + value) >>> 0, 0)
-        },
-        { index, rows: persistentPty.terminals[0]!.size.rows },
-      )
+    rowChecksum(terminalScreen(page, "pty_icons"), persistentPty.terminals[0]!.size.rows, index)
 
   await expect.poll(() => row(0)).toBeDefined()
   const fallback = await row(0)
@@ -623,25 +610,44 @@ test.describe("narrow screens", () => {
   test.describe("touch", () => {
     test.use({ hasTouch: true, isMobile: true })
 
-    test("mobile terminal keys send one-shot modifiers and repeat arrows without losing focus", async ({ page }) => {
-      await page.clock.install()
-
+    const openTouchTerminal = async (page: Page, terminal?: { output?: string; size?: { cols: number; rows: number } }) => {
       const { persistentPty } = await openSession(page, {
         name: "Terminals",
-        persistentPty: { initial: [{ id: "pty_mobile", sessionID: SESSION, title: "Build" }] },
+        persistentPty: { initial: [{ id: "pty_mobile", sessionID: SESSION, title: "Build", ...terminal }] },
       })
 
       await terminalTab(page).tap()
       await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual(["pty_mobile"])
-
-      const bar = page.getByRole("group", { name: "Terminal keys" })
       const screen = terminalScreen(page, "pty_mobile")
-      const input = screen.locator("textarea")
-      const sent = () => persistentPty.sockets[0]!.input.join("")
+      const client = await page.context().newCDPSession(page)
+
+      return {
+        persistentPty,
+        screen,
+        canvas: screen.locator("canvas"),
+        input: screen.locator("textarea"),
+        sent: () => persistentPty.sockets[0]!.input.join(""),
+        // The fingers that are down from now on; none ends the touch.
+        touch: (type: "touchStart" | "touchMove" | "touchEnd", ...points: { x: number; y: number }[]) =>
+          client.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((point, id) => ({ ...point, id })) }),
+      }
+    }
+
+    // Only a tap near the bottom of the terminal opens the keyboard.
+    const openKeyboard = async (screen: Locator) => {
+      const box = (await screen.boundingBox())!
+      await screen.tap({ position: { x: box.width / 2, y: box.height - 60 } })
+      await expect(screen.locator("textarea")).toBeFocused()
+    }
+
+    test("mobile terminal keys send one-shot modifiers and repeat arrows without losing focus", async ({ page }) => {
+      await page.clock.install()
+
+      const { screen, input, sent, touch } = await openTouchTerminal(page)
+      const bar = page.getByRole("group", { name: "Terminal keys" })
 
       await expect(bar).toBeHidden()
-      await screen.locator("canvas").tap()
-      await expect(input).toBeFocused()
+      await openKeyboard(screen)
       await expect(bar.getByRole("button")).toHaveCount(8)
       await expect(bar).toHaveCSS("height", "40px")
 
@@ -660,19 +666,15 @@ test.describe("narrow screens", () => {
       await expect(ctrl).toHaveAttribute("aria-pressed", "true")
       await input.blur()
       await expect(bar).toBeHidden()
-      await screen.locator("canvas").tap()
+      await openKeyboard(screen)
       await expect(ctrl).toHaveAttribute("aria-pressed", "false")
 
       // Jump past one repeat while held, then another after release. The next letter fences the input.
       const left = (await bar.getByRole("button", { name: "Left arrow" }).boundingBox())!
-      const client = await page.context().newCDPSession(page)
       await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
-      await client.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x: left.x + left.width / 2, y: left.y + left.height / 2 }],
-      })
+      await touch("touchStart", { x: left.x + left.width / 2, y: left.y + left.height / 2 })
       await page.clock.fastForward(500)
-      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await touch("touchEnd")
       await page.clock.fastForward(500)
       await page.keyboard.insertText("a")
       await expect.poll(sent).toBe("\x12x\x1b[C\x1b[D\x1b[Da")
@@ -680,30 +682,17 @@ test.describe("narrow screens", () => {
 
     test("long pressing the terminal offers only Paste, with and without clipboard access", async ({ page }) => {
       await page.clock.install()
-      const { persistentPty } = await openSession(page, {
-        name: "Terminals",
-        persistentPty: {
-          initial: [{ id: "pty_mobile", sessionID: SESSION, title: "Build", output: "\x1b[?2004h" }],
-        },
+
+      const { persistentPty, screen, canvas, input, sent, touch } = await openTouchTerminal(page, {
+        output: "\x1b[?2004h",
       })
-
-      await terminalTab(page).tap()
-      await expect.poll(() => persistentPty.sockets.map((socket) => socket.id)).toEqual(["pty_mobile"])
-
-      const screen = terminalScreen(page, "pty_mobile")
-      const canvas = screen.locator("canvas")
       const bar = page.getByRole("group", { name: "Terminal keys" })
       const menu = page.getByRole("menu")
-      const sent = () => persistentPty.sockets[0]!.input.join("")
-      const client = await page.context().newCDPSession(page)
       const openMenu = async () => {
         const box = (await canvas.boundingBox())!
-        await client.send("Input.dispatchTouchEvent", {
-          type: "touchStart",
-          touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
-        })
+        await touch("touchStart", { x: box.x + box.width / 2, y: box.y + box.height / 2 })
         await page.clock.fastForward(500)
-        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+        await touch("touchEnd")
         await expect(menu).toBeVisible()
       }
 
@@ -713,6 +702,24 @@ test.describe("narrow screens", () => {
       await expect(menu).toHaveCount(0)
       expect(sent()).toBe("")
       await page.evaluate(() => navigator.clipboard.writeText("c"))
+
+      // Pasting needs no keyboard and opens none.
+      await expect(input).not.toBeFocused()
+      await openMenu()
+      await menu.getByRole("menuitem", { name: "Paste", exact: true }).tap()
+      await expect.poll(sent).toBe("\x1b[200~c\x1b[201~")
+      await expect(input).not.toBeFocused()
+      persistentPty.sockets[0]!.input.length = 0
+
+      // Android can open the menu early; letting go then is no tap, even where one opens the keyboard.
+      const area = (await screen.boundingBox())!
+      await touch("touchStart", { x: area.x + area.width / 2, y: area.y + area.height - 60 })
+      await canvas.dispatchEvent("contextmenu", { bubbles: true, cancelable: true })
+      await touch("touchEnd")
+      await expect(menu).toBeVisible()
+      await expect(input).not.toBeFocused()
+
+      await openKeyboard(screen)
       const ctrl = bar.getByRole("button", { name: "Ctrl", exact: true })
       await ctrl.tap()
       await openMenu()
@@ -720,7 +727,7 @@ test.describe("narrow screens", () => {
       await menu.getByRole("menuitem", { name: "Paste", exact: true }).tap()
       await expect.poll(sent).toBe("\x1b[200~c\x1b[201~")
       await expect(ctrl).toHaveAttribute("aria-pressed", "false")
-      await expect(screen.locator("textarea")).toBeFocused()
+      await expect(input).toBeFocused()
 
       await page.evaluate(async () => {
         await navigator.clipboard.writeText("first\nsecond")
@@ -735,7 +742,115 @@ test.describe("narrow screens", () => {
       await expect(field).toHaveValue("first\nsecond")
       await dialog.getByRole("button", { name: "Paste", exact: true }).tap()
       await expect.poll(sent).toBe("\x1b[200~c\x1b[201~\x1b[200~first\nsecond\x1b[201~")
-      await expect(screen.locator("textarea")).toBeFocused()
+      await expect(input).toBeFocused()
+    })
+
+    test("a tap opens links or moves the keyboard, and a drag scrolls", async ({ page, context }) => {
+      await context.route("https://links.test/**", (route) => route.fulfill({ body: "opened" }))
+
+      const size = { cols: 40, rows: 30 }
+      const long = `https://links.test/${"a".repeat(50)}/end`
+      const lines = Array.from({ length: 60 }, (_, index) => `line ${index}`)
+
+      const { persistentPty, screen, canvas, input, sent, touch } = await openTouchTerminal(page, {
+        size,
+        output: ["https://links.test/history", ...lines].join("\r\n"),
+      })
+
+      const cell = async (col: number, row: number) => {
+        const box = (await canvas.boundingBox())!
+        const grid = persistentPty.terminals[0]!.size
+
+        return { x: box.x + ((col + 0.5) * box.width) / grid.cols, y: box.y + ((row + 0.5) * box.height) / grid.rows }
+      }
+
+      const tap = async (col: number, row: number) => {
+        const point = await cell(col, row)
+        await page.touchscreen.tap(point.x, point.y)
+      }
+
+      // Tells when the terminal drew new output there.
+      const row = (index: number) => rowChecksum(screen, persistentPty.terminals[0]!.size.rows, index)
+
+      const drag = async (from: number, to: number) => {
+        const start = await cell(5, from)
+        const end = await cell(5, to)
+
+        await touch("touchStart", start)
+        for (let step = 1; step <= 10; step++)
+          await touch("touchMove", { x: start.x, y: start.y + ((end.y - start.y) * step) / 10 })
+        await touch("touchEnd")
+      }
+
+      const opens = async (action: () => Promise<void>, url: string) => {
+        const popup = page.waitForEvent("popup")
+        await action()
+        const opened = await popup
+        await expect(opened).toHaveURL(url)
+        await opened.close()
+      }
+
+      // The first touch fits the terminal to the phone.
+      const height = async () => (await canvas.boundingBox())!.height
+      const before = await height()
+      await openKeyboard(screen)
+      await expect.poll(height).not.toBe(before)
+      expect(persistentPty.terminals[0]!.size).not.toEqual(size)
+      await tap(5, 2)
+      await expect(input).not.toBeFocused()
+
+      // Near the bottom, neither a movement too short for a touchmove nor a second finger elsewhere is a tap.
+      const low = await cell(5, persistentPty.terminals[0]!.size.rows - 3)
+      await touch("touchStart", low)
+      await touch("touchMove", { x: low.x + 12, y: low.y })
+      await touch("touchEnd")
+      await expect(input).not.toBeFocused()
+
+      const tab = (await terminalTab(page).boundingBox())!
+      await touch("touchStart", low)
+      await touch("touchStart", low, { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 })
+      await touch("touchMove", low)
+      await touch("touchEnd")
+      await expect(input).not.toBeFocused()
+
+      // Dragging down far enough reaches the first line, whose link opens from there.
+      for (let count = 0; count < 5; count++) await drag(1, 25)
+      await expect(input).not.toBeFocused()
+      expect(sent()).toBe("")
+      await opens(() => tap(3, 0), "https://links.test/history")
+
+      // A wrapped URL is one link, from its second row too. A link opens without the keyboard, even near the bottom.
+      const { cols, rows } = persistentPty.terminals[0]!.size
+      expect(cols).toBeLessThan(long.length)
+      persistentPty.output("pty_mobile", `\x1b[2J\x1b[H${long}\x1b[${rows - 1};1Hhttps://links.test/low`)
+      await expect.poll(() => row(8)).toBeUndefined()
+      await opens(() => tap(2, 1), long)
+      await opens(() => tap(2, rows - 2), "https://links.test/low")
+      await expect(input).not.toBeFocused()
+
+      // A hyperlink that shows another address asks first.
+      persistentPty.output(
+        "pty_mobile",
+        "\x1b[9;1H\x1b]8;;https://links.test/real\x1b\\https://bank.test\x1b]8;;\x1b\\",
+      )
+      const dialog = page.getByRole("dialog", { name: "Open this terminal link?" })
+      await expect.poll(() => row(8)).toBeDefined()
+      await tap(2, 8)
+      await expect(dialog).toContainText("https://links.test/real")
+      await opens(() => dialog.getByRole("button", { name: "Open link", exact: true }).tap(), "https://links.test/real")
+
+      // Full-screen apps scroll themselves: with arrow keys, or with mouse reports when they ask for the mouse.
+      expect(sent()).toBe("")
+      persistentPty.output("pty_mobile", "\x1b[?1049h\x1b[2J")
+      await expect.poll(() => row(8)).toBeUndefined()
+      await drag(2, 10)
+      await expect.poll(sent).toMatch(/^(\x1b\[A)+$/)
+
+      persistentPty.output("pty_mobile", "\x1b[?1000h\x1b[?1006h\x1b[9;1Hmouse")
+      await expect.poll(() => row(8)).toBeDefined()
+      persistentPty.sockets[0]!.input.length = 0
+      await drag(10, 2)
+      await expect.poll(sent).toMatch(/^(\x1b\[<65;\d+;\d+M)+$/)
     })
   })
 
@@ -830,4 +945,19 @@ async function showTerminal(page: Page, title: string, ptyID: string) {
 
 function paneSize(frame: { cols: number; rows: number }) {
   return { cols: frame.cols, rows: frame.rows }
+}
+
+/** What the first cells of a row show: undefined while they are blank, else a checksum of their pixels. */
+function rowChecksum(screen: Locator, rows: number, index: number) {
+  return screen.locator("canvas").evaluate(
+    (canvas: HTMLCanvasElement, input) => {
+      const height = Math.round(canvas.height / input.rows)
+      const pixels = canvas.getContext("2d")!.getImageData(0, input.index * height, 80, height).data
+
+      if (pixels.every((value, index) => value === pixels[index % 4])) return
+
+      return pixels.reduce((sum, value) => (sum * 31 + value) >>> 0, 0)
+    },
+    { rows, index },
+  )
 }

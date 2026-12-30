@@ -43,12 +43,22 @@ export function terminalLinkTarget(
 ) {
   if ((!event.shiftKey && !event.ctrlKey && !event.metaKey) || event.altKey || event.button !== 0 || !text) return
 
-  if (text.length > 4096 || text.trim() !== text || /[\\\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(text) || !URL.canParse(text)) return "blocked"
+  const target = terminalUrlTarget(text)
+
+  return target === "app" && event.shiftKey ? "system" : target
+}
+
+/** Terminal links longer than this do not open. */
+export const MAX_URL_LENGTH = 4096
+
+/** Where a terminal link opens, whatever the gesture; "blocked" for one the app must not open. */
+export function terminalUrlTarget(text: string) {
+  if (text.length > MAX_URL_LENGTH || text.trim() !== text || /[\\\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(text) || !URL.canParse(text)) return "blocked"
   const url = new URL(text)
 
   if (url.username || url.password) return "blocked"
 
-  if (/^https?:\/\//i.test(text)) return event.shiftKey ? "system" : "app"
+  if (/^https?:\/\//i.test(text)) return "app"
 
   if (url.protocol === "mailto:") return "system"
 
