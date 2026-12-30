@@ -40,7 +40,6 @@ type DialogRequest = { element: DialogElement; owner: Owner; onClose?: () => voi
 type Layer = {
   attempt: number
   node: JSX.Element
-  owner: Owner
   onClose?: () => void
   dispose: () => void
   ref: () => HTMLDivElement | undefined
@@ -54,6 +53,8 @@ const LayerContext = createContext<{
   readonly id: string
   /** This layer's mount, which a `close()` from inside it targets. */
   readonly attempt: number
+  /** The owner this layer renders under. Dialogs opened from inside it use it too: they can outlive its content. */
+  readonly owner: Owner
   /** True from the moment this dialog starts closing, through its exit animation. */
   readonly closing: Accessor<boolean>
   setBackdropDismiss: (value: boolean) => void
@@ -222,6 +223,7 @@ function init(container: () => HTMLElement | undefined) {
                     value={{
                       id: effect.id,
                       attempt,
+                      owner: effect.request.owner,
                       closing,
                       setBackdropDismiss: (enabled) => dispatch({ type: "layer.backdrop-dismiss", attempt, enabled }),
                       setExitDuration: (exitMs) => dispatch({ type: "layer.exit-duration", attempt, exitMs }),
@@ -243,7 +245,6 @@ function init(container: () => HTMLElement | undefined) {
       {
         attempt,
         node,
-        owner: effect.request.owner,
         onClose: effect.request.onClose,
         dispose,
         ref: () => ref,
@@ -254,8 +255,6 @@ function init(container: () => HTMLElement | undefined) {
   return {
     dispatch,
     active: () => selectTopDialog(machine()),
-    /** Stacked dialogs render under the owner of the dialog below, so they see the same context. */
-    base: () => layers().at(-1)?.owner,
     open: (mode: "show" | "push", request: DialogRequest, id: string | undefined, aborted: boolean) => {
       const focus = captureFocus()
 
@@ -332,13 +331,11 @@ export function DialogProvider(props: ParentProps<{ container?: HTMLElement }>) 
 export function useDialog() {
   const ctx = useContext(Context)
   const layer = useContext(LayerContext)
-  const owner = getOwner()
+  // The opener decides the context, not the stack: an unrelated dialog, such as a command palette still playing its
+  // exit animation, can come from outside the opener's providers.
+  const owner = layer?.owner ?? getOwner()
 
-  if (!owner) {
-    throw new Error("useDialog must be used within a DialogProvider")
-  }
-
-  if (!ctx) {
+  if (!ctx || !owner) {
     throw new Error("useDialog must be used within a DialogProvider")
   }
 
@@ -356,14 +353,10 @@ export function useDialog() {
      * signal aborts, the open neither mounts nor replaces anything and onClose runs as for a replaced dialog.
      */
     show(element: DialogElement, onClose?: () => void, id?: string, signal?: AbortSignal) {
-      const base = ctx.base() ?? owner
-
-      return startTransition(() => ctx.open("show", { element, owner: base, onClose }, id, !!signal?.aborted))
+      return startTransition(() => ctx.open("show", { element, owner, onClose }, id, !!signal?.aborted))
     },
     push(element: DialogElement, onClose?: () => void, id?: string, signal?: AbortSignal) {
-      const base = ctx.base() ?? owner
-
-      return startTransition(() => ctx.open("push", { element, owner: base, onClose }, id, !!signal?.aborted))
+      return startTransition(() => ctx.open("push", { element, owner, onClose }, id, !!signal?.aborted))
     },
     /**
      * Programmatic close. With an id it closes that dialog at once. Without one, called inside a dialog, it closes that

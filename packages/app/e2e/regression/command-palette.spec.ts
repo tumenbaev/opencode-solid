@@ -332,6 +332,25 @@ test("Search projects opens the full location picker from a session, draft, and 
   await expect(projects.filter({ hasText: "Add project" })).toBeVisible()
 })
 
+test("Search projects chosen in the palette opens the picker while the palette is still closing", async ({ page }) => {
+  const picker = page.getByRole("combobox", { name: "Search projects", exact: true })
+  await page.clock.install()
+  const { dialog, input } = await openCommandPalette(page, true)
+  await input.fill("search projects")
+  await expect(dialog.getByRole("option", { name: /^Search projects/ })).toHaveAttribute("aria-selected", "true")
+  // Holds the palette in its exit animation until the draft has opened, however long the draft takes to load.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000)
+  await input.press("Enter")
+  await expect(page).toHaveURL(/\/new-session\?draftId=.+$/)
+  await expect(picker).toBeVisible()
+  await page.clock.resume()
+  await expect(picker).toBeFocused()
+  await expect(dialog.getByRole("option").filter({ hasText: "Add project" })).toBeVisible()
+  await picker.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('[data-component="composer-editor"]')).toBeFocused()
+})
+
 declare global {
   interface Window {
     __paletteOrders?: string[][]
