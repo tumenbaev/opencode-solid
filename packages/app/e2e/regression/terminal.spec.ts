@@ -852,6 +852,46 @@ test.describe("narrow screens", () => {
       await drag(10, 2)
       await expect.poll(sent).toMatch(/^(\x1b\[<65;\d+;\d+M)+$/)
     })
+
+    test("rows fill the width, and their ends come back once the scrollbar hides", async ({ page }) => {
+      const { persistentPty, screen, canvas, touch } = await openTouchTerminal(page, {
+        size: { cols: 20, rows: 10 },
+      })
+
+      // The first touch fits the terminal to the phone, with as many columns as fit between equal paddings.
+      await canvas.tap()
+      await expect.poll(() => persistentPty.terminals[0]!.size.cols).not.toBe(20)
+      const { cols, rows } = persistentPty.terminals[0]!.size
+      const fittingCols = async () => {
+        const area = (await screen.boundingBox())!
+        const box = (await canvas.boundingBox())!
+        const padding = box.x - area.x
+
+        return Math.floor((area.width - 2 * padding) / (box.width / cols))
+      }
+      await expect.poll(fittingCols).toBe(cols)
+
+      // Equal rows, so scrolling changes nothing but the scrollbar.
+      const line = "x".repeat(cols)
+      persistentPty.output("pty_mobile", `\x1b[?25l\x1b[2J\x1b[H${Array(rows * 3).fill(line).join("\r\n")}`)
+      await expect.poll(() => rowChecksum(screen, rows, rows - 1)).toBeDefined()
+      const ends = () =>
+        canvas.evaluate((element: HTMLCanvasElement) => {
+          const pixels = element.getContext("2d")!.getImageData(element.width - 20, 0, 20, element.height).data
+
+          return pixels.reduce((sum, value) => (sum * 31 + value) >>> 0, 0)
+        })
+      const before = await ends()
+
+      const box = (await canvas.boundingBox())!
+      const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      await touch("touchStart", start)
+      await touch("touchMove", { x: start.x, y: start.y + 150 })
+      await expect.poll(ends).not.toBe(before)
+      await touch("touchMove", { x: start.x, y: start.y - 150 })
+      await touch("touchEnd")
+      await expect.poll(ends).toBe(before)
+    })
   })
 
   test("an empty session's Terminal view starts its first terminal", async ({ page }) => {

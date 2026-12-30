@@ -3,7 +3,7 @@ import { useTheme } from "@opencode/ui/theme/context"
 import { resolveThemeVariant } from "@opencode/ui/theme/resolve"
 import { resolveThemeVariantV2 } from "@opencode/ui/theme/v2/resolve"
 import { createPersistentPtyClient } from "@opencode/client/solid"
-import type { FitAddon, Terminal as Term } from "ghostty-web"
+import type { Terminal as Term } from "ghostty-web"
 import { createMemo, createSignal, onCleanup, onMount, Show, untrack } from "solid-js"
 import { createKeyed, usePlugin } from "@opencode/plugin/gui"
 import { builtinContext } from "@opencode/plugin/gui/builtin"
@@ -21,7 +21,13 @@ import {
   type PaneState,
 } from "./pane-machine"
 import type { TerminalProps } from "./props"
-import { disposeIfDisposable, getHoveredLinkText, setOptionIfSupported } from "./runtime-adapters"
+import {
+  disposeIfDisposable,
+  getHoveredLinkText,
+  redrawUnderScrollbar,
+  setOptionIfSupported,
+  terminalFitSize,
+} from "./runtime-adapters"
 import { terminalLinkLabel } from "./hover-label"
 import { consumeTerminalMetaKey, terminalKeyInput, terminalLinkTarget, terminalUrlTarget } from "./terminal-key-event"
 import { TerminalQuote } from "./quote"
@@ -66,7 +72,6 @@ type PaneHandles = {
   focusTimer?: ReturnType<typeof setTimeout>
   connect?: AbortController
   socket?: WebSocket
-  fit?: FitAddon
   cleanups: VoidFunction[]
 }
 
@@ -403,7 +408,8 @@ export const Terminal = (props: TerminalProps) => {
       if (handles.measureFrame !== undefined) return
       handles.measureFrame = requestAnimationFrame(() => {
         handles.measureFrame = undefined
-        dispatch({ type: "measure.sampled", proposed: handles.fit?.proposeDimensions() })
+        const term = paneTerm(untrack(paneState))
+        dispatch({ type: "measure.sampled", proposed: term && terminalFitSize(container, term) })
       })
 
       return
@@ -433,7 +439,6 @@ export const Terminal = (props: TerminalProps) => {
     if (effect.type === "stop") return
     clearTimeout(handles.focusTimer)
     handles.focusTimer = undefined
-    handles.fit = undefined
     handles.cleanups
       .splice(0)
       .reverse()
@@ -508,13 +513,9 @@ export const Terminal = (props: TerminalProps) => {
       })
     })
 
-    const fit = new mod.FitAddon()
-    handles.cleanups.push(() => disposeIfDisposable(fit))
-    t.loadAddon(fit)
-    handles.fit = fit
-
     const active = document.activeElement
     t.open(container)
+    redrawUnderScrollbar(t)
     useTerminalUiBindings({
       container,
       term: t,
@@ -561,8 +562,8 @@ export const Terminal = (props: TerminalProps) => {
 
     handles.cleanups.push(() => disposeIfDisposable(onKey))
 
-    // FitAddon.fit() would resize the emulator, which only ever takes the server's canonical size. The pane's size is
-    // what this attachment asks for when it controls the terminal.
+    // Measuring never resizes the emulator, which only ever takes the server's canonical size. The pane's size is what
+    // this attachment asks for when it controls the terminal.
     const observer = new ResizeObserver(measure)
     observer.observe(container)
     handles.cleanups.push(() => observer.disconnect())
@@ -588,7 +589,7 @@ export const Terminal = (props: TerminalProps) => {
     handles.cleanups.push(() => document.fonts.removeEventListener("loadingdone", redraw))
 
     // The container is laid out once the emulator opened in it, so the first size goes out before the socket opens.
-    dispatch({ type: "terminal.opened", term: t, initialSize: fit.proposeDimensions() })
+    dispatch({ type: "terminal.opened", term: t, initialSize: terminalFitSize(container, t) })
   }
 
   async function connect(signal: AbortSignal) {
