@@ -459,6 +459,7 @@ export function ActiveSessionComposerRegion(props: {
   screen: SessionScreen
   model: SessionComposerController
   suggestionBoundary: () => HTMLElement | undefined
+  suggestionCeiling: () => HTMLElement | undefined
 }) {
   const location = useWorkspaceLocation()
   const data = useData()
@@ -742,6 +743,7 @@ export function ActiveSessionComposerRegion(props: {
                     borderUnderlay
                     readOnly={props.model.queue.undoing()}
                     suggestionBoundary={props.suggestionBoundary}
+                    suggestionCeiling={props.suggestionCeiling}
                   />
                 </VoiceComposer>
               </Show>

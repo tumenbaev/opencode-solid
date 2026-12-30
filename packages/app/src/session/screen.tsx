@@ -458,6 +458,8 @@ function SessionScreenContent(props: {
               screen={props.screen}
               model={model}
               suggestionBoundary={timeline.visible}
+              // A phone's keyboard leaves little timeline, so the menu may cover the view tabs too.
+              suggestionCeiling={() => (isDesktop() ? undefined : chat)}
             />
           )}
         </Show>

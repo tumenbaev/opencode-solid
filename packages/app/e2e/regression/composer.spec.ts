@@ -1683,6 +1683,41 @@ test.describe("touch keyboard", () => {
     await view.editor.tap()
     await expect(bar).toBeVisible()
   })
+
+  test("suggestions cover the view tabs, but not the header, when a draft leaves little room", async ({ page }) => {
+    const view = await openSession(page, {
+      name: "ComposerTouchSuggestionRoom",
+      commands: Array.from({ length: 12 }, (_, index) => ({ name: `room-${index}`, description: "Fill the menu" })),
+    })
+
+    const suggestions = page.locator('[data-component="composer-suggestions"]')
+    const tabs = page.getByRole("tablist", { name: "Session view", exact: true })
+
+    await view.editor.tap()
+    await page.keyboard.type("Line\n".repeat(6) + "/room")
+    await expect(suggestions.getByRole("option", { selected: true })).toContainText("/room-")
+
+    // The height a software keyboard leaves.
+    await page.setViewportSize({ width: 390, height: 440 })
+
+    // What a tap on the tabs reaches, and whether the panel's top edge cuts the menu off.
+    await expect
+      .poll(() =>
+        tabs.evaluate((tabs) => {
+          const panel = tabs.closest('[data-slot="session-panel"]')!
+          const menu = panel.querySelector('[data-component="composer-suggestions"]')
+
+          if (!menu) return
+          const box = tabs.getBoundingClientRect()
+
+          return {
+            coversTabs: menu.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 4)),
+            belowHeader: menu.getBoundingClientRect().top >= panel.getBoundingClientRect().top,
+          }
+        }),
+      )
+      .toEqual({ coversTabs: true, belowHeader: true })
+  })
 })
 
 test.describe("tablet touch", () => {

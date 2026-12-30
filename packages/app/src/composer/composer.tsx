@@ -40,6 +40,7 @@ export function Composer(props: {
   borderUnderlay?: boolean
   readOnly?: boolean
   suggestionBoundary?: () => HTMLElement | undefined
+  suggestionCeiling?: () => HTMLElement | undefined
 }) {
   const dialog = useDialog()
   const command = useCommand()
@@ -119,6 +120,7 @@ export function Composer(props: {
         queueFirstLabel={language.t("session.queue.first")}
         exitShellKeybind={[formatKeybind("esc", language.t)]}
         suggestionBoundary={props.suggestionBoundary}
+        suggestionCeiling={props.suggestionCeiling}
         secrets={envSecrets() ? composerSecrets.attached(secretScope()) : undefined}
         secretLabel={language.t("settings.secrets.action.add")}
         onAddSecret={envSecrets() ? () => composerSecrets.open(secretScope()) : undefined}

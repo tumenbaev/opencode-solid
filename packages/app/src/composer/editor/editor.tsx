@@ -118,6 +118,8 @@ export type ComposerEditorProps = {
   queueFirstLabel?: string
   exitShellKeybind?: string[]
   suggestionBoundary?: () => HTMLElement | undefined
+  /** On a phone, the suggestions may cover everything up to this element's top instead of keeping context in view. */
+  suggestionCeiling?: () => HTMLElement | undefined
   secrets?: readonly ComposerSecretItem[]
   secretEditor?: JSX.Element
   secretLabel?: string
@@ -317,6 +319,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           label={i18n.t(state.popover.type === "context" ? "ui.promptInput.context" : "ui.promptInput.commands")}
           items={props.controller.suggestions()}
           boundary={props.suggestionBoundary}
+          ceiling={props.suggestionCeiling}
           activeID={composerPopoverActiveID(state)}
           search={search()}
           history={historyMode()}
@@ -1483,6 +1486,7 @@ function ComposerEditorPopover(props: {
     onKeyDown: (event: KeyboardEvent) => void
   }
   boundary?: () => HTMLElement | undefined
+  ceiling?: () => HTMLElement | undefined
   preview?: (attachment: ComposerAttachment) => Promise<string | undefined>
   onActiveChange: (item: ComposerSuggestion) => void
   onSelect: (item: ComposerSuggestion) => void
@@ -1501,12 +1505,6 @@ function ComposerEditorPopover(props: {
 
   let container: HTMLDivElement | undefined
   const [store, setStore] = createStore({ maxHeight: COMPOSER_SUGGESTION_MAX_HEIGHT })
-
-  const resize = (height: number) =>
-    setStore(
-      "maxHeight",
-      composerSuggestionMaxHeight(height, props.search !== undefined || !!props.history, !!props.history),
-    )
 
   createEffect(() => {
     if (!props.history || !props.activeID) return
@@ -1542,8 +1540,32 @@ function ComposerEditorPopover(props: {
     return element?.isConnected ? element : undefined
   }
 
-  createEffect(() => resize(boundary()?.clientHeight ?? COMPOSER_SUGGESTION_MAX_HEIGHT * 2))
-  createResizeObserver(boundary, (rect) => resize(rect.height))
+  const available = () => {
+    const ceiling = props.ceiling?.()
+
+    // The menu grows upward, so its bottom edge does not depend on its height.
+    if (ceiling && container)
+      return Math.max(0, container.getBoundingClientRect().bottom - ceiling.getBoundingClientRect().top)
+    const height = boundary()?.getBoundingClientRect().height
+
+    if (height === undefined) return COMPOSER_SUGGESTION_MAX_HEIGHT
+
+    return height - Math.min(COMPOSER_SUGGESTION_CONTEXT_RESERVE, height / 4)
+  }
+
+  const resize = () =>
+    setStore(
+      "maxHeight",
+      composerSuggestionMaxHeight(available(), props.search !== undefined || !!props.history, !!props.history),
+    )
+
+  createEffect(resize)
+  // Below a ceiling, the room changes with the panel (the keyboard) and with the composer (a longer draft).
+  createResizeObserver(() => {
+    const ceiling = props.ceiling?.()
+
+    return ceiling ? [ceiling, container?.parentElement] : boundary()
+  }, resize)
 
   return (
     <div
@@ -1705,9 +1727,8 @@ function ComposerEditorPopover(props: {
   )
 }
 
-function composerSuggestionMaxHeight(boundaryHeight: number, search: boolean, history = false) {
-  const reserve = Math.min(COMPOSER_SUGGESTION_CONTEXT_RESERVE, boundaryHeight / 4)
-  const limit = Math.min(COMPOSER_SUGGESTION_MAX_HEIGHT, boundaryHeight - reserve)
+function composerSuggestionMaxHeight(available: number, search: boolean, history = false) {
+  const limit = Math.min(COMPOSER_SUGGESTION_MAX_HEIGHT, available)
   // History has padding on both edges and shows whole rows below the pinned search control.
   const chrome = COMPOSER_SUGGESTION_TOP_PADDING * (history ? 2 : 1) + (search ? COMPOSER_SUGGESTION_SEARCH_HEIGHT : 0)
   const row = COMPOSER_SUGGESTION_ROW_HEIGHT
